@@ -11,7 +11,7 @@ body.light .label-list button:hover,body.light .label-list button.selected{backg
 .label-actions{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
 .label-actions .btn{font-size:12px;padding:7px 8px}
 .label-actions .active{background:#557d92;color:white;border-color:#94b1c2}
-.label-view{flex:1;min-height:0;background:#17191b;border:1px solid var(--border);position:relative;overflow:hidden}
+.label-view{flex:1;min-height:0;background:#17191b;border:1px solid var(--border);border-radius:8px;position:relative;overflow:hidden}
 #labelCanvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #labelCanvas.select-tool{cursor:default}#labelCanvas.pan-tool{cursor:grab}
 #labelCanvas.panning{cursor:grabbing}
@@ -34,7 +34,30 @@ body.light .label-shape-list button.selected{background:#e5eef4}
 .label-canvas-panel>#labelImageInfo{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
 .label-shortcuts{flex:none;max-height:110px;overflow:auto;overscroll-behavior:contain}
 .label-explorer>details{max-height:180px;overflow:auto;overscroll-behavior:contain;flex:none}
-#labelTools{max-height:100px;overflow:auto;overscroll-behavior:contain;flex:none}
+.label-canvas-panel{container-type:inline-size;--tool-surface:#202326;--tool-assist:#292e33;--tool-ink:#d9e1e7;--tool-accent:#a4d8e5;--tool-active:#314c56}
+body.light .label-canvas-panel{--tool-surface:#f0f4f7;--tool-assist:#e1ebf1;--tool-ink:#314452;--tool-accent:#1b5868;--tool-active:#d1e9ef}
+.label-icon-library{position:absolute;width:0;height:0;pointer-events:none}
+.label-toolbars{display:grid;gap:5px;flex:none;margin-bottom:8px}
+.label-tool-row{display:flex;flex-wrap:wrap;gap:5px;align-items:stretch}
+.label-tool-group{display:flex;align-items:center;flex-wrap:wrap;gap:2px;padding:3px;border-radius:8px;background:var(--tool-surface);min-width:0}
+.label-tool-assist{background:var(--tool-assist)}
+.label-view-tools{justify-content:space-between}
+.label-canvas-panel .label-tool{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:33px;padding:4px 7px;border-radius:5px;border:1px solid transparent;background:transparent;color:var(--tool-ink);font-size:12px;line-height:1.2}
+.label-tool svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.label-tool-assist .label-tool svg{color:var(--tool-accent)}
+.label-canvas-panel .label-tool:enabled:hover{background:var(--panel);border-color:var(--border)}
+.label-canvas-panel .label-tool.active{color:var(--tool-accent);background:var(--tool-active);border-color:var(--blue)}
+.label-canvas-panel .label-tool:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.label-view-tools .label-tool{min-height:29px}
+.label-view-tools svg{width:16px;height:16px}
+.label-canvas-status{position:absolute;left:12px;bottom:12px;display:flex;align-items:center;gap:8px;padding:7px 11px;border:1px solid #597681;border-radius:6px;background:#192c34;color:#e5f5f9;font-size:12px;pointer-events:none}
+.label-canvas-status::before{content:"";width:8px;height:8px;border:2px solid #9cd8e5;border-right-color:transparent;border-radius:50%}
+@media(prefers-reduced-motion:no-preference){.label-canvas-status::before{animation:label-busy .8s linear infinite}}
+@keyframes label-busy{to{transform:rotate(360deg)}}
+@container(max-width:550px){
+  .label-canvas-panel .label-tool{min-width:34px;padding:4px}
+  .label-tool span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 #labelProgress{white-space:nowrap}
 #labeling.explorer-collapsed .label-explorer{display:none}
 #labeling.explorer-collapsed .label-workspace{grid-template-columns:minmax(0,1fr) 300px}

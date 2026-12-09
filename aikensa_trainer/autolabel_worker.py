@@ -85,6 +85,30 @@ def sam_suggestions(result, mode, label, width, height):
     return suggestions, []
 
 
+def refined_sam_box(result, box, label, width, height):
+    import numpy as np
+
+    if result.masks is None or not len(result.masks):
+        return []
+    left, top = map(math.ceil, box[:2])
+    right, bottom = map(math.floor, box[2:])
+    best_points, best_area = None, 0
+    for mask in result.masks.data.cpu().numpy():
+        if mask.shape != (height, width):
+            raise ValueError("SAM mask dimensions do not match the image")
+        ys, xs = np.nonzero(mask[top:bottom + 1, left:right + 1] > 0.5)
+        if len(xs) <= best_area:
+            continue
+        x1, x2 = xs.min(), xs.max()
+        y1, y2 = ys.min(), ys.max()
+        if x1 < x2 and y1 < y2:
+            best_area = len(xs)
+            best_points = [[int(left + x1), int(top + y1)], [int(left + x2), int(top + y2)]]
+    if best_points is None:
+        return []
+    return [shape(label, "rectangle", best_points)]
+
+
 def load_promptable_yoloe(checkpoint):
     from ultralytics import YOLOE
 
@@ -117,7 +141,13 @@ def main(run_dir):
             image = source.convert("RGB")
         width, height = image.size
         mode = job["mode"]
-        if mode.startswith("sam-"):
+        if mode == "sam-refine":
+            model = SAM(job["model"])
+            result = model.predict(image, bboxes=job["box"], device=job["device"],
+                                   conf=job["confidence"], retina_masks=True, verbose=False)[0]
+            suggestions = refined_sam_box(result, job["box"], job["label"].strip(), width, height)
+            warnings = []
+        elif mode.startswith("sam-"):
             model = SAM(job["model"])
             points, labels = job.get("points"), job.get("point_labels")
             if points is None:

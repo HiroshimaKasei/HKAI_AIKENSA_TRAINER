@@ -29,7 +29,7 @@ def start(data):
     root = project_root(data["project"])
     image = _image_path(data["image"])
     mode = data["mode"]
-    if mode not in {"detect", "pose", "sam-box", "sam-polygon", "world", "yoloe-text", "visual"}:
+    if mode not in {"detect", "pose", "sam-box", "sam-polygon", "sam-refine", "world", "yoloe-text", "visual"}:
         raise ValueError("Invalid annotation assistance mode")
     device = data["device"]
     if device not in {"cpu", "0"}:
@@ -57,9 +57,9 @@ def start(data):
             raise ValueError("Invalid visual prompting method")
         if visual_output not in {"box", "polygon"}:
             raise ValueError("Invalid SAM output type")
-    if mode.startswith("sam-"):
-        if not isinstance(label, str) or not label.strip():
-            raise ValueError("Enter a label for the SAM selection")
+    if mode.startswith("sam-") and (not isinstance(label, str) or not label.strip()):
+        raise ValueError("Enter a label for the SAM selection")
+    if mode in {"sam-box", "sam-polygon"}:
         if "points" in data or "point_labels" in data:
             points, point_labels = data.get("points"), data.get("point_labels")
         else:
@@ -79,11 +79,12 @@ def start(data):
     if mode in {"world", "yoloe-text"} and (not isinstance(prompt, str) or not prompt.strip()):
         raise ValueError("Enter a text description for YOLOE" if mode == "yoloe-text"
                          else "Enter a text description for YOLO-World")
-    if mode == "visual":
+    if mode in {"visual", "sam-refine"}:
         if (not isinstance(box, list) or len(box) != 4 or
                 any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in box) or
                 not 0 <= box[0] < box[2] < width or not 0 <= box[1] < box[3] < height):
-            raise ValueError("Draw a valid reference box on the image")
+            raise ValueError("Draw a valid rough box on the image" if mode == "sam-refine"
+                             else "Draw a valid reference box on the image")
     presets = ()
     if mode.startswith("sam-") or visual_backend == "sam":
         presets = autolabel_models.SAM_MODELS

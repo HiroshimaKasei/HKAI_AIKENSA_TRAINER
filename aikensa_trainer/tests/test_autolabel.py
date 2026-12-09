@@ -9,7 +9,7 @@ import numpy as np
 from PIL import Image
 
 from aikensa_trainer import autolabel
-from aikensa_trainer.autolabel_worker import main, sam_suggestions, yolo_suggestions
+from aikensa_trainer.autolabel_worker import main, refined_sam_box, sam_suggestions, yolo_suggestions
 
 
 class Tensor:
@@ -56,6 +56,43 @@ class AutoLabelTests(unittest.TestCase):
         self.assertEqual(polygons[0]["shape_type"], "polygon")
         with self.assertRaisesRegex(ValueError, "dimensions"):
             sam_suggestions(result, "sam-box", "part", 100, 40)
+
+    def test_sam_box_is_tight_to_mask_pixels_inside_the_rough_box(self):
+        masks = np.zeros((3, 40, 50), dtype=np.uint8)
+        masks[0, 0:8, 0:8] = 1
+        masks[1, 9:28, 16:22] = 1
+        masks[2, 11:14, 17:19] = 1
+        result = types.SimpleNamespace(masks=Masks(masks, [None] * len(masks)))
+        shapes = refined_sam_box(result, [10.2, 12.4, 30.7, 24.8], "part", 50, 40)
+        self.assertEqual(len(shapes), 1)
+        self.assertEqual(shapes[0]["points"], [[16, 13], [21, 24]])
+        self.assertEqual(refined_sam_box(result, [30, 10, 40, 20], "part", 50, 40), [])
+
+    def test_sam_refinement_uses_box_prompt_and_returns_rectangle(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            image, weights = root / "image.png", root / "sam2_t.pt"
+            Image.new("RGB", (50, 40)).save(image)
+            weights.touch()
+            data = {"project": str(root), "image": str(image), "model": str(weights), "mode": "sam-refine",
+                    "device": "cpu", "confidence": .25, "label": "part", "box": [4, 6, 30, 25]}
+            with patch("aikensa_trainer.autolabel.subprocess.Popen"):
+                with self.assertRaisesRegex(ValueError, "rough box"):
+                    autolabel.start({**data, "box": [4, 6, 50, 25]})
+                created = autolabel.start(data)
+            mask = np.zeros((1, 40, 50), dtype=np.uint8)
+            mask[0, 8:20, 10:25] = 1
+            sam = Mock()
+            sam.predict.return_value = [types.SimpleNamespace(masks=Masks(mask, [None]))]
+            fake = types.SimpleNamespace(SAM=Mock(return_value=sam), YOLO=Mock())
+            with patch.dict("sys.modules", {"ultralytics": fake}):
+                main(root / ".aikensa" / "autolabel" / created["id"])
+            job = autolabel.read(str(root), created["id"])
+            self.assertEqual(job["status"], "completed")
+            self.assertEqual(job["suggestions"][0]["points"], [[10, 8], [24, 19]])
+            self.assertEqual(sam.predict.call_args.kwargs["bboxes"], data["box"])
+            self.assertTrue(sam.predict.call_args.kwargs["retina_masks"])
+            self.assertFalse(image.with_suffix(".json").exists())
 
     def test_yolo_pose_preserves_order_and_reports_incomplete_predictions(self):
         boxes = types.SimpleNamespace(xyxy=Tensor([[0, 0, 30, 30], [0, 0, 30, 30]]), cls=Tensor([0, 0]))

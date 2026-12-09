@@ -26,7 +26,7 @@ Object.assign(text.en, {
   labelToTrain: "Continue to training",
   classWorkspaceHelp: "Choose an image or crop batch on the left; assigned results appear on the right. Changes save immediately. Continue to training when ready.",
   batchFailed: "Crop generation failed", working: "Working…",
-  selectBatch: "No image batches yet.", allImages: "All images", moreTools: "More tools",
+  selectBatch: "No image batches yet.", allImages: "All images",
   noRuns: "No training runs in this workspace yet."
 });
 Object.assign(text.ja, {
@@ -56,7 +56,7 @@ Object.assign(text.ja, {
   emptyAssignments: "分類結果がありません。左の画像を選んでクラスを割り当ててください。",
   labelToTrain: "学習へ進む",
   classWorkspaceHelp: "左で画像・切り出し結果を選び、右で分類結果を確認します。変更は即時保存されます。完了したら学習へ進みます。",
-  batchFailed: "切り出しに失敗しました", working: "処理中…", selectBatch: "画像がまだありません。", allImages: "すべての画像", moreTools: "その他のツール",
+  batchFailed: "切り出しに失敗しました", working: "処理中…", selectBatch: "画像がまだありません。", allImages: "すべての画像",
   noRuns: "この作業領域には学習履歴がありません。"
 });
 

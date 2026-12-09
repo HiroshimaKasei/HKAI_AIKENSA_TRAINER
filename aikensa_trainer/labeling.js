@@ -39,6 +39,14 @@
     samPoint: "SAM point", autoLabel: "Model-assisted labeling", autoMode: "Method",
     autoDetect: "YOLO detection", autoPose: "YOLO pose", autoSamBox: "SAM → detection box",
     autoSamPolygon: "SAM → polygon", autoModel: "Trusted local checkpoint (.pt)",
+    autoSamRefine: "SAM → refine rough box", samRefine: "SAM box",
+    samRefineHelp: "Drag a rough box around one object. SAM adds a tighter box when you release.",
+    samRefining: "Refining box…", samRefineNeeded: "Draw a rough box around an object first.",
+    samRefineAdded: "Box added. Edit it with Select or remove it with Undo.",
+    samRefineEmpty: "SAM found no usable box. Draw a new box around the object.",
+    samRefineRun: "Refine box",
+    labelDrawingTools: "Drawing tools", labelAssistTools: "Model-assisted tools",
+    labelViewTools: "Canvas controls", labelImageNavigation: "Image navigation",
     autoPredict: "Suggest labels", autoAccept: "Accept suggestions", autoDiscard: "Discard suggestions",
     autoRunning: "Generating suggestions…", autoReview: "Review or discard the current suggestions first.",
     autoPointNeeded: "Add a SAM point on the image first.", autoNone: "No suggestions found.",
@@ -69,6 +77,14 @@
     samPoint: "SAM 点", autoLabel: "モデルによるラベル補助", autoMode: "方法",
     autoDetect: "YOLO 物体検出", autoPose: "YOLO 姿勢", autoSamBox: "SAM → 検出矩形",
     autoSamPolygon: "SAM → 多角形", autoModel: "信頼できるローカル重み (.pt)",
+    autoSamRefine: "SAM → 矩形を調整", samRefine: "SAM 矩形",
+    samRefineHelp: "対象を大まかな矩形で囲んでください。離すと SAM が対象に沿った矩形を追加します。",
+    samRefining: "矩形を調整中…", samRefineNeeded: "先に対象を大まかな矩形で囲んでください。",
+    samRefineAdded: "矩形を追加しました。「選択」で編集、「元に戻す」で取り消せます。",
+    samRefineEmpty: "矩形を生成できませんでした。対象を囲み直してください。",
+    samRefineRun: "矩形を調整",
+    labelDrawingTools: "描画ツール", labelAssistTools: "モデル補助ツール",
+    labelViewTools: "キャンバス操作", labelImageNavigation: "画像の切り替え",
     autoPredict: "ラベル候補を生成", autoAccept: "候補を採用", autoDiscard: "候補を破棄",
     autoRunning: "候補を生成中…", autoReview: "先に現在の候補を採用または破棄してください。",
     autoPointNeeded: "画像上に SAM 点を追加してください。", autoNone: "候補はありません。",
@@ -100,13 +116,13 @@
   Object.assign(text.en, {
     labelSaveNext: "Save & next", labelFolderOptions: "Folder options", labelAssistTab: "Assist",
     labelModelSetup: "Model setup", labelShortcuts: "Help & shortcuts",
-    labelShortcutHelp: "Ctrl+S: save · Ctrl+Enter: save & next · A/D: previous/next · V: select · B: box · P: point · L: line · E: example box · F: fit · G: suggest. Tool shortcuts do not run while typing.",
+    labelShortcutHelp: "Ctrl+S: save · Ctrl+Enter: save & next · A/D: previous/next · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest. Tool shortcuts do not run while typing.",
     labelLastSaved: "Saved. This is the last image in this folder.", labelSavedFiles: "with saved labels"
   });
   Object.assign(text.ja, {
     labelSaveNext: "保存して次へ", labelFolderOptions: "フォルダー設定", labelAssistTab: "ラベル補助",
     labelModelSetup: "モデル設定", labelShortcuts: "ヘルプ・ショートカット",
-    labelShortcutHelp: "Ctrl+S：保存 · Ctrl+Enter：保存して次へ · A/D：前へ/次へ · V：選択 · B：矩形 · P：点 · L：直線 · E：見本の矩形 · F：全体表示 · G：候補生成。文字入力中はツールのキー操作を無効にします。",
+    labelShortcutHelp: "Ctrl+S：保存 · Ctrl+Enter：保存して次へ · A/D：前へ/次へ · V：選択 · B：矩形 · R：SAM 矩形 · P：点 · L：直線 · E：見本の矩形 · F：全体表示 · G：候補生成。文字入力中はツールのキー操作を無効にします。",
     labelLastSaved: "保存しました。このフォルダーの最後の画像です。", labelSavedFiles: "枚に保存済みラベル"
   });
   translate();
@@ -115,7 +131,8 @@
     folder: "", parent: null, entries: [], path: "", image: null, width: 0, height: 0,
     shapes: [], revision: null, saved: "[]", selected: -1, tool: "select", draft: [],
     undo: [], redo: [], gesture: null, scale: 1, x: 0, y: 0, loading: false, saving: false, needsFit: false,
-    suggestions: [], excludedSuggestions: new Set(), samPoints: [], referenceBox: null, recentLabels: new Set()
+    suggestions: [], excludedSuggestions: new Set(), samPoints: [], referenceBox: null,
+    roughBox: null, refining: false, recentLabels: new Set()
   };
   const canvas = $("labelCanvas"), context = canvas.getContext("2d");
   const thumbnails = new Map();
@@ -137,6 +154,8 @@
   const canLeave = () => !state.loading && !state.saving && (!dirty() || confirm(t("labelUnsaved")));
   const imageEntries = () => state.entries.filter(item => !item.directory);
   const pointDistance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+  const samPointMode = mode => ["sam-box", "sam-polygon"].includes(mode);
+  const boxTools = new Set(["rectangle", "reference", "sam-refine"]);
 
   function showInspector(assist) {
     $("autoAssist").classList.toggle("hidden", !assist);
@@ -155,17 +174,26 @@
   $("labelAssistTab").onclick = () => showInspector(true);
   $("labelObjectsTab").onclick = () => showInspector(false);
   $("labelToggleExplorer").onclick = () => showExplorer($("labeling").classList.contains("explorer-collapsed"));
-  showExplorer(!window.matchMedia("(max-width:900px)").matches);
+  const compactEditor = window.matchMedia("(max-width:900px)");
+  showExplorer(!compactEditor.matches);
+  compactEditor.addEventListener("change", event => {
+    showExplorer(!event.matches);
+    state.needsFit = true;
+    resize();
+  });
 
   function setTool(tool) {
-    if (state.loading || state.saving) return false;
+    if (state.loading || state.saving || state.gesture) return false;
     if (state.draft.length && !confirm(t("labelUnsaved"))) return false;
     state.draft = [];
     state.tool = tool;
     canvas.classList.toggle("select-tool", tool === "select");
     canvas.classList.toggle("pan-tool", tool === "pan");
-    document.querySelectorAll("#labelTools [data-tool]").forEach(button =>
-      button.classList.toggle("active", button.dataset.tool === tool));
+    document.querySelectorAll("#labelTools [data-tool]").forEach(button => {
+      const active = button.dataset.tool === tool;
+      button.classList.toggle("active", active);
+      button.setAttribute("aria-pressed", String(active));
+    });
     draw();
     status();
     return true;
@@ -182,6 +210,11 @@
     const entries = imageEntries(), current = entries.findIndex(item => item.path === state.path);
     $("labelProgress").textContent = current >= 0 ? `${current + 1} / ${entries.length}` : "";
     const busy = state.loading || state.saving;
+    const refine = $("autoMode").value === "sam-refine";
+    $("samRefineStatus").classList.toggle("hidden", !state.refining);
+    $("autoActions").classList.toggle("hidden", refine && (!state.roughBox || busy));
+    $("labelUndo").disabled = busy || !(state.undo.length || state.draft.length);
+    $("labelRedo").disabled = busy || !state.redo.length;
     $("clearSamPoints").disabled = busy || !state.samPoints.length;
     $("labelSave").disabled = $("labelSaveNext").disabled = busy || !state.path;
     $("labelPrevious").disabled = busy || current <= 0;
@@ -272,6 +305,13 @@
     draw();
   }
 
+  function addPredictedShapes(shapes) {
+    const before = clone(state.shapes);
+    state.shapes.push(...shapes);
+    state.selected = state.shapes.length - 1;
+    record(before);
+  }
+
   function undo(redo = false) {
     if (state.loading || state.saving) return;
     if (state.draft.length) { state.draft.pop(); draw(); status(); return; }
@@ -288,7 +328,7 @@
     state.path = ""; state.image = null; state.width = 0; state.height = 0;
     state.needsFit = false;
     state.shapes = []; state.saved = "[]"; state.revision = null; state.selected = -1;
-    state.draft = []; state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = []; state.referenceBox = null;
+    state.draft = []; state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = []; state.referenceBox = null; state.roughBox = null;
     $("autoState").textContent = "";
     renderSuggestions();
     renderShapes(); draw();
@@ -333,10 +373,10 @@
       state.path = data.path; state.width = data.width; state.height = data.height;
       state.image = image; state.needsFit = true; state.shapes = data.shapes; state.revision = data.revision;
       state.saved = JSON.stringify(state.shapes); state.selected = -1; state.draft = [];
-      state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = []; state.referenceBox = null;
+      state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = []; state.referenceBox = null; state.roughBox = null;
       $("autoState").textContent = "";
       renderSuggestions();
-      if (window.matchMedia("(max-width:900px)").matches) showExplorer(false);
+      if (compactEditor.matches) showExplorer(false);
       renderFiles(); renderShapes(); resize();
     } finally { state.loading = false; status(); }
   }
@@ -470,8 +510,10 @@
     context.drawImage(state.image, 0, 0);
     state.shapes.forEach((shape, i) => drawShape(shape, i === state.selected));
     state.suggestions.forEach((shape, index) => { if (!state.excludedSuggestions.has(index)) drawShape(shape, false, true); });
-    if (state.referenceBox) drawShape({shape_type: "rectangle", points: [state.referenceBox.slice(0, 2), state.referenceBox.slice(2)]}, false, true);
-    if ($("autoMode").value.startsWith("sam-")) {
+    const mode = $("autoMode").value;
+    const promptBox = mode === "sam-refine" ? state.roughBox : mode === "visual" ? state.referenceBox : null;
+    if (promptBox) drawShape({shape_type: "rectangle", points: [promptBox.slice(0, 2), promptBox.slice(2)]}, false, true);
+    if (samPointMode(mode)) {
       const size = 7 / state.scale;
       for (const {position: [x, y], label} of state.samPoints) {
         context.beginPath();
@@ -486,7 +528,8 @@
     }
     if (state.draft.length) drawShape({shape_type: "linestrip", points: state.draft}, true, true);
     if (state.gesture && state.gesture.type === "draw" && state.gesture.current) {
-      drawShape({shape_type: state.tool === "reference" ? "rectangle" : state.tool, points: [state.gesture.start, state.gesture.current]}, true, true);
+      drawShape({shape_type: boxTools.has(state.tool) ? "rectangle" : state.tool,
+        points: [state.gesture.start, state.gesture.current]}, true, true);
     }
   }
 
@@ -582,6 +625,7 @@
       state.gesture = {type: "move", start: p, vertex, before: clone(state.shapes)};
     } else {
       if (!$("labelClass").value.trim()) throw Error(t("labelNeedClass"));
+      if (state.tool === "sam-refine" && state.suggestions.length) throw Error(t("autoReview"));
       state.gesture = {type: "draw", start: p, current: p};
     }
     canvas.setPointerCapture(event.pointerId);
@@ -621,9 +665,15 @@
     canvas.classList.remove("panning");
     if (gesture.type === "draw") {
       const end = imagePoint(event), start = gesture.start;
-      const valid = ["rectangle", "reference"].includes(state.tool) ? start[0] !== end[0] && start[1] !== end[1] : pointDistance(start, end) > 0;
-      if (valid && state.tool === "reference") state.referenceBox = [Math.min(start[0], end[0]), Math.min(start[1], end[1]), Math.max(start[0], end[0]), Math.max(start[1], end[1])];
-      else if (valid) newShape(state.tool, [start, end]);
+      const valid = boxTools.has(state.tool) ? start[0] !== end[0] && start[1] !== end[1] : pointDistance(start, end) > 0;
+      if (valid && ["reference", "sam-refine"].includes(state.tool)) {
+        const box = [Math.min(start[0], end[0]), Math.min(start[1], end[1]),
+          Math.max(start[0], end[0]), Math.max(start[1], end[1])];
+        if (state.tool === "sam-refine") {
+          state.roughBox = box;
+          perform(predictLabels);
+        } else state.referenceBox = box;
+      } else if (valid) newShape(state.tool, [start, end]);
     } else if (gesture.type === "move") {
       record(gesture.before);
     }
@@ -686,9 +736,16 @@
 
   function updateVisualOptions() {
     const mode = $("autoMode").value, backend = $("visualBackend").value;
-    const visual = mode === "visual", families = modelFamilies(mode, backend);
+    const visual = mode === "visual", refine = mode === "sam-refine", families = modelFamilies(mode, backend);
     $("worldPrompt").classList.toggle("hidden", !["world", "yoloe-text"].includes(mode));
-    $("samPointHelp").classList.toggle("hidden", !mode.startsWith("sam-"));
+    $("samPointHelp").classList.toggle("hidden", !samPointMode(mode));
+    $("samRefineHelp").classList.toggle("hidden", !refine);
+    $("autoHelp").classList.toggle("hidden", refine);
+    $("autoWarning").classList.toggle("hidden", refine);
+    $("autoAccept").classList.toggle("hidden", refine);
+    $("autoDiscard").classList.toggle("hidden", refine);
+    $("autoPredict").dataset.i = refine ? "samRefineRun" : "autoPredict";
+    $("autoPredict").textContent = t($("autoPredict").dataset.i);
     $("visualHelp").classList.toggle("hidden", !visual);
     $("yoloeTextHelp").classList.toggle("hidden", mode !== "yoloe-text");
     $("visualOptions").classList.toggle("hidden", !visual);
@@ -699,6 +756,7 @@
     }
     $("autoLocalCheckpoint").classList.toggle("hidden", families.sam || families.yoloe);
     renderModelDownloads();
+    status();
   }
 
   function modelSelectionChanged() {
@@ -708,9 +766,10 @@
   $("autoMode").onchange = () => {
     const mode = $("autoMode").value;
     let tool = state.tool;
-    if (mode.startsWith("sam-")) tool = "sam";
+    if (mode === "sam-refine") tool = "sam-refine";
+    else if (samPointMode(mode)) tool = "sam";
     else if (mode === "visual") tool = "reference";
-    else if (["reference", "sam"].includes(state.tool)) tool = "select";
+    else if (["reference", "sam", "sam-refine"].includes(state.tool)) tool = "select";
     if (tool === state.tool) {
       draw();
     } else if (!setTool(tool)) {
@@ -731,15 +790,17 @@
     if (state.loading || state.saving) return;
     state.samPoints = []; draw(); status();
   };
-  $("autoPredict").onclick = () => perform(async () => {
+  async function predictLabels() {
     showInspector(true);
     if (state.loading || state.saving) return;
     if (!state.image) throw Error(t("labelNeedImage"));
     if (state.suggestions.length) throw Error(t("autoReview"));
     if (state.draft.length || state.gesture) throw Error(t("labelDraft"));
     const mode = $("autoMode").value, backend = $("visualBackend").value;
+    const refine = mode === "sam-refine";
     if (["world", "yoloe-text"].includes(mode) && !$("autoPrompt").value.trim()) throw Error(t("textPromptNeeded"));
-    if (mode.startsWith("sam-") && !state.samPoints.length) throw Error(t("autoPointNeeded"));
+    if (samPointMode(mode) && !state.samPoints.length) throw Error(t("autoPointNeeded"));
+    if (refine && !state.roughBox) throw Error(t("samRefineNeeded"));
     if (mode === "visual" && !state.referenceBox) throw Error(t("visualNeeded"));
     requireProject();
     const imagePath = state.path, activeProject = project;
@@ -750,11 +811,13 @@
     const request = {project: activeProject, image: imagePath, model,
       mode, device: $("autoDevice").value, confidence: $("autoConfidence").value,
       points: state.samPoints.map(point => point.position), point_labels: state.samPoints.map(point => point.label),
-      box: state.referenceBox, prompt: $("autoPrompt").value.trim(),
+      box: refine ? state.roughBox : state.referenceBox, prompt: $("autoPrompt").value.trim(),
       label: $("labelClass").value.trim(), visual_backend: backend,
       visual_output: $("visualOutput").value, sam_model: mode === "visual" && backend === "yoloe-sam" ? samModel : null};
     const largeSam = /(?:_l|_b|_h)\.pt$/i.test(samModel);
-    state.loading = true; status(); $("autoPredict").disabled = true; $("autoState").textContent = t("autoRunning");
+    state.loading = true; state.refining = refine;
+    status(); $("autoPredict").disabled = true;
+    $("autoState").textContent = t(refine ? "samRefining" : "autoRunning");
     try {
       $("autoGpuWarning").textContent = "";
       await prepareSelectedModels();
@@ -777,6 +840,16 @@
         if (result.status === "completed") break;
       }
       if (!result || result.status !== "completed") throw Error(`${t("autoTimeout")} ${started.id}`);
+      if (refine) {
+        if (result.suggestions.length) {
+          state.roughBox = null;
+          addPredictedShapes(result.suggestions);
+          $("autoState").textContent = t("samRefineAdded");
+        } else {
+          $("autoState").textContent = t("samRefineEmpty");
+        }
+        return;
+      }
       state.suggestions = result.suggestions;
       state.excludedSuggestions.clear(); renderSuggestions();
       $("autoSettings").open = false;
@@ -787,17 +860,17 @@
     } catch (error) {
       $("autoState").textContent = `${t("error")}: ${error.message}`;
       throw error;
-    } finally { state.loading = false; status(); $("autoPredict").disabled = false; }
-  });
+    } finally { state.loading = false; state.refining = false; status(); $("autoPredict").disabled = false; }
+  }
+  $("autoPredict").onclick = () => perform(predictLabels);
   $("autoAccept").onclick = () => perform(async () => {
     if (state.loading || state.saving) return;
     if (!state.suggestions.length) throw Error(t("autoNone"));
     const selected = state.suggestions.filter((_, index) => !state.excludedSuggestions.has(index));
     if (!selected.length) throw Error(t("autoSelectOne"));
-    const before = clone(state.shapes);
-    state.shapes.push(...selected); state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = [];
+    state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = [];
     renderSuggestions();
-    state.selected = state.shapes.length - 1; record(before);
+    addPredictedShapes(selected);
     $("autoState").textContent = t("autoAccepted");
   });
   $("autoDiscard").onclick = () => perform(async () => {
@@ -821,14 +894,14 @@
   document.querySelectorAll("#labelTools [data-tool]").forEach(button => button.onclick = () => {
     const tool = button.dataset.tool;
     if (!setTool(tool)) return;
-    if (["reference", "sam"].includes(tool)) showInspector(true);
+    if (["reference", "sam", "sam-refine"].includes(tool)) showInspector(true);
     if (tool === "reference") {
       $("autoMode").value = "visual";
       $("autoMode").onchange();
-    } else if (tool === "sam") {
+    } else if (tool === "sam" || tool === "sam-refine") {
       $("autoSettings").open = true;
-      if (!$("autoMode").value.startsWith("sam-")) {
-        $("autoMode").value = "sam-box";
+      if (tool === "sam-refine" || !samPointMode($("autoMode").value)) {
+        $("autoMode").value = tool === "sam-refine" ? "sam-refine" : "sam-box";
         $("autoMode").onchange();
       }
     }
@@ -888,7 +961,7 @@
     else if (event.key === "Enter") { event.preventDefault(); try { finishDraft(); } catch (error) { toast(`${t("error")}: ${error.message}`); } }
     else if ((event.key === "Delete" || event.key === "Backspace") && state.selected >= 0) { event.preventDefault(); $("labelDelete").click(); }
     else if (!modified && !event.altKey && !event.repeat) {
-      const tools = {v: "select", b: "rectangle", p: "point", l: "line", e: "reference"};
+      const tools = {v: "select", b: "rectangle", p: "point", l: "line", e: "reference", r: "sam-refine"};
       if (tools[key]) {
         const button = document.querySelector(`#labelTools [data-tool="${tools[key]}"]`);
         if (!button.classList.contains("hidden")) { event.preventDefault(); button.click(); }
@@ -904,6 +977,12 @@
     [["labelFolder", "labelFolderAria"], ["labelCanvas", "labelCanvasAria"],
      ["labelZoomIn", "labelZoomInAria"], ["labelZoomOut", "labelZoomOutAria"], ["labelGroup", "labelGroup"]]
       .forEach(([id, key]) => $(id).setAttribute("aria-label", t(key)));
+    document.querySelectorAll(".label-tool").forEach(button => {
+      button.title = button.querySelector("span").textContent;
+    });
+    document.querySelectorAll("[data-label-aria]").forEach(group => {
+      group.setAttribute("aria-label", t(group.dataset.labelAria));
+    });
     renderFiles(); status(); updateVisualOptions();
   }
   function resetWorkspace(confirmed = false) {

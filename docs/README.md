@@ -174,7 +174,8 @@ images. After prediction, Model setup collapses so suggestions are visible.
 - **Ctrl+S**: save; **Ctrl+Enter**: save and next (also work from a text field).
 - **A / D**: previous / next, retaining the unsaved-change confirmation.
 - **V / B / P / L**: select / rectangle / point / line, where supported by the task.
-- **E**: draw a visual example; **F**: fit the image; **G**: generate suggestions.
+- **E**: draw a visual example; **R**: refine a box with SAM; **F**: fit the
+  image; **G**: generate suggestions.
 - Single-letter shortcuts are disabled while typing. Existing Undo/Redo,
   Delete, Escape and Enter-to-finish controls remain available.
 
@@ -193,6 +194,12 @@ annotation file is changed until you save. Predictions run on the current
 image, not the whole folder. Pose detections with missing or low-confidence
 keypoints are skipped and reported.
 
+Choose **SAM box** in the canvas toolbar, enter the object's label, and drag
+a rough rectangle around one object. On release, SAM segments the object and
+adds a tight rectangle around mask pixels inside the rough box. Use **Select**
+to adjust the result, **Undo** to remove it, and **Save labels** to write it
+to the annotation file.
+
 For SAM, select MobileSAM, SAM, SAM 2 or SAM 2.1 from the **SAM model** menu.
 Built-in SAM and YOLOE checkpoints download automatically when selected and
 are reused across projects and app restarts. On Windows, the app saves them
@@ -207,8 +214,8 @@ for LabelMe exchange only and cannot be exported to YOLO by this app.
 SAM does not infer pose keypoints. Use a smaller model or CPU if GPU memory
 is insufficient.
 
-Select **Visual prompt (YOLOE / SAM)** or the **Example box** tool under
-**More tools**, then choose a method:
+Select **Visual prompt (YOLOE / SAM)** or **Example box** in the canvas toolbar,
+then choose a method:
 
 - **YOLOE: find similar objects** searches using the selected YOLOE model.
 - **SAM: segment the boxed object** uses the selected SAM model, such as SAM 2 Tiny.

@@ -51,18 +51,68 @@ aside .path,aside .project-list button small{white-space:nowrap;text-overflow:el
 <div class="toolbar"><button class="btn" id="labelUp" data-i="labelUp">Parent</button><button class="btn" id="labelRefresh" data-i="refresh">Refresh</button></div>
 </details>
 <label for="labelSearch" data-i="labelSearch">Filter files</label><input id="labelSearch" type="search"><div id="labelFiles" class="label-list"></div><div id="labelCount" class="label-info"></div></div>
-<div class="label-panel label-canvas-panel"><div class="label-actions" id="labelTools">
-<button class="btn active" data-tool="select" data-i="labelSelect">Select</button><button class="btn" data-tool="rectangle" data-i="labelBox">Rectangle</button><button class="btn" data-tool="point" data-i="labelPoint">Point</button><button class="btn" data-tool="line" data-i="labelLine">Line</button><button class="btn" data-tool="linestrip" data-i="labelLinestrip">Polyline</button><button class="btn" data-tool="pan" data-i="labelPan">Pan</button>
-<details><summary data-i="moreTools">More tools</summary><button class="btn" data-tool="polygon" data-i="labelPolygon">Polygon</button><button class="btn" data-tool="circle" data-i="labelCircle">Circle</button><button class="btn" data-tool="sam" data-i="samPoint">SAM point</button><button class="btn" data-tool="reference" data-i="referenceBox">Example box</button></details>
-</div><div class="label-actions"><button class="btn" id="labelUndo" data-i="labelUndo">Undo</button><button class="btn" id="labelRedo" data-i="labelRedo">Redo</button><button class="btn" id="labelFit" data-i="labelFit">Fit</button><button class="btn" id="labelZoomOut" aria-label="Zoom out">−</button><button class="btn" id="labelZoomIn" aria-label="Zoom in">+</button><button class="btn" id="labelPrevious" data-i="previous">Previous</button><button class="btn" id="labelNext" data-i="next">Next</button></div>
-<div class="label-view"><canvas id="labelCanvas" aria-label="Image annotation canvas" tabindex="0"></canvas></div><div id="labelImageInfo" class="label-info"></div>
-<details class="label-shortcuts"><summary data-i="labelShortcuts">Help &amp; shortcuts</summary><p class="label-legend" data-i="labelShortcutHelp">Ctrl+S: save · Ctrl+Enter: save &amp; next · A/D: previous/next · V: select · B: box · P: point · L: line · E: example box · F: fit · G: suggest</p><p class="label-legend" data-i="labelInstructions">Drag to draw boxes or lines; click for points. For polygons or polylines, click vertices and press Enter to finish. Select and drag a shape or its handles to edit; use the mouse wheel to zoom.</p></details></div>
+<div class="label-panel label-canvas-panel">
+<svg class="label-icon-library" aria-hidden="true">
+<symbol id="label-icon-select" viewBox="0 0 24 24"><path d="m4 3 14 11-6 1-3 5z"/></symbol>
+<symbol id="label-icon-rectangle" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="1.5"/></symbol>
+<symbol id="label-icon-polygon" viewBox="0 0 24 24"><path d="m5 9 7-5 7 4-2 12H7z"/><path d="M5 9h.01M12 4h.01M19 8h.01M17 20h.01M7 20h.01" stroke-width="3"/></symbol>
+<symbol id="label-icon-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/></symbol>
+<symbol id="label-icon-point" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><circle cx="12" cy="12" r="1.8" fill="currentColor" stroke="none"/></symbol>
+<symbol id="label-icon-line" viewBox="0 0 24 24"><path d="m5 18 14-12"/><path d="M5 18h.01M19 6h.01" stroke-width="3.4"/></symbol>
+<symbol id="label-icon-linestrip" viewBox="0 0 24 24"><path d="m4 17 5-8 5 5 6-8"/><path d="M4 17h.01M9 9h.01M14 14h.01M20 6h.01" stroke-width="3.4"/></symbol>
+<symbol id="label-icon-pan" viewBox="0 0 24 24"><path d="M8 13V7a1.5 1.5 0 0 1 3 0v4-6a1.5 1.5 0 0 1 3 0v6-4a1.5 1.5 0 0 1 3 0v5-2a1.5 1.5 0 0 1 3 0v5a6 6 0 0 1-6 6h-1c-2 0-3-1-4-2.5L5 14a1.6 1.6 0 0 1 2.5-2z"/></symbol>
+<symbol id="label-icon-sam-refine" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><rect x="8" y="8" width="8" height="8" rx="1.3"/></symbol>
+<symbol id="label-icon-sam" viewBox="0 0 24 24"><path d="M12 3v3m0 12v3M3 12h3m12 0h3"/><circle cx="12" cy="12" r="5"/><path d="M10 12h4m-2-2v4"/></symbol>
+<symbol id="label-icon-reference" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5" stroke-dasharray="2.5 2.5"/><path d="M9 12h6m-3-3v6"/></symbol>
+<symbol id="label-icon-undo" viewBox="0 0 24 24"><path d="m8 6-4 4 4 4m-4-4h9a5 5 0 0 1 5 5v2"/></symbol>
+<symbol id="label-icon-redo" viewBox="0 0 24 24"><path d="m16 6 4 4-4 4m4-4h-9a5 5 0 0 0-5 5v2"/></symbol>
+<symbol id="label-icon-fit" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path d="M9 9h6v6H9z"/></symbol>
+<symbol id="label-icon-out" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M8 10.5h5"/></symbol>
+<symbol id="label-icon-in" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M8 10.5h5m-2.5-2.5v5"/></symbol>
+<symbol id="label-icon-previous" viewBox="0 0 24 24"><path d="M5 5v14m12-12-5 5 5 5"/></symbol>
+<symbol id="label-icon-next" viewBox="0 0 24 24"><path d="M19 5v14M7 7l5 5-5 5"/></symbol>
+</svg>
+<div class="label-toolbars">
+<div id="labelTools" class="label-tool-row">
+<div class="label-tool-group" role="group" aria-label="Drawing tools" data-label-aria="labelDrawingTools">
+<button type="button" class="btn label-tool active" data-tool="select" aria-pressed="true"><svg aria-hidden="true" focusable="false"><use href="#label-icon-select"/></svg><span data-i="labelSelect">Select</span></button>
+<button type="button" class="btn label-tool" data-tool="rectangle" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#label-icon-rectangle"/></svg><span data-i="labelBox">Rectangle</span></button>
+<button type="button" class="btn label-tool" data-tool="point" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#label-icon-point"/></svg><span data-i="labelPoint">Point</span></button>
+<button type="button" class="btn label-tool" data-tool="line" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#label-icon-line"/></svg><span data-i="labelLine">Line</span></button>
+<button type="button" class="btn label-tool" data-tool="linestrip" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#label-icon-linestrip"/></svg><span data-i="labelLinestrip">Polyline</span></button>
+<button type="button" class="btn label-tool" data-tool="polygon" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#label-icon-polygon"/></svg><span data-i="labelPolygon">Polygon</span></button>
+<button type="button" class="btn label-tool" data-tool="circle" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#label-icon-circle"/></svg><span data-i="labelCircle">Circle</span></button>
+<button type="button" class="btn label-tool" data-tool="pan" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#label-icon-pan"/></svg><span data-i="labelPan">Pan</span></button>
+</div>
+<div class="label-tool-group label-tool-assist" role="group" aria-label="Model-assisted tools" data-label-aria="labelAssistTools">
+<button type="button" class="btn label-tool" data-tool="sam-refine" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#label-icon-sam-refine"/></svg><span data-i="samRefine">SAM box</span></button>
+<button type="button" class="btn label-tool" data-tool="sam" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#label-icon-sam"/></svg><span data-i="samPoint">SAM point</span></button>
+<button type="button" class="btn label-tool" data-tool="reference" aria-pressed="false"><svg aria-hidden="true" focusable="false"><use href="#label-icon-reference"/></svg><span data-i="referenceBox">Example box</span></button>
+</div>
+</div>
+<div class="label-tool-row label-view-tools">
+<div class="label-tool-group" role="group" aria-label="Canvas controls" data-label-aria="labelViewTools">
+<button type="button" class="btn label-tool" id="labelUndo"><svg aria-hidden="true" focusable="false"><use href="#label-icon-undo"/></svg><span data-i="labelUndo">Undo</span></button>
+<button type="button" class="btn label-tool" id="labelRedo"><svg aria-hidden="true" focusable="false"><use href="#label-icon-redo"/></svg><span data-i="labelRedo">Redo</span></button>
+<button type="button" class="btn label-tool" id="labelFit"><svg aria-hidden="true" focusable="false"><use href="#label-icon-fit"/></svg><span data-i="labelFit">Fit</span></button>
+<button type="button" class="btn label-tool" id="labelZoomOut"><svg aria-hidden="true" focusable="false"><use href="#label-icon-out"/></svg><span data-i="labelZoomOutAria">Zoom out</span></button>
+<button type="button" class="btn label-tool" id="labelZoomIn"><svg aria-hidden="true" focusable="false"><use href="#label-icon-in"/></svg><span data-i="labelZoomInAria">Zoom in</span></button>
+</div>
+<div class="label-tool-group" role="group" aria-label="Image navigation" data-label-aria="labelImageNavigation">
+<button type="button" class="btn label-tool" id="labelPrevious"><svg aria-hidden="true" focusable="false"><use href="#label-icon-previous"/></svg><span data-i="previous">Previous</span></button>
+<button type="button" class="btn label-tool" id="labelNext"><svg aria-hidden="true" focusable="false"><use href="#label-icon-next"/></svg><span data-i="next">Next</span></button>
+</div>
+</div>
+</div>
+<div class="label-view"><canvas id="labelCanvas" aria-label="Image annotation canvas" tabindex="0"></canvas><div id="samRefineStatus" class="label-canvas-status hidden" role="status" data-i="samRefining">Refining box…</div></div><div id="labelImageInfo" class="label-info"></div>
+<details class="label-shortcuts"><summary data-i="labelShortcuts">Help &amp; shortcuts</summary><p class="label-legend" data-i="labelShortcutHelp">Ctrl+S: save · Ctrl+Enter: save &amp; next · A/D: previous/next · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest</p><p class="label-legend" data-i="labelInstructions">Drag to draw boxes or lines; click for points. For polygons or polylines, click vertices and press Enter to finish. Select and drag a shape or its handles to edit; use the mouse wheel to zoom.</p></details></div>
 <div class="label-panel label-properties"><label for="labelClass" data-i="labelClass">Label</label><input id="labelClass" value="item" list="labelRecentClasses"><datalist id="labelRecentClasses"></datalist><div id="labelState" class="label-info" role="status"></div>
 <div class="label-inspector-tabs"><button class="btn active" id="labelObjectsTab" aria-controls="labelObjectsPane" aria-pressed="true" data-i="labelObjects">Annotations</button><button class="btn" id="labelAssistTab" aria-controls="autoAssist" aria-pressed="false" data-i="labelAssistTab">Assist</button></div>
 <div id="labelObjectsPane" class="label-inspector-pane"><div class="label-inspector-scroll"><details><summary data-i="labelGroup">Group ID (optional)</summary><input id="labelGroup" aria-label="Group ID" placeholder="1"><p class="label-legend" data-i="labelGroupHelp">For multiple keypoints of one object, give its points the same group ID. For two lines, draw two independent line shapes.</p></details><div id="labelShapes" class="label-shape-list"></div></div>
 <div class="label-actions label-pinned-actions"><button class="btn" id="labelApply" data-i="labelApply">Apply to selected</button><button class="btn danger" id="labelDelete" data-i="labelDelete">Delete selected</button></div></div>
-<div id="autoAssist" class="label-inspector-pane hidden"><div class="label-inspector-scroll" id="autoAssistScroll"><details id="autoSettings" open><summary data-i="labelModelSetup">Model setup</summary><p class="label-legend" data-i="autoHelp">Predictions are suggestions for this image. Review, accept or discard them, then save. For SAM, click SAM point and select the object first.</p>
-<label for="autoMode" data-i="autoMode">Method</label><select id="autoMode"><option value="detect" data-i="autoDetect">YOLO detection</option><option value="pose" data-i="autoPose">YOLO pose</option><option value="yoloe-text" data-i="autoYOLOEText">YOLOE → text prompt</option><option value="visual" data-i="autoVisual">Visual prompt (YOLOE / SAM)</option><option value="sam-box" data-i="autoSamBox">SAM → detection box</option><option value="sam-polygon" data-i="autoSamPolygon">SAM → polygon</option><option value="world" data-i="autoWorld">YOLO-World → text search</option></select>
+<div id="autoAssist" class="label-inspector-pane hidden"><div class="label-inspector-scroll" id="autoAssistScroll"><details id="autoSettings" open><summary data-i="labelModelSetup">Model setup</summary><p id="autoHelp" class="label-legend" data-i="autoHelp">Predictions are suggestions for this image. Review, accept or discard them, then save. For SAM, click SAM point and select the object first.</p>
+<p id="samRefineHelp" class="hidden label-legend" data-i="samRefineHelp">Drag a rough box around one object. SAM adds a tighter box when you release.</p>
+<label for="autoMode" data-i="autoMode">Method</label><select id="autoMode"><option value="detect" data-i="autoDetect">YOLO detection</option><option value="pose" data-i="autoPose">YOLO pose</option><option value="yoloe-text" data-i="autoYOLOEText">YOLOE → text prompt</option><option value="visual" data-i="autoVisual">Visual prompt (YOLOE / SAM)</option><option value="sam-refine" data-i="autoSamRefine">SAM → refine rough box</option><option value="sam-box" data-i="autoSamBox">SAM → detection box</option><option value="sam-polygon" data-i="autoSamPolygon">SAM → polygon</option><option value="world" data-i="autoWorld">YOLO-World → text search</option></select>
 <div id="visualOptions" class="hidden"><label for="visualBackend" data-i="visualBackend">Visual prompting method</label><select id="visualBackend"><option value="yoloe" data-i="visualYOLOE">YOLOE: find similar objects</option><option value="sam" data-i="visualSAM">SAM: segment the boxed object</option><option value="yoloe-sam" data-i="visualCombined">YOLOE search + SAM refinement</option></select><div id="visualOutputChoice" class="hidden"><label for="visualOutput" data-i="visualOutput">SAM result</label><select id="visualOutput"><option value="box" data-i="visualOutputBox">Detection box from mask</option><option value="polygon" data-i="visualOutputPolygon">Polygon</option></select></div></div>
 <div id="samChoice" class="hidden">
 <label for="samModel" data-i="samModel">SAM model</label>
@@ -87,8 +137,8 @@ aside .path,aside .project-list button small{white-space:nowrap;text-overflow:el
 <label for="autoDevice" data-i="device">Device</label><select id="autoDevice"><option value="0">GPU 0 (CUDA)</option><option value="cpu">CPU</option></select>
 <p id="autoGpuWarning" class="warning" role="status"></p>
 <label for="autoConfidence" data-i="confidence">Confidence</label><input id="autoConfidence" type="number" min=".01" max="1" step=".01" value=".25">
-</details><div id="autoState" class="label-info" role="status"></div><div id="autoSuggestions" class="label-suggestions"></div><p class="label-legend" data-i="autoWarning">SAM polygons cannot be exported to YOLO. Large models may exceed VRAM.</p></div>
-<div class="label-actions label-pinned-actions"><button class="btn primary" id="autoPredict" data-i="autoPredict">Suggest labels</button><button class="btn" id="autoAccept" data-i="autoAccept">Accept suggestions</button><button class="btn danger" id="autoDiscard" data-i="autoDiscard">Discard suggestions</button></div></div></div>
+</details><div id="autoState" class="label-info" role="status"></div><div id="autoSuggestions" class="label-suggestions"></div><p id="autoWarning" class="label-legend" data-i="autoWarning">SAM polygons cannot be exported to YOLO. Large models may exceed VRAM.</p></div>
+<div id="autoActions" class="label-actions label-pinned-actions"><button class="btn primary" id="autoPredict" data-i="autoPredict">Suggest labels</button><button class="btn" id="autoAccept" data-i="autoAccept">Accept suggestions</button><button class="btn danger" id="autoDiscard" data-i="autoDiscard">Discard suggestions</button></div></div></div>
 </div></section>
 <section id="dataset" class="hidden"><div class="label-top"><h1 data-i="advancedDatasets">Advanced: dataset tools</h1><button class="btn" data-page="training" data-i="backTrain">Back to training</button></div><div class="card" id="detectionExport"><h2 data-i="convert">LabelMe → YOLO</h2><p data-i="convertHelp">Image and JSON files must share a name. The output must be a new folder. Splitting happens before slicing.</p><form id="exportForm">
 <label data-i="inputFolder">Input image / LabelMe folder</label><div class="row"><div><input id="source" required></div><button type="button" class="btn browse" data-target="source" data-kind="folder" data-i="browse">Browse…</button></div>
