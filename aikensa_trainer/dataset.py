@@ -109,15 +109,44 @@ def _tile_labels(objects, x, y, width, height):
     return rows, included
 
 
+def annotation_paths(source, excluded_dir=None):
+    source = Path(source).resolve()
+    if not source.is_dir():
+        raise ValueError("Source must be an existing directory")
+    excluded = Path(excluded_dir).resolve() if excluded_dir else None
+    return sorted(path for path in source.rglob("*.json")
+                  if excluded is None or (path.resolve() != excluded and excluded not in path.resolve().parents))
+
+
+def label_summary(source, excluded_dir=None):
+    paths = annotation_paths(source, excluded_dir)
+    labels = set()
+    for path in paths:
+        data = json.loads(path.read_text(encoding="utf-8-sig"))
+        if not isinstance(data, dict) or not isinstance(data.get("shapes"), list):
+            raise ValueError(f"{path}: invalid annotation file")
+        for shape in data["shapes"]:
+            if not isinstance(shape, dict) or not isinstance(shape.get("label"), str) or not shape["label"].strip():
+                raise ValueError(f"{path}: every annotation needs a label")
+            if "," in shape["label"]:
+                raise ValueError(f"{path}: commas are not supported in class names")
+            labels.add(shape["label"])
+    return {"images": len(paths), "classes": sorted(labels)}
+
+
 def export_labelme(source, destination, task, classes, keypoints=1,
-                   validation_fraction=0.1, seed=42, tile_size=None, overlap=0.2):
-    """Write a new YOLO dataset; validation is split by original image, before tiling."""
+                   validation_fraction=0.1, seed=42, tile_size=None, overlap=0.2,
+                   test_fraction=0.0, excluded_dir=None):
+    """Write a new YOLO dataset, splitting source images before tiling."""
     source, destination = Path(source).resolve(), Path(destination).resolve()
     if not source.is_dir():
         raise ValueError("Source must be an existing directory")
     if destination.exists():
         raise ValueError("Destination already exists; choose a new dataset directory")
-    if source == destination or source in destination.parents:
+    excluded = Path(excluded_dir).resolve() if excluded_dir else None
+    if (source == destination or source in destination.parents) and not (
+            excluded is not None and excluded != source and excluded not in source.parents
+            and (destination == excluded or excluded in destination.parents)):
         raise ValueError("Destination must be outside the source directory")
     if task not in {"detect", "pose"}:
         raise ValueError("Task must be detect or pose")
@@ -125,25 +154,33 @@ def export_labelme(source, destination, task, classes, keypoints=1,
         raise ValueError("Classes must be unique non-empty strings")
     if not isinstance(keypoints, int) or keypoints < 1:
         raise ValueError("Keypoint count must be a positive integer")
-    if not 0 < validation_fraction < 1:
-        raise ValueError("Validation fraction must be between zero and one")
+    if not 0 < validation_fraction < 1 or not 0 <= test_fraction < 1 or validation_fraction + test_fraction >= 1:
+        raise ValueError("Train and validation fractions must be positive; test may be zero")
     if tile_size is not None and (not isinstance(tile_size, int) or tile_size < 1):
         raise ValueError("Tile size must be a positive integer")
     if not 0 <= overlap < 1:
         raise ValueError("Overlap must be at least zero and less than one")
-    paths = sorted(source.rglob("*.json"))
-    if len(paths) < 2:
-        raise ValueError("At least two labeled source images are needed for train and validation")
+    paths = annotation_paths(source, excluded)
+    if len(paths) < (3 if test_fraction else 2):
+        raise ValueError("At least two labeled source images are needed, or three when using a test split")
     pairs = [_load_pair(path, task, classes, keypoints) for path in paths]
     order = list(range(len(pairs)))
     random.Random(seed).shuffle(order)
-    val_count = min(len(pairs) - 1, max(1, round(len(pairs) * validation_fraction)))
+    val_count = max(1, round(len(pairs) * validation_fraction))
+    test_count = max(1, round(len(pairs) * test_fraction)) if test_fraction else 0
+    if not test_fraction:
+        val_count = min(len(pairs) - 1, val_count)
+    if val_count + test_count >= len(pairs):
+        raise ValueError("Not enough labeled images for the requested train, validation and test splits")
     validation = set(order[:val_count])
+    test = set(order[val_count:val_count + test_count])
     counts = {"train": 0, "val": 0, "discarded_partial_tiles": 0}
     positive = {"train": 0, "val": 0}
+    if test_fraction:
+        counts["test"] = positive["test"] = 0
     plans = []
     for index, (image_path, width, height, objects) in enumerate(pairs):
-        split = "val" if index in validation else "train"
+        split = "val" if index in validation else "test" if index in test else "train"
         size = tile_size or max(width, height)
         tw, th = min(size, width), min(size, height)
         tiles = []
@@ -162,10 +199,11 @@ def export_labelme(source, destination, task, classes, keypoints=1,
         if len(seen) != len(objects):
             raise ValueError(f"{image_path}: tiling loses annotations; choose a larger tile or more overlap")
         plans.append((index, image_path, split, tw, th, tiles))
-    if not counts["train"] or not counts["val"] or not positive["train"] or not positive["val"]:
-        raise ValueError(f"Both splits need images and positive annotations: {counts}, positives: {positive}")
+    splits = ("train", "val", "test") if test_fraction else ("train", "val")
+    if any(not counts[split] or not positive[split] for split in splits):
+        raise ValueError(f"Each requested split needs images and positive annotations: {counts}, positives: {positive}")
     destination.mkdir(parents=True)
-    for split in ("train", "val"):
+    for split in splits:
         (destination / "images" / split).mkdir(parents=True)
         (destination / "labels" / split).mkdir(parents=True)
     for index, image_path, split, tw, th, tiles in plans:
@@ -179,6 +217,8 @@ def export_labelme(source, destination, task, classes, keypoints=1,
                     "\n".join(labels) + ("\n" if labels else ""), encoding="utf-8")
     config = {"path": str(destination), "train": "images/train", "val": "images/val",
               "names": {i: name for i, name in enumerate(classes)}}
+    if test_fraction:
+        config["test"] = "images/test"
     if task == "pose":
         config["kpt_shape"] = [keypoints, 3]
         config["flip_idx"] = list(range(keypoints))
@@ -186,8 +226,9 @@ def export_labelme(source, destination, task, classes, keypoints=1,
     (destination / "dataset.yaml").write_text(json.dumps(config, indent=2), encoding="utf-8")
     manifest = {"source": str(source), "task": task, "classes": classes,
                 "keypoints": keypoints if task == "pose" else None,
-                "seed": seed, "validation_fraction": validation_fraction,
+                "seed": seed, "validation_fraction": validation_fraction, "test_fraction": test_fraction,
                 "tile_size": tile_size, "overlap": overlap, "counts": counts,
-                "validation_sources": [str(paths[i].relative_to(source)) for i in sorted(validation)]}
+                "validation_sources": [str(paths[i].relative_to(source)) for i in sorted(validation)],
+                "test_sources": [str(paths[i].relative_to(source)) for i in sorted(test)]}
     (destination / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
     return counts

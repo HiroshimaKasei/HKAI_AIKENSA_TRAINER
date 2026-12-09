@@ -1,0 +1,146 @@
+"""Produce model suggestions without changing image annotations."""
+
+import json
+import math
+import sys
+import traceback
+from pathlib import Path
+
+from PIL import Image
+
+from aikensa_trainer.labeling import _validate_shapes
+from aikensa_trainer.worker import local_yolo_settings, write_job
+
+
+def shape(label, kind, points):
+    return {"label": str(label), "points": points, "group_id": None,
+            "description": "", "shape_type": kind, "flags": {}, "mask": None}
+
+
+def coordinates(points, width, height):
+    result = []
+    for point in points:
+        x, y = float(point[0]), float(point[1])
+        if not math.isfinite(x) or not math.isfinite(y):
+            raise ValueError("Model produced invalid coordinates")
+        result.append([round(max(0, min(width - 1, x)), 2),
+                       round(max(0, min(height - 1, y)), 2)])
+    return result
+
+
+def yolo_suggestions(result, mode, width, height, confidence):
+    suggestions, warnings = [], []
+    boxes = result.boxes
+    if boxes is None:
+        return suggestions, warnings
+    xyxy, classes = boxes.xyxy.cpu().tolist(), boxes.cls.cpu().tolist()
+    keypoints = result.keypoints.data.cpu().tolist() if mode == "pose" and result.keypoints is not None else []
+    if mode == "pose" and len(keypoints) != len(xyxy):
+        raise ValueError("Pose model did not return keypoints for each detection")
+    for i, (box, class_id) in enumerate(zip(xyxy, classes)):
+        label = result.names[int(class_id)]
+        if mode == "detect":
+            points = coordinates([box[:2], box[2:]], width, height)
+            kind = "rectangle"
+        else:
+            points_raw = keypoints[i]
+            if not points_raw or any(len(p) < 3 or p[2] < confidence for p in points_raw):
+                warnings.append(f"Detection {i + 1}: incomplete or low-confidence keypoints")
+                continue
+            points = coordinates(points_raw, width, height)
+            kind = "point" if len(points) == 1 else "line" if len(points) == 2 else "linestrip"
+        candidate = shape(label, kind, points)
+        try:
+            _validate_shapes([candidate], width, height)
+        except ValueError as exc:
+            warnings.append(f"Detection {i + 1}: {exc}")
+            continue
+        suggestions.append(candidate)
+    return suggestions, warnings
+
+
+def sam_suggestions(result, mode, label, width, height):
+    import numpy as np
+
+    if result.masks is None or len(result.masks) == 0:
+        return [], []
+    masks = result.masks
+    suggestions = []
+    for index, mask in enumerate(masks.data.cpu().numpy()):
+        ys, xs = np.nonzero(mask > 0.5)
+        if not len(xs):
+            continue
+        if mode == "sam-box":
+            if mask.shape != (height, width):
+                raise ValueError("SAM mask dimensions do not match the image")
+            points = coordinates([[xs.min(), ys.min()], [xs.max(), ys.max()]], width, height)
+            kind = "rectangle"
+        else:
+            points = coordinates(masks.xy[index], width, height)
+            kind = "polygon"
+        candidate = shape(label, kind, points)
+        _validate_shapes([candidate], width, height)
+        suggestions.append(candidate)
+    return suggestions, []
+
+
+def main(run_dir):
+    directory = Path(run_dir)
+    path = directory / "job.json"
+    job = json.loads(path.read_text(encoding="utf-8"))
+    try:
+        job["status"] = "running"
+        write_job(path, job)
+        local_yolo_settings(directory)
+        from ultralytics import SAM, YOLO
+
+        with Image.open(job["image"]) as source:
+            if source.getexif().get(274, 1) != 1:
+                raise ValueError("Normalize the image EXIF orientation before labeling")
+            image = source.convert("RGB")
+        width, height = image.size
+        mode = job["mode"]
+        if mode.startswith("sam-"):
+            model = SAM(job["model"])
+            result = model.predict(image, points=[job["point"]], labels=[1],
+                                   device=job["device"], verbose=False)[0]
+            suggestions, warnings = sam_suggestions(result, mode, job["label"], width, height)
+        elif mode == "world":
+            from ultralytics import YOLOWorld, settings
+
+            settings.update({"weights_dir": str(directory.parent.parent / "models")})
+            model = YOLOWorld(job["model"])
+            model.set_classes([job["prompt"].strip()])
+            result = model.predict(image, conf=job["confidence"], device=job["device"], verbose=False)[0]
+            suggestions, warnings = yolo_suggestions(result, "detect", width, height, job["confidence"])
+            for candidate in suggestions:
+                candidate["label"] = job["label"].strip()
+        elif mode == "visual":
+            import numpy as np
+            from ultralytics import YOLOE
+
+            model = YOLOE(job["model"])
+            prompts = {"bboxes": np.array([job["box"]], dtype=np.float32), "cls": np.array([0])}
+            result = model.predict(image, visual_prompts=prompts, conf=job["confidence"],
+                                   device=job["device"], verbose=False)[0]
+            suggestions, warnings = yolo_suggestions(result, "detect", width, height, job["confidence"])
+            for candidate in suggestions:
+                candidate["label"] = job["label"].strip()
+        else:
+            model = YOLO(job["model"], task=mode)
+            if model.task != mode:
+                raise ValueError(f"Selected model task is {model.task}, not {mode}")
+            result = model.predict(image, conf=job["confidence"], device=job["device"], verbose=False)[0]
+            suggestions, warnings = yolo_suggestions(result, mode, width, height, job["confidence"])
+        job["suggestions"] = suggestions
+        job["warnings"] = warnings
+        job["status"] = "completed"
+    except Exception as exc:
+        job["status"] = "failed"
+        job["error"] = f"{type(exc).__name__}: {exc}"
+        traceback.print_exc()
+    write_job(path, job)
+
+
+if __name__ == "__main__":
+    main(sys.argv[1])

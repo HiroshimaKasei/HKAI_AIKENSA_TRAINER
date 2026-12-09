@@ -5,13 +5,101 @@ import threading
 import unittest
 from http.server import ThreadingHTTPServer
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
 from aikensa_trainer.server import Handler, TOKEN
+from aikensa_trainer import settings
 
 
 class ServerTests(unittest.TestCase):
+    def test_labeling_endpoints_require_auth_and_round_trip(self):
+        with tempfile.TemporaryDirectory() as temp:
+            image = Path(temp) / "image.png"
+            Image.new("RGB", (40, 30)).save(image)
+            server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            thread = threading.Thread(target=server.serve_forever)
+            thread.start()
+            conn = http.client.HTTPConnection("127.0.0.1", server.server_port)
+            origin = f"http://127.0.0.1:{server.server_port}"
+            headers = {"Content-Type": "application/json", "Origin": origin}
+
+            def post(path, data, request_headers):
+                conn.request("POST", path, json.dumps(data), request_headers)
+                response = conn.getresponse()
+                return response.status, response.read()
+
+            try:
+                status, _ = post("/labels/open", {"path": str(image)}, headers)
+                self.assertEqual(status, 403)
+                status, _ = post("/settings/save", {"language": "ja"}, headers)
+                self.assertEqual(status, 403)
+                headers["X-Trainer-Token"] = TOKEN
+                with patch.object(settings, "SETTINGS_PATH", Path(temp) / "settings.json"):
+                    status, body = post("/settings/load", {}, headers)
+                    self.assertEqual(json.loads(body), {})
+                    status, body = post("/settings/save", {"project_parent": temp, "language": "ja"}, headers)
+                    self.assertEqual(status, 200)
+                    status, body = post("/settings/load", {}, headers)
+                    self.assertEqual(json.loads(body)["language"], "ja")
+                status, _ = post("/labels/folder", {"folder": temp},
+                                 {**headers, "Origin": "http://example.invalid"})
+                self.assertEqual(status, 403)
+                status, body = post("/labels/folder", {"folder": temp}, headers)
+                self.assertEqual(status, 200)
+                self.assertFalse(json.loads(body)["entries"][0]["labeled"])
+                status, body = post("/labels/open", {"path": str(image)}, headers)
+                self.assertEqual(status, 200)
+                opened = json.loads(body)
+                shapes = [{"label": "item", "shape_type": "rectangle",
+                           "points": [[2, 3], [20, 25]], "group_id": None}]
+                status, body = post("/labels/save", {"path": str(image), "shapes": shapes,
+                                                    "revision": opened["revision"]}, headers)
+                self.assertEqual(status, 200)
+                revision = json.loads(body)["revision"]
+                status, body = post("/labels/open", {"path": str(image)}, headers)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body)["shapes"], shapes)
+                status, body = post("/labels/thumbnail", {"path": str(image)}, headers)
+                self.assertEqual(status, 200)
+                self.assertTrue(json.loads(body)["image"].startswith("data:image/jpeg;base64,"))
+                status, body = post("/labels/summary", {"project": temp, "folder": temp}, headers)
+                self.assertEqual(status, 400)
+                with patch.object(settings, "SETTINGS_PATH", Path(temp) / "settings.json"):
+                    settings.SETTINGS_PATH.unlink()
+                status, body = post("/labels/summary", {"project": temp, "folder": temp}, headers)
+                self.assertEqual(json.loads(body), {"images": 1, "classes": ["item"]})
+                model = Path(temp) / "model.pt"
+                model.write_bytes(b"test")
+                with patch("aikensa_trainer.autolabel.subprocess.Popen", return_value=Mock(pid=1)):
+                    status, body = post("/labels/predict", {"project": temp, "image": str(image), "model": str(model),
+                                                            "mode": "detect", "device": "cpu", "confidence": ".25"}, headers)
+                self.assertEqual(status, 200)
+                status, body = post("/labels/prediction", {"project": temp, "id": json.loads(body)["id"]}, headers)
+                self.assertEqual(json.loads(body)["status"], "starting")
+                status, body = post("/projects/create", {"parent": temp, "name": "new-project"}, headers)
+                self.assertEqual(status, 200)
+                new_project = json.loads(body)["project"]
+                incoming = Path(temp) / "incoming"
+                incoming.mkdir()
+                Image.new("RGB", (20, 20)).save(incoming / "part.png")
+                status, body = post("/projects/import", {"project": new_project, "source": str(incoming)}, headers)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body)["count"], 1)
+                self.assertTrue((Path(new_project) / "images" / "part.png").is_file())
+                status, body = post("/labels/save", {"path": str(image), "shapes": [],
+                                                    "revision": None}, headers)
+                self.assertEqual(status, 400)
+                self.assertIn("changed on disk", json.loads(body)["error"])
+                status, body = post("/labels/open", {"path": str(image)}, headers)
+                self.assertEqual(json.loads(body)["revision"], revision)
+            finally:
+                conn.close()
+                server.shutdown()
+                thread.join()
+                server.server_close()
+
     def test_authenticated_export_and_rejected_request(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

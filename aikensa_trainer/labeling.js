@@ -1,0 +1,667 @@
+(() => {
+  Object.assign(text.en, {
+    labeling: "Label images", labelUseDataset: "Use folder for dataset", labelSave: "Save labels",
+    labelExplorer: "Image explorer", labelExplorerHelp: "Select a folder, then open an image. JSON labels are saved beside it.",
+    labelUp: "Parent", labelSearch: "Filter files", labelSelect: "Select", labelBox: "Rectangle",
+    labelPoint: "Point", labelLine: "Line", labelPolygon: "Polygon", labelLinestrip: "Polyline",
+    labelCircle: "Circle", labelPan: "Pan", labelUndo: "Undo", labelRedo: "Redo", labelFit: "Fit",
+    labelInstructions: "Drag to draw boxes or lines; click for points. For polygons or polylines, click vertices and press Enter to finish. Select and drag a shape or its handles to edit; use the mouse wheel to zoom.",
+    labelObjects: "Annotations", labelClass: "Label", labelGroup: "Group ID (optional)",
+    labelGroupHelp: "For multiple keypoints of one object, give its points the same group ID. For two lines, draw two independent line shapes.",
+    labelApply: "Apply to selected", labelDelete: "Delete selected", labelUnsaved: "Discard unsaved annotation changes?",
+    labelEmpty: "Save an empty annotation as a confirmed negative image?",
+    labelNeedImage: "Open an image first.", labelNeedClass: "Enter a label first.",
+    labelNeedSelection: "Select an annotation first.", labelDraft: "Finish or cancel the current shape before saving.",
+    labelSaved: "Saved", labelChanged: "Unsaved changes", labelUnlabeled: "Not yet saved",
+    labelCountText: "images", labelSelectFolder: "Select an image folder first.",
+    labelVertexCount: "More vertices are required.", labelUnsupported: "Detection export uses rectangles; pose export uses points, lines and polylines.",
+    labelFolderAria: "Image folder", labelCanvasAria: "Image annotation canvas", labelZoomInAria: "Zoom in", labelZoomOutAria: "Zoom out"
+  });
+  Object.assign(text.ja, {
+    labeling: "画像にラベル付け", labelUseDataset: "このフォルダーをデータセットに使用", labelSave: "ラベルを保存",
+    labelExplorer: "画像エクスプローラー", labelExplorerHelp: "フォルダーを選択し、画像を開いてください。JSON は画像と同じ場所に保存されます。",
+    labelUp: "親フォルダー", labelSearch: "ファイルを絞り込み", labelSelect: "選択", labelBox: "矩形",
+    labelPoint: "点", labelLine: "直線", labelPolygon: "多角形", labelLinestrip: "折れ線",
+    labelCircle: "円", labelPan: "移動", labelUndo: "元に戻す", labelRedo: "やり直し", labelFit: "全体表示",
+    labelInstructions: "ドラッグで矩形や直線を描き、クリックで点を置きます。多角形・折れ線は頂点をクリックし Enter で確定します。選択後、図形やハンドルをドラッグして編集できます。ホイールで拡大縮小します。",
+    labelObjects: "ラベル一覧", labelClass: "ラベル名", labelGroup: "グループ ID（任意）",
+    labelGroupHelp: "複数キーポイントが同一物体の場合、各点に同じグループ ID を設定します。2 本の線はそれぞれ独立した直線として描きます。",
+    labelApply: "選択した図形に適用", labelDelete: "選択した図形を削除", labelUnsaved: "未保存の変更を破棄しますか？",
+    labelEmpty: "ラベルなし画像として保存しますか？", labelNeedImage: "先に画像を開いてください。",
+    labelNeedClass: "先にラベル名を入力してください。", labelNeedSelection: "先に図形を選択してください。",
+    labelDraft: "保存前に図形を確定またはキャンセルしてください。", labelSaved: "保存済み",
+    labelChanged: "未保存の変更", labelUnlabeled: "未保存", labelCountText: "画像",
+    labelSelectFolder: "先に画像フォルダーを選択してください。", labelVertexCount: "頂点の数が足りません。",
+    labelUnsupported: "検出用の出力は矩形、姿勢用の出力は点・直線・折れ線に対応しています。",
+    labelFolderAria: "画像フォルダー", labelCanvasAria: "画像ラベル付けキャンバス", labelZoomInAria: "拡大", labelZoomOutAria: "縮小"
+  });
+  Object.assign(text.en, {
+    samPoint: "SAM point", autoLabel: "Model-assisted labeling", autoMode: "Method",
+    autoDetect: "YOLO detection", autoPose: "YOLO pose", autoSamBox: "SAM → detection box",
+    autoSamPolygon: "SAM → polygon", autoModel: "Trusted local checkpoint (.pt)",
+    autoPredict: "Suggest labels", autoAccept: "Accept suggestions", autoDiscard: "Discard suggestions",
+    autoHelp: "Predictions are suggestions for this image. Review, accept or discard them, then save. For SAM, click SAM point and select the object first.",
+    autoWarning: "SAM needs a compatible local SAM checkpoint; polygon export to YOLO is not supported. Large models may exceed VRAM.",
+    autoRunning: "Generating suggestions…", autoReview: "Review or discard the current suggestions first.",
+    autoPointNeeded: "Choose SAM point and click the object first.", autoNone: "No suggestions found.",
+    autoCount: "suggestions to review (uncheck to discard)", autoAccepted: "Suggestions added; edit and save them.", autoSelectOne: "Select at least one suggestion or discard them all.",
+    autoDiscarded: "Suggestions discarded.", autoTimeout: "Prediction is taking too long. Check the job log in the project."
+  });
+  Object.assign(text.en, {
+    referenceBox: "Example box", autoWorld: "YOLO-World → text search", autoVisual: "YOLOE → example search",
+    samModel: "SAM model", samModelHelp: "Browse to the matching checkpoint below; keep its original filename.",
+    worldPrompt: "Object description (English)", visualHelp: "Choose Example box and drag around a representative object on this image. YOLOE searches this image for similar objects.",
+    visualNeeded: "Choose Example box and drag around an object first.",
+    samMismatch: "The checkpoint filename must match the selected SAM model.",
+    autoHelp: "Select a method and matching trusted local checkpoint. Suggestions are for this image only; review, accept or discard, then save.",
+    autoWarning: "SAM polygons cannot be exported to YOLO. YOLO-World downloads a CLIP text encoder on first use; large models may exceed VRAM."
+  });
+  Object.assign(text.ja, {
+    samPoint: "SAM 点", autoLabel: "モデルによるラベル補助", autoMode: "方法",
+    autoDetect: "YOLO 物体検出", autoPose: "YOLO 姿勢", autoSamBox: "SAM → 検出矩形",
+    autoSamPolygon: "SAM → 多角形", autoModel: "信頼できるローカル重み (.pt)",
+    autoPredict: "ラベル候補を生成", autoAccept: "候補を採用", autoDiscard: "候補を破棄",
+    autoHelp: "この画像の候補を確認して採用または破棄し、保存してください。SAM は「SAM 点」を選び、対象をクリックします。",
+    autoWarning: "SAM には対応するローカル重みが必要です。多角形の YOLO 出力は未対応です。大きいモデルでは VRAM が不足する場合があります。",
+    autoRunning: "候補を生成中…", autoReview: "先に現在の候補を採用または破棄してください。",
+    autoPointNeeded: "「SAM 点」を選び、対象をクリックしてください。", autoNone: "候補はありません。",
+    autoCount: "件の確認待ち候補（チェックを外して除外）", autoAccepted: "候補を追加しました。編集して保存してください。", autoSelectOne: "候補を 1 件以上選択するか、すべて破棄してください。",
+    autoDiscarded: "候補を破棄しました。", autoTimeout: "予測に時間がかかりすぎています。プロジェクト内のログを確認してください。"
+  });
+  Object.assign(text.ja, {
+    referenceBox: "見本の矩形", autoWorld: "YOLO-World → テキスト検索", autoVisual: "YOLOE → 見本検索",
+    samModel: "SAM モデル", samModelHelp: "下で対応する重みを選択してください。元のファイル名を保持してください。",
+    worldPrompt: "対象の説明（英語）", visualHelp: "「見本の矩形」で対象を囲みます。YOLOE がこの画像内の類似物を検索します。",
+    visualNeeded: "「見本の矩形」を選び、対象を囲んでください。",
+    samMismatch: "重みのファイル名は選択した SAM モデルと一致する必要があります。",
+    autoHelp: "方法と対応する信頼できるローカル重みを選択します。この画像の候補を確認して採用または破棄し、保存してください。",
+    autoWarning: "SAM 多角形の YOLO 出力は未対応です。YOLO-World は初回に CLIP をダウンロードします。大きいモデルでは VRAM が不足する場合があります。"
+  });
+  text.en.limitations = "Preview: SAHI inference is not yet available.";
+  text.ja.limitations = "プレビュー：SAHI 推論は未対応です。";
+  translate();
+
+  const state = {
+    folder: "", parent: null, entries: [], path: "", image: null, width: 0, height: 0,
+    shapes: [], revision: null, saved: "[]", selected: -1, tool: "select", draft: [],
+    undo: [], redo: [], gesture: null, scale: 1, x: 0, y: 0, loading: false, saving: false,
+    suggestions: [], excludedSuggestions: new Set(), samPoint: null, referenceBox: null
+  };
+  const canvas = $("labelCanvas"), context = canvas.getContext("2d");
+  const thumbnails = new Map();
+  const thumbnailObserver = new IntersectionObserver(entries => {
+    for (const entry of entries) {
+      if (!entry.isIntersecting) continue;
+      thumbnailObserver.unobserve(entry.target);
+      const image = entry.target;
+      const path = image.dataset.path;
+      if (!thumbnails.has(path)) thumbnails.set(path, api("/labels/thumbnail", {path}));
+      thumbnails.get(path).then(result => { image.src = result.image; }).catch(error => {
+        thumbnails.delete(path);
+        image.replaceWith(Object.assign(document.createElement("span"), {className: "label-thumb-error", textContent: "!", title: error.message}));
+      });
+    }
+  }, {root: $("labelFiles"), rootMargin: "100px"});
+  const clone = value => JSON.parse(JSON.stringify(value));
+  const dirty = () => JSON.stringify(state.shapes) !== state.saved || state.draft.length > 0 || state.suggestions.length > 0;
+  const canLeave = () => !state.loading && !state.saving && (!dirty() || confirm(t("labelUnsaved")));
+  const imageEntries = () => state.entries.filter(item => !item.directory);
+  const pointDistance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+
+  function setTool(tool) {
+    if (state.loading || state.saving) return;
+    if (state.draft.length && !confirm(t("labelUnsaved"))) return;
+    state.draft = [];
+    state.tool = tool;
+    canvas.classList.toggle("select-tool", tool === "select");
+    canvas.classList.toggle("pan-tool", tool === "pan");
+    document.querySelectorAll("#labelTools [data-tool]").forEach(button =>
+      button.classList.toggle("active", button.dataset.tool === tool));
+    draw();
+    status();
+  }
+
+  function status() {
+    $("labelImageInfo").textContent = state.path ?
+      `${state.path} · ${state.width} × ${state.height} · ${Math.round(state.scale * 100)}%` : t("labelNeedImage");
+    $("labelState").textContent = state.path ?
+      (dirty() ? t("labelChanged") : state.revision ? t("labelSaved") : t("labelUnlabeled")) : "";
+    $("labelState").classList.toggle("label-dirty", dirty());
+  }
+
+  function renderFiles() {
+    const filter = $("labelSearch").value.toLocaleLowerCase();
+    const list = $("labelFiles");
+    thumbnailObserver.disconnect();
+    list.replaceChildren();
+    for (const entry of state.entries.filter(item => item.name.toLocaleLowerCase().includes(filter))) {
+      const button = document.createElement("button");
+      if (!entry.directory) {
+        const image = document.createElement("img");
+        image.className = "label-thumb"; image.alt = ""; image.dataset.path = entry.path;
+        button.append(image); thumbnailObserver.observe(image);
+      }
+      const name = document.createElement("span");
+      name.textContent = `${entry.directory ? "▸" : entry.labeled ? "●" : "○"}  ${entry.name}`;
+      button.append(name);
+      button.classList.toggle("selected", entry.path === state.path);
+      button.onclick = () => perform(() => entry.directory ? openFolder(entry.path) : openImage(entry.path));
+      list.append(button);
+    }
+    $("labelCount").textContent = `${imageEntries().length} ${t("labelCountText")}`;
+  }
+
+  function renderShapes() {
+    const list = $("labelShapes");
+    list.replaceChildren();
+    state.shapes.forEach((shape, i) => {
+      const button = document.createElement("button");
+      button.classList.toggle("selected", i === state.selected);
+      button.textContent = `${i + 1}. ${shape.label} · ${shape.shape_type}${shape.group_id == null ? "" : ` · #${shape.group_id}`}`;
+      button.onclick = () => { selectShape(i); draw(); };
+      list.append(button);
+    });
+    status();
+  }
+
+  function renderSuggestions() {
+    const list = $("autoSuggestions");
+    list.replaceChildren();
+    state.suggestions.forEach((shape, index) => {
+      const label = document.createElement("label"), checkbox = document.createElement("input");
+      checkbox.type = "checkbox"; checkbox.checked = !state.excludedSuggestions.has(index);
+      checkbox.onchange = () => {
+        if (checkbox.checked) state.excludedSuggestions.delete(index); else state.excludedSuggestions.add(index);
+        draw();
+      };
+      label.append(checkbox, document.createTextNode(`${index + 1}. ${shape.label} · ${shape.shape_type}`));
+      list.append(label);
+    });
+  }
+
+  function selectShape(index) {
+    state.selected = index;
+    if (index >= 0) {
+      const shape = state.shapes[index];
+      $("labelClass").value = shape.label;
+      $("labelGroup").value = shape.group_id == null ? "" : String(shape.group_id);
+    }
+    renderShapes();
+  }
+
+  function record(before) {
+    if (JSON.stringify(before) === JSON.stringify(state.shapes)) return;
+    state.undo.push(before);
+    if (state.undo.length > 100) state.undo.shift();
+    state.redo = [];
+    renderShapes();
+    draw();
+  }
+
+  function undo(redo = false) {
+    if (state.loading || state.saving) return;
+    if (state.draft.length) { state.draft.pop(); draw(); status(); return; }
+    const from = redo ? state.redo : state.undo, to = redo ? state.undo : state.redo;
+    if (!from.length) return;
+    to.push(clone(state.shapes));
+    state.shapes = from.pop();
+    state.selected = -1;
+    renderShapes();
+    draw();
+  }
+
+  function cleanImage() {
+    state.path = ""; state.image = null; state.width = 0; state.height = 0;
+    state.shapes = []; state.saved = "[]"; state.revision = null; state.selected = -1;
+    state.draft = []; state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoint = null; state.referenceBox = null;
+    $("autoState").textContent = "";
+    renderSuggestions();
+    renderShapes(); draw();
+  }
+
+  async function loadFolder(folder) {
+    const result = await api("/labels/folder", {folder});
+    state.folder = result.folder; state.parent = result.parent; state.entries = result.entries;
+    $("labelFolder").value = result.folder;
+    renderFiles();
+  }
+
+  async function openFolder(folder) {
+    if (!canLeave()) return false;
+    state.loading = true;
+    try { await loadFolder(folder); cleanImage(); return true; }
+    finally { state.loading = false; }
+  }
+
+  async function openImage(path) {
+    if (state.loading || state.saving || path === state.path) return;
+    if (!canLeave()) return;
+    state.loading = true;
+    try {
+      const data = await api("/labels/open", {path});
+      const image = new Image();
+      await new Promise((resolve, reject) => {
+        image.onload = resolve;
+        image.onerror = () => reject(new Error("Could not display image"));
+        image.src = data.image;
+      });
+      state.path = data.path; state.width = data.width; state.height = data.height;
+      state.image = image; state.shapes = data.shapes; state.revision = data.revision;
+      state.saved = JSON.stringify(state.shapes); state.selected = -1; state.draft = [];
+      state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoint = null; state.referenceBox = null;
+      $("autoState").textContent = "";
+      renderSuggestions();
+      renderFiles(); renderShapes(); resize(); fit();
+    } finally { state.loading = false; }
+  }
+
+  async function save() {
+    if (state.loading || state.saving) return;
+    if (!state.path) throw Error(t("labelNeedImage"));
+    if (state.suggestions.length) throw Error(t("autoReview"));
+    if (state.gesture) throw Error(t("labelDraft"));
+    if (state.draft.length) throw Error(t("labelDraft"));
+    if (!state.shapes.length && !confirm(t("labelEmpty"))) return;
+    const snapshot = clone(state.shapes), serialized = JSON.stringify(snapshot);
+    state.saving = true;
+    try {
+      const result = await api("/labels/save", {path: state.path, shapes: snapshot, revision: state.revision});
+      state.revision = result.revision;
+      state.saved = serialized;
+      await loadFolder(state.folder);
+      status();
+      toast(`${t("labelSaved")}: ${result.sidecar}`);
+    } finally { state.saving = false; }
+  }
+
+  function canvasSize() {
+    const rect = canvas.getBoundingClientRect();
+    return {width: rect.width, height: rect.height, ratio: window.devicePixelRatio || 1};
+  }
+
+  function resize() {
+    const {width, height, ratio} = canvasSize();
+    if (!width || !height) return;
+    canvas.width = Math.round(width * ratio);
+    canvas.height = Math.round(height * ratio);
+    draw();
+  }
+
+  function fit() {
+    if (!state.image) return;
+    const {width, height} = canvasSize();
+    if (!width || !height) return;
+    state.scale = Math.min((width - 20) / state.width, (height - 20) / state.height);
+    state.x = (width - state.width * state.scale) / 2;
+    state.y = (height - state.height * state.scale) / 2;
+    draw(); status();
+  }
+
+  function zoom(factor, cx, cy) {
+    if (!state.image) return;
+    const {width, height} = canvasSize();
+    cx = cx == null ? width / 2 : cx;
+    cy = cy == null ? height / 2 : cy;
+    const scale = Math.max(0.001, Math.min(20, state.scale * factor));
+    state.x = cx - (cx - state.x) * scale / state.scale;
+    state.y = cy - (cy - state.y) * scale / state.scale;
+    state.scale = scale;
+    draw(); status();
+  }
+
+  function screen(event) {
+    const rect = canvas.getBoundingClientRect();
+    return [event.clientX - rect.left, event.clientY - rect.top];
+  }
+
+  function imagePoint(event) {
+    const [x, y] = screen(event);
+    const clamp = (v, max) => Math.round(Math.max(0, Math.min(max - 1, v)) * 100) / 100;
+    return [clamp((x - state.x) / state.scale, state.width),
+            clamp((y - state.y) / state.scale, state.height)];
+  }
+
+  function traceShape(shape) {
+    const points = shape.points;
+    context.beginPath();
+    if (shape.shape_type === "rectangle") {
+      context.rect(points[0][0], points[0][1], points[1][0] - points[0][0], points[1][1] - points[0][1]);
+    } else if (shape.shape_type === "circle") {
+      context.arc(points[0][0], points[0][1], pointDistance(points[0], points[1]), 0, Math.PI * 2);
+    } else if (shape.shape_type === "point") {
+      context.arc(points[0][0], points[0][1], 4 / state.scale, 0, Math.PI * 2);
+    } else {
+      context.moveTo(points[0][0], points[0][1]);
+      points.slice(1).forEach(point => context.lineTo(point[0], point[1]));
+      if (shape.shape_type === "polygon") context.closePath();
+    }
+  }
+
+  function drawShape(shape, selected, draft = false) {
+    if (!shape.points.length) return;
+    context.strokeStyle = draft ? "#ffd070" : selected ? "#ffdd72" : "#62d9c2";
+    context.fillStyle = draft ? "#ffd070" : selected ? "#ffdd72" : "#62d9c2";
+    context.lineWidth = 2 / state.scale;
+    context.setLineDash(draft ? [5 / state.scale, 4 / state.scale] : []);
+    traceShape(shape);
+    if (shape.shape_type === "point") context.fill(); else context.stroke();
+    context.setLineDash([]);
+    if (selected || draft) {
+      for (const [x, y] of shape.points) {
+        context.beginPath(); context.arc(x, y, 4 / state.scale, 0, Math.PI * 2); context.fill();
+      }
+    }
+    if (!draft && shape.label) {
+      context.font = `${12 / state.scale}px sans-serif`;
+      context.lineWidth = 3 / state.scale; context.strokeStyle = "#141414";
+      const [x, y] = shape.points[0];
+      context.strokeText(shape.label, x + 5 / state.scale, y - 5 / state.scale);
+      context.fillText(shape.label, x + 5 / state.scale, y - 5 / state.scale);
+    }
+  }
+
+  function draw() {
+    const {width, height, ratio} = canvasSize();
+    if (!width || !height) return;
+    context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    context.clearRect(0, 0, width, height);
+    if (!state.image) return;
+    context.setTransform(ratio * state.scale, 0, 0, ratio * state.scale, ratio * state.x, ratio * state.y);
+    context.drawImage(state.image, 0, 0);
+    state.shapes.forEach((shape, i) => drawShape(shape, i === state.selected));
+    state.suggestions.forEach((shape, index) => { if (!state.excludedSuggestions.has(index)) drawShape(shape, false, true); });
+    if (state.referenceBox) drawShape({shape_type: "rectangle", points: [state.referenceBox.slice(0, 2), state.referenceBox.slice(2)]}, false, true);
+    if (state.samPoint) {
+      const [x, y] = state.samPoint, size = 8 / state.scale;
+      context.strokeStyle = "#ff6666"; context.lineWidth = 2 / state.scale;
+      context.beginPath(); context.moveTo(x - size, y); context.lineTo(x + size, y);
+      context.moveTo(x, y - size); context.lineTo(x, y + size); context.stroke();
+    }
+    if (state.draft.length) drawShape({shape_type: "linestrip", points: state.draft}, true, true);
+    if (state.gesture && state.gesture.type === "draw" && state.gesture.current) {
+      drawShape({shape_type: state.tool === "reference" ? "rectangle" : state.tool, points: [state.gesture.start, state.gesture.current]}, true, true);
+    }
+  }
+
+  function segmentDistance(point, a, b) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], length = dx * dx + dy * dy;
+    const u = length ? Math.max(0, Math.min(1, ((point[0] - a[0]) * dx + (point[1] - a[1]) * dy) / length)) : 0;
+    return pointDistance(point, [a[0] + u * dx, a[1] + u * dy]);
+  }
+
+  function hitShape(shape, point, tolerance) {
+    const points = shape.points, kind = shape.shape_type;
+    if (kind === "point") return pointDistance(point, points[0]) <= tolerance;
+    if (kind === "rectangle") {
+      return point[0] >= Math.min(points[0][0], points[1][0]) - tolerance &&
+        point[0] <= Math.max(points[0][0], points[1][0]) + tolerance &&
+        point[1] >= Math.min(points[0][1], points[1][1]) - tolerance &&
+        point[1] <= Math.max(points[0][1], points[1][1]) + tolerance;
+    }
+    if (kind === "circle") return pointDistance(point, points[0]) <= pointDistance(points[0], points[1]) + tolerance;
+    const segments = kind === "polygon" ? [...points, points[0]] : points;
+    for (let i = 1; i < segments.length; i++) {
+      if (segmentDistance(point, segments[i - 1], segments[i]) <= tolerance) return true;
+    }
+    if (kind !== "polygon") return false;
+    let inside = false;
+    for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+      const a = points[i], b = points[j];
+      if ((a[1] > point[1]) !== (b[1] > point[1]) &&
+          point[0] < (b[0] - a[0]) * (point[1] - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside;
+    }
+    return inside;
+  }
+
+  function newShape(kind, points) {
+    const label = $("labelClass").value.trim();
+    if (!label) throw Error(t("labelNeedClass"));
+    const groupText = $("labelGroup").value.trim();
+    let group = groupText || null;
+    if (/^-?\d+$/.test(groupText) && Number.isSafeInteger(Number(groupText))) group = Number(groupText);
+    const before = clone(state.shapes);
+    state.shapes.push({label, points, group_id: group, description: "", shape_type: kind, flags: {}, mask: null});
+    state.selected = state.shapes.length - 1;
+    record(before);
+  }
+
+  function finishDraft() {
+    if (!state.draft.length) return;
+    const needed = state.tool === "polygon" ? 3 : 2;
+    if (state.draft.length < needed) throw Error(t("labelVertexCount"));
+    const points = clone(state.draft);
+    newShape(state.tool, points);
+    state.draft = [];
+    renderShapes(); draw();
+  }
+
+  function pointerDown(event) {
+    if (!state.image || state.loading || state.saving || event.button !== 0) return;
+    const p = imagePoint(event), pos = screen(event);
+    if (state.tool !== "pan" && (pos[0] < state.x || pos[1] < state.y ||
+        pos[0] >= state.x + state.width * state.scale || pos[1] >= state.y + state.height * state.scale)) return;
+    if (state.tool === "point") { newShape("point", [p]); return; }
+    if (state.tool === "sam") { state.samPoint = p; draw(); return; }
+    if (state.tool === "polygon" || state.tool === "linestrip") {
+      if (!$("labelClass").value.trim()) throw Error(t("labelNeedClass"));
+      state.draft.push(p); draw(); status(); return;
+    }
+    if (state.tool === "pan") {
+      state.gesture = {type: "pan", start: pos, x: state.x, y: state.y};
+    } else if (state.tool === "select") {
+      const tolerance = 8 / state.scale;
+      let found = -1, vertex = -1;
+      if (state.selected >= 0) {
+        vertex = state.shapes[state.selected].points.findIndex(point => pointDistance(p, point) <= tolerance);
+        if (vertex >= 0) found = state.selected;
+      }
+      if (found < 0) {
+        for (let i = state.shapes.length - 1; i >= 0; i--) {
+          if (hitShape(state.shapes[i], p, tolerance)) { found = i; break; }
+        }
+      }
+      selectShape(found);
+      if (found < 0) { draw(); return; }
+      state.gesture = {type: "move", start: p, vertex, before: clone(state.shapes)};
+    } else {
+      if (!$("labelClass").value.trim()) throw Error(t("labelNeedClass"));
+      state.gesture = {type: "draw", start: p, current: p};
+    }
+    canvas.setPointerCapture(event.pointerId);
+    draw();
+  }
+
+  function pointerMove(event) {
+    const gesture = state.gesture;
+    if (!gesture) return;
+    if (gesture.type === "pan") {
+      const pos = screen(event);
+      state.x = gesture.x + pos[0] - gesture.start[0];
+      state.y = gesture.y + pos[1] - gesture.start[1];
+    } else if (gesture.type === "draw") {
+      gesture.current = imagePoint(event);
+    } else if (gesture.type === "move") {
+      const point = imagePoint(event), original = gesture.before[state.selected].points;
+      const dx = point[0] - gesture.start[0], dy = point[1] - gesture.start[1];
+      if (gesture.vertex >= 0) {
+        state.shapes[state.selected].points = clone(original);
+        state.shapes[state.selected].points[gesture.vertex] = point;
+      } else {
+        const minX = Math.min(...original.map(p => p[0])), maxX = Math.max(...original.map(p => p[0]));
+        const minY = Math.min(...original.map(p => p[1])), maxY = Math.max(...original.map(p => p[1]));
+        const x = Math.max(-minX, Math.min(state.width - 1 - maxX, dx));
+        const y = Math.max(-minY, Math.min(state.height - 1 - maxY, dy));
+        state.shapes[state.selected].points = original.map(p => [Math.round((p[0] + x) * 100) / 100, Math.round((p[1] + y) * 100) / 100]);
+      }
+    }
+    draw(); status();
+  }
+
+  function pointerUp(event) {
+    const gesture = state.gesture;
+    if (!gesture) return;
+    state.gesture = null;
+    if (gesture.type === "draw") {
+      const end = imagePoint(event), start = gesture.start;
+      const valid = ["rectangle", "reference"].includes(state.tool) ? start[0] !== end[0] && start[1] !== end[1] : pointDistance(start, end) > 0;
+      if (valid && state.tool === "reference") state.referenceBox = [Math.min(start[0], end[0]), Math.min(start[1], end[1]), Math.max(start[0], end[0]), Math.max(start[1], end[1])];
+      else if (valid) newShape(state.tool, [start, end]);
+    } else if (gesture.type === "move") {
+      record(gesture.before);
+    }
+    draw(); status();
+  }
+
+  $("labelBrowse").onclick = () => perform(async () => {
+    if (!canLeave()) return;
+    state.loading = true;
+    try {
+      const selected = await api("/browse", {kind: "folder"});
+      if (selected.path) { await loadFolder(selected.path); cleanImage(); }
+    } finally { state.loading = false; }
+  });
+  $("labelUp").onclick = () => perform(async () => { if (state.parent) await openFolder(state.parent); });
+  $("labelRefresh").onclick = () => perform(async () => { if (!state.folder) throw Error(t("labelSelectFolder")); thumbnails.clear(); await loadFolder(state.folder); });
+  $("labelSearch").oninput = renderFiles;
+  $("labelSave").onclick = () => perform(save);
+  $("autoMode").onchange = () => {
+    const mode = $("autoMode").value;
+    $("samChoice").classList.toggle("hidden", !mode.startsWith("sam-"));
+    $("worldPrompt").classList.toggle("hidden", mode !== "world");
+    $("visualHelp").classList.toggle("hidden", mode !== "visual");
+  };
+  $("autoPredict").onclick = () => perform(async () => {
+    if (state.loading || state.saving) return;
+    if (!state.image) throw Error(t("labelNeedImage"));
+    if (state.suggestions.length) throw Error(t("autoReview"));
+    if (state.draft.length || state.gesture) throw Error(t("labelDraft"));
+    const mode = $("autoMode").value;
+    if (mode.startsWith("sam-") && !state.samPoint) throw Error(t("autoPointNeeded"));
+    if (mode.startsWith("sam-") && !$("autoModel").value.toLowerCase().endsWith($("samModel").value)) throw Error(t("samMismatch"));
+    if (mode === "visual" && !state.referenceBox) throw Error(t("visualNeeded"));
+    requireProject();
+    const imagePath = state.path, activeProject = project;
+    state.loading = true; $("autoPredict").disabled = true; $("autoState").textContent = t("autoRunning");
+    try {
+      const started = await api("/labels/predict", {project: activeProject, image: imagePath,
+        model: $("autoModel").value, mode, device: $("autoDevice").value,
+        confidence: $("autoConfidence").value, point: state.samPoint, box: state.referenceBox,
+        prompt: $("autoPrompt").value.trim(), label: $("labelClass").value.trim()});
+      let result;
+      for (let attempt = 0; attempt < 900; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        result = await api("/labels/prediction", {project: activeProject, id: started.id});
+        if (result.status === "failed") throw Error(result.error);
+        if (result.status === "completed") break;
+      }
+      if (!result || result.status !== "completed") throw Error(`${t("autoTimeout")} ${started.id}`);
+      state.suggestions = result.suggestions;
+      state.excludedSuggestions.clear(); renderSuggestions();
+      $("autoState").textContent = (state.suggestions.length ? `${state.suggestions.length} ${t("autoCount")}` : t("autoNone")) +
+        (result.warnings.length ? `\n${result.warnings.join("\n")}` : "");
+      draw(); status();
+    } catch (error) {
+      $("autoState").textContent = `${t("error")}: ${error.message}`;
+      throw error;
+    } finally { state.loading = false; $("autoPredict").disabled = false; }
+  });
+  $("autoAccept").onclick = () => perform(async () => {
+    if (state.loading || state.saving) return;
+    if (!state.suggestions.length) throw Error(t("autoNone"));
+    const selected = state.suggestions.filter((_, index) => !state.excludedSuggestions.has(index));
+    if (!selected.length) throw Error(t("autoSelectOne"));
+    const before = clone(state.shapes);
+    state.shapes.push(...selected); state.suggestions = []; state.excludedSuggestions.clear(); state.samPoint = null;
+    renderSuggestions();
+    state.selected = state.shapes.length - 1; record(before);
+    $("autoState").textContent = t("autoAccepted");
+  });
+  $("autoDiscard").onclick = () => perform(async () => {
+    if (state.loading || state.saving) return;
+    if (!state.suggestions.length) throw Error(t("autoNone"));
+    state.suggestions = []; state.excludedSuggestions.clear(); state.samPoint = null; renderSuggestions(); $("autoState").textContent = t("autoDiscarded");
+    draw(); status();
+  });
+  $("labelToTrain").onclick = () => perform(async () => {
+    if (!state.folder) throw Error(t("labelSelectFolder"));
+    if (dirty()) throw Error(t("saveBeforeTrain"));
+    requireProject();
+    const projectImages = project.replace(/[\\\/]+$/, "") + "\\images";
+    const folderKey = state.folder.replace(/\//g, "\\").toLocaleLowerCase();
+    const projectKey = projectImages.replace(/\//g, "\\").toLocaleLowerCase();
+    $("trainSource").value = folderKey === projectKey || folderKey.startsWith(projectKey + "\\") ? projectImages : state.folder;
+    await scanLabels();
+    if ($("trainTask").value === "classify") { $("trainTask").value = "detect"; $("trainTask").onchange(); }
+    $("trainSourceMode").value = "labeled"; updateSourceMode();
+    document.querySelector('[data-page="training"]').click();
+  });
+  document.querySelectorAll("#labelTools [data-tool]").forEach(button => button.onclick = () => setTool(button.dataset.tool));
+  $("labelUndo").onclick = () => undo(false);
+  $("labelRedo").onclick = () => undo(true);
+  $("labelFit").onclick = fit;
+  $("labelZoomIn").onclick = () => zoom(1.25);
+  $("labelZoomOut").onclick = () => zoom(1 / 1.25);
+  $("labelPrevious").onclick = () => perform(async () => {
+    const entries = imageEntries(), current = entries.findIndex(item => item.path === state.path);
+    if (current > 0) await openImage(entries[current - 1].path);
+  });
+  $("labelNext").onclick = () => perform(async () => {
+    const entries = imageEntries(), current = entries.findIndex(item => item.path === state.path);
+    if (current >= 0 && current + 1 < entries.length) await openImage(entries[current + 1].path);
+  });
+  $("labelApply").onclick = () => perform(async () => {
+    if (state.loading || state.saving) return;
+    if (state.selected < 0) throw Error(t("labelNeedSelection"));
+    const label = $("labelClass").value.trim();
+    if (!label) throw Error(t("labelNeedClass"));
+    const before = clone(state.shapes), groupText = $("labelGroup").value.trim();
+    let group = groupText || null;
+    if (/^-?\d+$/.test(groupText) && Number.isSafeInteger(Number(groupText))) group = Number(groupText);
+    state.shapes[state.selected].label = label;
+    state.shapes[state.selected].group_id = group;
+    record(before);
+  });
+  $("labelDelete").onclick = () => perform(async () => {
+    if (state.loading || state.saving) return;
+    if (state.selected < 0) throw Error(t("labelNeedSelection"));
+    const before = clone(state.shapes);
+    state.shapes.splice(state.selected, 1); state.selected = -1; record(before);
+  });
+  canvas.addEventListener("pointerdown", event => { try { pointerDown(event); } catch (error) { toast(`${t("error")}: ${error.message}`); } });
+  canvas.addEventListener("pointermove", pointerMove);
+  canvas.addEventListener("pointerup", event => { try { pointerUp(event); } catch (error) { toast(`${t("error")}: ${error.message}`); } });
+  canvas.addEventListener("pointercancel", () => {
+    if (state.gesture && state.gesture.type === "move") state.shapes = state.gesture.before;
+    state.gesture = null; draw(); renderShapes();
+  });
+  canvas.addEventListener("wheel", event => { event.preventDefault(); const [x, y] = screen(event); zoom(event.deltaY < 0 ? 1.2 : 1 / 1.2, x, y); }, {passive: false});
+  canvas.addEventListener("dblclick", event => {
+    if (!["polygon", "linestrip"].includes(state.tool)) return;
+    event.preventDefault();
+    if (state.draft.length > 1 && pointDistance(state.draft[state.draft.length - 1], state.draft[state.draft.length - 2]) < 3 / state.scale) state.draft.pop();
+    try { finishDraft(); } catch (error) { toast(`${t("error")}: ${error.message}`); }
+  });
+  window.addEventListener("keydown", event => {
+    if (state.loading || state.saving || $("labeling").classList.contains("hidden") || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); undo(event.shiftKey); }
+    else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); undo(true); }
+    else if (event.key === "Escape") { state.draft = []; draw(); status(); }
+    else if (event.key === "Enter") { event.preventDefault(); try { finishDraft(); } catch (error) { toast(`${t("error")}: ${error.message}`); } }
+    else if ((event.key === "Delete" || event.key === "Backspace") && state.selected >= 0) { event.preventDefault(); $("labelDelete").click(); }
+  });
+  window.addEventListener("beforeunload", event => { if (dirty() || state.saving) { event.preventDefault(); event.returnValue = ""; } });
+  new ResizeObserver(resize).observe(canvas.parentElement);
+  function translateEditor() {
+    [["labelFolder", "labelFolderAria"], ["labelCanvas", "labelCanvasAria"],
+     ["labelZoomIn", "labelZoomInAria"], ["labelZoomOut", "labelZoomOutAria"]]
+      .forEach(([id, key]) => $(id).setAttribute("aria-label", t(key)));
+    renderFiles(); status();
+  }
+  window.labelEditor = {canLeave, hasUnsaved: dirty, openFolder, resize, translate: translateEditor};
+  translateEditor();
+  const help = document.createElement("p");
+  help.className = "label-legend";
+  help.setAttribute("data-i", "labelUnsupported");
+  help.textContent = t("labelUnsupported");
+  $("labelState").after(help);
+})();

@@ -5,7 +5,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from aikensa_trainer.dataset import export_labelme
+from aikensa_trainer.dataset import export_labelme, label_summary
 
 
 class DatasetTests(unittest.TestCase):
@@ -57,6 +57,35 @@ class DatasetTests(unittest.TestCase):
         rows = next((self.output / "labels" / "train").iterdir()).read_text().splitlines()
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0].split()[5:], ["0.100000", "0.200000", "2", "0.400000", "0.300000", "2"])
+
+    def test_three_way_split_is_source_separated_and_excludes_project_files(self):
+        for i in range(10):
+            self.add(str(i), [self.rectangle(10, 10, 20, 20)])
+        excluded = self.source / ".aikensa"
+        excluded.mkdir()
+        (excluded / "job.json").write_text("{}")
+        destination = excluded / "run" / "dataset"
+        self.assertEqual(label_summary(self.source, excluded), {"images": 10, "classes": ["item"]})
+        counts = export_labelme(self.source, destination, "detect", ["item"],
+                                validation_fraction=.2, test_fraction=.2, excluded_dir=excluded)
+        self.assertEqual([counts[key] for key in ("train", "val", "test")], [6, 2, 2])
+        config = json.loads((destination / "dataset.yaml").read_text())
+        self.assertEqual(config["test"], "images/test")
+        groups = [{p.stem.split("_x")[0] for p in (destination / "images" / split).iterdir()}
+                  for split in ("train", "val", "test")]
+        self.assertFalse(groups[0] & groups[1] or groups[0] & groups[2] or groups[1] & groups[2])
+        manifest = json.loads((destination / "manifest.json").read_text())
+        self.assertEqual(len(manifest["test_sources"]), 2)
+
+    def test_split_rejects_too_few_images_and_invalid_ratios(self):
+        for name in ("a", "b"):
+            self.add(name, [self.rectangle(10, 10, 20, 20)])
+        with self.assertRaisesRegex(ValueError, "three"):
+            export_labelme(self.source, self.output, "detect", ["item"], test_fraction=.1)
+        with self.assertRaisesRegex(ValueError, "fractions"):
+            export_labelme(self.source, self.output, "detect", ["item"],
+                           validation_fraction=.5, test_fraction=.5)
+        self.assertFalse(self.output.exists())
 
     def test_rejects_lost_partial_objects_without_writing(self):
         self.add("a", [self.rectangle(25, 25, 75, 75)])

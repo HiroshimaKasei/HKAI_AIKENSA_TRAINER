@@ -30,6 +30,18 @@ def main(run_dir):
     path = directory / "job.json"
     job = json.loads(path.read_text(encoding="utf-8"))
     try:
+        if "labeled" in job:
+            from aikensa_trainer.dataset import export_labelme
+
+            job["status"] = "preparing"
+            write_job(path, job)
+            settings = job["labeled"]
+            job["dataset_counts"] = export_labelme(
+                source=settings["source"], destination=directory / "dataset", task=job["task"],
+                classes=settings["classes"], keypoints=settings["keypoints"],
+                validation_fraction=settings["validation_fraction"], test_fraction=settings["test_fraction"],
+                tile_size=settings["tile_size"], overlap=settings["overlap"], excluded_dir=settings["excluded_dir"])
+            write_job(path, job)
         local_yolo_settings(directory)
         from ultralytics import YOLO
 

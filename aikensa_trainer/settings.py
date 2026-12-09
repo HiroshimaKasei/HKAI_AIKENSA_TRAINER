@@ -1,0 +1,63 @@
+"""Per-user application preferences, independent of the web server port."""
+
+import json
+import os
+import tempfile
+import threading
+from pathlib import Path
+
+SETTINGS_PATH = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "AIKENSA Trainer" / "settings.json"
+LOCK = threading.Lock()
+KEYS = {"project_parent", "import_folder", "language", "theme"}
+
+
+def _read():
+    if not SETTINGS_PATH.exists():
+        return {}
+    data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+    if not isinstance(data, dict) or set(data) - KEYS:
+        raise ValueError(f"Invalid settings file: {SETTINGS_PATH}")
+    if any(not isinstance(value, str) for value in data.values()):
+        raise ValueError(f"Invalid settings file: {SETTINGS_PATH}")
+    if ("language" in data and data["language"] not in {"en", "ja"} or
+            "theme" in data and data["theme"] not in {"light", "dark"}):
+        raise ValueError(f"Invalid settings file: {SETTINGS_PATH}")
+    return data
+
+
+def load_settings():
+    with LOCK:
+        return _read()
+
+
+def save_settings(changes):
+    if not isinstance(changes, dict) or not changes or set(changes) - KEYS:
+        raise ValueError("Invalid settings")
+    changes = changes.copy()
+    for key, value in changes.items():
+        if not isinstance(value, str):
+            raise ValueError(f"Invalid setting: {key}")
+        if key in {"project_parent", "import_folder"} and value:
+            path = Path(value).expanduser().resolve()
+            if not path.is_dir():
+                raise ValueError(f"Choose an existing folder for {key}")
+            changes[key] = str(path)
+        if key == "language" and value not in {"en", "ja"}:
+            raise ValueError("Invalid language")
+        if key == "theme" and value not in {"light", "dark"}:
+            raise ValueError("Invalid theme")
+    with LOCK:
+        data = _read()
+        data.update(changes)
+        SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
+        temp_path = None
+        try:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=SETTINGS_PATH.parent,
+                                             prefix=".settings-", suffix=".tmp", delete=False) as stream:
+                temp_path = Path(stream.name)
+                json.dump(data, stream, ensure_ascii=False, indent=2)
+            os.replace(temp_path, SETTINGS_PATH)
+        finally:
+            if temp_path is not None and temp_path.exists():
+                temp_path.unlink()
+    return data

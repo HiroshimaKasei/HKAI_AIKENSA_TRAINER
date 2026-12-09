@@ -39,12 +39,40 @@ def start_training(data):
     task = data["task"]
     if task not in {"detect", "pose", "classify"}:
         raise ValueError("Unsupported training task")
-    dataset = Path(data["dataset"]).expanduser().resolve()
-    if task == "classify":
-        if not (dataset / "train").is_dir() or not (dataset / "val").is_dir():
-            raise ValueError("Classification dataset must contain train and val folders")
-    elif not dataset.is_file() or dataset.suffix.lower() not in {".yaml", ".yml"}:
-        raise ValueError("Select a YOLO dataset YAML file")
+    labeled = data.get("labeled")
+    if labeled is not None:
+        if not isinstance(labeled, dict) or task not in {"detect", "pose"}:
+            raise ValueError("Labeled images support detection and pose training")
+        if not isinstance(labeled["source"], str) or not labeled["source"].strip():
+            raise ValueError("Choose an existing labeled image folder")
+        source = Path(labeled["source"]).expanduser().resolve()
+        excluded = root / ".aikensa"
+        if not source.is_dir() or source == excluded or excluded in source.parents:
+            raise ValueError("Choose an existing image folder outside the project .aikensa folder")
+        classes = [name.strip() for name in labeled["classes"].split(",")]
+        if not classes or any(not name for name in classes) or len(set(classes)) != len(classes):
+            raise ValueError("Classes must be unique non-empty names")
+        train_percent = float(labeled["train_percent"])
+        val_percent = float(labeled["val_percent"])
+        test_percent = float(labeled["test_percent"])
+        if (not 0 < train_percent < 100 or not 0 < val_percent < 100 or
+                not 0 <= test_percent < 100 or abs(train_percent + val_percent + test_percent - 100) > 1e-6):
+            raise ValueError("Train and validation percentages must be positive and all splits must total 100%")
+        keypoints = int(labeled["keypoints"])
+        tile_size = int(labeled["tile_size"]) if labeled["tile_size"] else None
+        overlap = float(labeled["overlap"])
+        if keypoints < 1 or (tile_size is not None and tile_size < 1) or not 0 <= overlap < 1:
+            raise ValueError("Invalid keypoint count, tile size, or overlap")
+        labeled = {"source": str(source), "classes": classes, "keypoints": keypoints,
+                   "validation_fraction": val_percent / 100, "test_fraction": test_percent / 100,
+                   "tile_size": tile_size, "overlap": overlap, "excluded_dir": str(excluded)}
+    else:
+        dataset = Path(data["dataset"]).expanduser().resolve()
+        if task == "classify":
+            if not (dataset / "train").is_dir() or not (dataset / "val").is_dir():
+                raise ValueError("Classification dataset must contain train and val folders")
+        elif not dataset.is_file() or dataset.suffix.lower() not in {".yaml", ".yml"}:
+            raise ValueError("Select a YOLO dataset YAML file")
     model = data["model"].strip()
     if not model or (not Path(model).is_file() and (Path(model).name != model or not model.endswith(".pt"))):
         raise ValueError("Choose a local .pt file or an Ultralytics pretrained .pt model name")
@@ -61,10 +89,14 @@ def start_training(data):
         raise ValueError(gpu["message"])
     run_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:8]
     run_dir = root / ".aikensa" / "runs" / run_id
+    if labeled is not None:
+        dataset = run_dir / "dataset" / "dataset.yaml"
     run_dir.mkdir(parents=True)
     job = {"id": run_id, "task": task, "dataset": str(dataset), "model": model,
            "epochs": epochs, "imgsz": imgsz, "batch": batch, "device": device,
            "status": "starting", "created": datetime.now(timezone.utc).isoformat()}
+    if labeled is not None:
+        job["labeled"] = labeled
     (run_dir / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
     log = (run_dir / "worker.log").open("w", encoding="utf-8")
     try:

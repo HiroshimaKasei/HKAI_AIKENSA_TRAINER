@@ -9,18 +9,24 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from aikensa_trainer.dataset import export_labelme
-from aikensa_trainer import crops, training
+from aikensa_trainer.dataset import export_labelme, label_summary
+from aikensa_trainer import autolabel, crops, labeling, projects, settings, training
 
 TOKEN = secrets.token_urlsafe(32)
 PAGE = Path(__file__).with_name("index.html").read_bytes()
 FAVICON = Path(__file__).with_name("favicon.svg").read_bytes()
+LABEL_JS = Path(__file__).with_name("labeling.js").read_bytes()
+LABEL_CSS = Path(__file__).with_name("labeling.css").read_bytes()
 
 
 class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/favicon.svg":
             content, content_type = FAVICON, "image/svg+xml"
+        elif self.path == "/labeling.js":
+            content, content_type = LABEL_JS, "text/javascript; charset=utf-8"
+        elif self.path == "/labeling.css":
+            content, content_type = LABEL_CSS, "text/css; charset=utf-8"
         elif self.path == "/":
             content, content_type = PAGE, "text/html; charset=utf-8"
         else:
@@ -28,7 +34,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header("Content-Type", content_type)
-        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self' data:")
+        self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
         self.wfile.write(content)
@@ -39,7 +45,8 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self.send_error(400, "Invalid request size")
             return
-        if not 0 < length <= 16384:
+        limit = 16 * 1024 * 1024 if self.path == "/labels/save" else 16384
+        if not 0 < length <= limit:
             self.send_error(400, "Invalid request size")
             return
         request_body = self.rfile.read(length)
@@ -69,6 +76,28 @@ class Handler(BaseHTTPRequestHandler):
                 body = {"runs": training.runs(data["project"])}
             elif self.path == "/runs/import":
                 body = training.import_run(data["project"], data["folder"])
+            elif self.path == "/projects/create":
+                body = projects.create_project(data["parent"], data["name"])
+            elif self.path == "/projects/import":
+                body = projects.import_images(data["project"], data["source"])
+            elif self.path == "/settings/load":
+                body = settings.load_settings()
+            elif self.path == "/settings/save":
+                body = settings.save_settings(data)
+            elif self.path == "/labels/folder":
+                body = labeling.browse_folder(data["folder"])
+            elif self.path == "/labels/open":
+                body = labeling.open_image(data["path"])
+            elif self.path == "/labels/thumbnail":
+                body = labeling.thumbnail(data["path"])
+            elif self.path == "/labels/summary":
+                body = label_summary(data["folder"], training.project_root(data["project"]) / ".aikensa")
+            elif self.path == "/labels/save":
+                body = labeling.save_image(data["path"], data["shapes"], data["revision"])
+            elif self.path == "/labels/predict":
+                body = autolabel.start(data)
+            elif self.path == "/labels/prediction":
+                body = autolabel.read(data["project"], data["id"])
             elif self.path == "/train":
                 body = training.start_training(data)
             elif self.path == "/crops/start":

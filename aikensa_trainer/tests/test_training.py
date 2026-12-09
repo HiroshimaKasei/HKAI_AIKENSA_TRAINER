@@ -1,11 +1,17 @@
 import csv
 import json
+import os
+import sys
 import tempfile
+import types
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+from PIL import Image
 
 from aikensa_trainer.training import import_run, runs, start_training
+from aikensa_trainer.worker import main as run_worker
 
 
 class TrainingTests(unittest.TestCase):
@@ -49,6 +55,41 @@ class TrainingTests(unittest.TestCase):
         (source / "args.yaml").write_text("broken: [")
         with self.assertRaisesRegex(ValueError, "Invalid run args.yaml"):
             import_run(self.root, source)
+
+    def test_train_from_saved_labels_prepares_run_and_starts_training(self):
+        for i in range(5):
+            Image.new("RGB", (50, 50)).save(self.root / f"{i}.png")
+            (self.root / f"{i}.json").write_text(json.dumps({
+                "imageWidth": 50, "imageHeight": 50,
+                "shapes": [{"label": "item", "shape_type": "rectangle", "points": [[5, 5], [20, 20]]}]
+            }))
+        data = {"project": str(self.root), "task": "detect", "model": "yolo.pt",
+                "epochs": 1, "imgsz": 64, "batch": 1, "device": "cpu",
+                "labeled": {"source": str(self.root), "classes": "item", "keypoints": 1,
+                            "train_percent": 60, "val_percent": 20, "test_percent": 20,
+                            "tile_size": "", "overlap": .2}}
+        with patch("aikensa_trainer.training.gpu_status", return_value={"available": False}), \
+                patch("aikensa_trainer.training.subprocess.Popen", return_value=Mock(pid=123)):
+            result = start_training(data)
+        run_dir = self.root / ".aikensa" / "runs" / result["id"]
+        model = Mock(task="detect")
+        with patch.dict(sys.modules, {"ultralytics": types.SimpleNamespace(YOLO=Mock(return_value=model))}), \
+                patch.dict(os.environ):
+            run_worker(run_dir)
+        job = json.loads((run_dir / "job.json").read_text())
+        self.assertEqual(job["status"], "completed")
+        self.assertEqual([job["dataset_counts"][k] for k in ("train", "val", "test")], [3, 1, 1])
+        self.assertEqual(model.train.call_args.kwargs["data"], str(run_dir / "dataset" / "dataset.yaml"))
+        self.assertTrue((run_dir / "dataset" / "images" / "test").is_dir())
+
+    def test_rejects_bad_split_before_creating_run(self):
+        data = {"project": str(self.root), "task": "detect",
+                "labeled": {"source": str(self.root), "classes": "item", "keypoints": 1,
+                            "train_percent": 80, "val_percent": 10, "test_percent": 20,
+                            "tile_size": "", "overlap": .2}}
+        with self.assertRaisesRegex(ValueError, "total 100"):
+            start_training(data)
+        self.assertFalse((self.root / ".aikensa").exists())
 
 
 if __name__ == "__main__":
