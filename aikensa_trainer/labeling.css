@@ -14,6 +14,7 @@ body.light .label-list button:hover,body.light .label-list button.selected{backg
 .label-view{height:min(65vh,700px);min-height:360px;background:#17191b;border:1px solid var(--border);position:relative;overflow:hidden}
 #labelCanvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #labelCanvas.select-tool{cursor:default}#labelCanvas.pan-tool{cursor:grab}
+#labelCanvas.panning{cursor:grabbing}
 .label-info{font-size:12px;color:var(--muted);overflow-wrap:anywhere;min-height:20px;margin-top:7px}
 .label-dirty{color:#e8bc66}
 .label-legend{font-size:12px;line-height:1.55;color:var(--muted)}

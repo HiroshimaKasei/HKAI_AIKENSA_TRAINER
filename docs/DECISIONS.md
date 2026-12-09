@@ -8,6 +8,13 @@
   recursively under `images`, preserving subfolders. The importer does not
   copy existing annotations and refuses overlapping folders or duplicate image
   basenames; source images are never moved or overwritten.
+- A project can contain named detection, pose, and classification workflows
+  under `workflows/<name>`. Each is an independent workspace with its own
+  imported image copies, labels, runs, and crop batches; the project-level
+  workspace remains available for existing data. The configured task is
+  enforced for training. Images and labels are not shared or migrated
+  automatically; importing copies images only. Named-workflow labeling is
+  restricted to its own images in the browser.
 - Training uses Ultralytics YOLO, with explicit CPU or CUDA GPU 0. RTX 5060
   requires a Blackwell-compatible CUDA build of PyTorch. The launcher installs
   PyTorch CUDA 12.8 and the required Python packages into a private venv.
@@ -22,7 +29,11 @@
   moved or deleted, the imported weights and metrics will be unavailable.
 - GPU free memory and conservative risk warnings are informational, not an
   accurate predictor of out-of-memory errors.
-- Detection → classification generates crops without modifying originals.
+- Detection → classification generates crops without modifying originals,
+  using whole-image YOLO or SAHI slicing plus whole-image prediction. SAHI
+  defaults to 1920 × 512 slices and 0.2 horizontal / 0 vertical overlap;
+  its class-agnostic GREEDYNMM/IoS 0.05 merge follows the reference notebook
+  and may merge adjacent detections.
   The user assigns or discards every crop. Export requires at least two source
   images per class, keeps each source entirely in one split, and requires every
   class in both splits. The split uses a deterministic bounded search and can
@@ -68,11 +79,24 @@
 
 ## Not yet implemented
 
-Batch auto-labeling, SAHI inference, training cancellation/resume, segmentation, and
-robust dataset versioning are not implemented. Crop generation uses ordinary
-whole-image YOLO inference, not SAHI. The two-line pose convention does not
+Batch auto-labeling, SAHI auto-labeling, training cancellation/resume, segmentation, and
+robust dataset versioning are not implemented. The two-line pose convention does not
 enforce that exactly two instances occur in each image.
 
 The app is an early local tool, not a validated production training system.
 Ultralytics' license and pretrained-model license must be reviewed before
 commercial deployment.
+
+## Classification review and dataset snapshots
+
+The classification review workspace shows the selected imported-image or crop
+batch on the left and assigned images grouped by class across completed batches
+on the right. Assignments are persisted in the existing batch metadata; imported
+images are copied into batches and originals are not modified. Exports are new
+class-folder snapshots of assigned images only, with source provenance in
+`aikensa-classification.json`; unassigned and discarded images are excluded.
+Dataset preparation accepts that snapshot or external class folders, writes a
+new train/validation/optional test dataset, and keeps each recorded source in a
+single split. External class-folder images without a manifest are treated as
+independent sources. A bounded deterministic search reports an error if it
+cannot find a split containing every class in each nonzero partition.

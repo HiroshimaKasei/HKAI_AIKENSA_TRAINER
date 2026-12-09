@@ -1,16 +1,22 @@
 """Detection crop review and source-separated classification dataset creation."""
 
 import base64
+import io
 import json
 import random
 import re
 import shutil
 import subprocess
 import sys
+import threading
 import uuid
 from pathlib import Path
 
+from PIL import Image, ImageOps
+
 from aikensa_trainer.training import gpu_status, project_root
+
+ASSIGN_LOCK = threading.Lock()
 
 
 def batch_path(project, batch):
@@ -34,6 +40,27 @@ def start_crops(data):
     device = data["device"]
     if device not in {"cpu", "0"}:
         raise ValueError("Select CPU or GPU 0")
+    method = data.get("method", "yolo")
+    if method not in {"yolo", "sahi"}:
+        raise ValueError("Select YOLO or SAHI inference")
+    slice_settings = {}
+    if method == "sahi":
+        try:
+            if any(isinstance(data[key], bool) or not isinstance(data[key], (str, int))
+                   for key in ("slice_width", "slice_height")):
+                raise ValueError
+            width = int(data["slice_width"])
+            height = int(data["slice_height"])
+            overlap_width = float(data["overlap_width"])
+            overlap_height = float(data["overlap_height"])
+        except (KeyError, TypeError, ValueError):
+            raise ValueError("Enter valid SAHI slice dimensions and overlap ratios") from None
+        if width <= 0 or height <= 0:
+            raise ValueError("SAHI slice dimensions must be positive integers")
+        if not 0 <= overlap_width < 1 or not 0 <= overlap_height < 1:
+            raise ValueError("SAHI overlap ratios must be at least zero and less than one")
+        slice_settings = {"slice_width": width, "slice_height": height,
+                          "overlap_width": overlap_width, "overlap_height": overlap_height}
     gpu = gpu_status()
     if device == "0" and not gpu["available"]:
         raise ValueError(gpu["message"])
@@ -41,7 +68,7 @@ def start_crops(data):
     directory = root / ".aikensa" / "crops" / batch
     directory.mkdir(parents=True)
     job = {"id": batch, "source": str(source), "model": str(model), "device": device,
-           "confidence": confidence, "status": "starting", "items": []}
+           "confidence": confidence, "method": method, **slice_settings, "status": "starting", "items": []}
     (directory / "batch.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
     try:
         with (directory / "worker.log").open("w", encoding="utf-8") as log:
@@ -75,22 +102,44 @@ def item_image(project, batch, item):
     if not isinstance(item, int) or item < 0 or item >= len(data["items"]):
         raise ValueError("Crop not found")
     image = path / data["items"][item]["file"]
-    return base64.b64encode(image.read_bytes()).decode("ascii")
+    if image.suffix.lower() == ".png":
+        return base64.b64encode(image.read_bytes()).decode("ascii")
+    with Image.open(image) as opened:
+        output = io.BytesIO()
+        ImageOps.exif_transpose(opened).convert("RGB").save(output, "PNG")
+    return base64.b64encode(output.getvalue()).decode("ascii")
+
+
+def item_thumbnail(project, batch, item):
+    path = batch_path(project, batch)
+    data = load_batch(project, batch)
+    if not isinstance(item, int) or item < 0 or item >= len(data["items"]):
+        raise ValueError("Crop not found")
+    filename = data["items"][item]["file"]
+    if Path(filename).name != filename:
+        raise ValueError("Invalid batch image filename")
+    with Image.open(path / filename) as image:
+        image = ImageOps.exif_transpose(image)
+        image.thumbnail((160, 120))
+        output = io.BytesIO()
+        image.convert("RGB").save(output, "JPEG", quality=75)
+    return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode("ascii")
 
 
 def assign(project, batch, item, label):
-    path = batch_path(project, batch)
-    data = load_batch(project, batch)
-    if data["status"] != "completed":
-        raise ValueError("Crop generation has not completed")
-    if not isinstance(item, int) or item < 0 or item >= len(data["items"]):
-        raise ValueError("Crop not found")
     if label is not None and (not isinstance(label, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,60}", label)):
         raise ValueError("Class names must use letters, numbers, underscores, or hyphens")
-    data["items"][item]["label"] = label
-    temporary = path / "batch.tmp"
-    temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
-    temporary.replace(path / "batch.json")
+    with ASSIGN_LOCK:
+        path = batch_path(project, batch)
+        data = load_batch(project, batch)
+        if data["status"] != "completed":
+            raise ValueError("Crop generation has not completed")
+        if not isinstance(item, int) or item < 0 or item >= len(data["items"]):
+            raise ValueError("Crop not found")
+        data["items"][item]["label"] = label
+        temporary = path / "batch.tmp"
+        temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
+        temporary.replace(path / "batch.json")
 
 
 def export_classification(project, batch, destination):

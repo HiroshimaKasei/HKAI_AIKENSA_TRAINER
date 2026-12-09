@@ -23,6 +23,18 @@ def main(directory):
         model = YOLO(job["model"])
         if model.task != "detect":
             raise ValueError("Selected model is not a detection model")
+        method = job.get("method", "yolo")
+        if method not in {"yolo", "sahi"}:
+            raise ValueError("Invalid crop inference method")
+        if method == "sahi":
+            import numpy as np
+            from sahi import AutoDetectionModel
+            from sahi.predict import get_sliced_prediction
+
+            sliced_model = AutoDetectionModel.from_pretrained(
+                model_type="ultralytics", model=model,
+                confidence_threshold=job["confidence"],
+                device="cuda:0" if job["device"] == "0" else "cpu")
         storage = directory.parent.parent.resolve()
         images = sorted(p for p in Path(job["source"]).rglob("*")
                         if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES
@@ -34,8 +46,18 @@ def main(directory):
         for image_path in images:
             with Image.open(image_path) as source:
                 image = ImageOps.exif_transpose(source).convert("RGB")
-                result = model.predict(image, conf=job["confidence"], device=job["device"], verbose=False)[0]
-                for box in result.boxes.xyxy.cpu().tolist():
+                if method == "sahi":
+                    result = get_sliced_prediction(
+                        np.asarray(image), sliced_model, slice_width=job["slice_width"],
+                        slice_height=job["slice_height"], overlap_width_ratio=job["overlap_width"],
+                        overlap_height_ratio=job["overlap_height"], perform_standard_pred=True,
+                        postprocess_type="GREEDYNMM", postprocess_match_metric="IOS",
+                        postprocess_match_threshold=0.05, postprocess_class_agnostic=True, verbose=0)
+                    boxes = [prediction.bbox.to_xyxy() for prediction in result.object_prediction_list]
+                else:
+                    result = model.predict(image, conf=job["confidence"], device=job["device"], verbose=False)[0]
+                    boxes = result.boxes.xyxy.cpu().tolist()
+                for box in boxes:
                     x1, y1 = max(0, math.floor(box[0])), max(0, math.floor(box[1]))
                     x2, y2 = min(image.width, math.ceil(box[2])), min(image.height, math.ceil(box[3]))
                     if x2 <= x1 or y2 <= y1:

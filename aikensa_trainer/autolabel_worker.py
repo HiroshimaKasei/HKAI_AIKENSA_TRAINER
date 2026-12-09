@@ -117,15 +117,40 @@ def main(run_dir):
                 candidate["label"] = job["label"].strip()
         elif mode == "visual":
             import numpy as np
-            from ultralytics import YOLOE
+            backend = job.get("visual_backend") or "yoloe"
+            warnings = []
+            if backend == "sam":
+                boxes = [job["box"]]
+            else:
+                from ultralytics import YOLOE
 
-            model = YOLOE(job["model"])
-            prompts = {"bboxes": np.array([job["box"]], dtype=np.float32), "cls": np.array([0])}
-            result = model.predict(image, visual_prompts=prompts, conf=job["confidence"],
-                                   device=job["device"], verbose=False)[0]
-            suggestions, warnings = yolo_suggestions(result, "detect", width, height, job["confidence"])
-            for candidate in suggestions:
-                candidate["label"] = job["label"].strip()
+                model = YOLOE(job["model"])
+                if not callable(getattr(model.model, "get_visual_pe", None)):
+                    raise ValueError("Visual example search needs a visual-prompt-capable YOLOE checkpoint "
+                                     "(for example yoloe-11s-seg.pt). YOLO-World supports text prompts only.")
+                prompts = {"bboxes": np.array([job["box"]], dtype=np.float32), "cls": np.array([0])}
+                result = model.predict(image, visual_prompts=prompts, conf=job["confidence"],
+                                       device=job["device"], verbose=False)[0]
+                suggestions, warnings = yolo_suggestions(result, "detect", width, height, job["confidence"])
+                for candidate in suggestions:
+                    candidate["label"] = job["label"].strip()
+                boxes = [candidate["points"][0] + candidate["points"][1] for candidate in suggestions]
+                del result, model
+                if backend == "yoloe-sam" and job["device"] == "0":
+                    import torch
+                    torch.cuda.empty_cache()
+            if backend in {"sam", "yoloe-sam"}:
+                suggestions = []
+                if boxes:
+                    model = SAM(job["model"] if backend == "sam" else job["sam_model"])
+                    output_mode = "sam-polygon" if job.get("visual_output") == "polygon" else "sam-box"
+                    for index, box in enumerate(boxes):
+                        result = model.predict(image, bboxes=box, device=job["device"],
+                                               retina_masks=True, verbose=False)[0]
+                        found, _ = sam_suggestions(result, output_mode, job["label"].strip(), width, height)
+                        if not found:
+                            warnings.append(f"Box {index + 1}: SAM returned no mask")
+                        suggestions.extend(found)
         else:
             model = YOLO(job["model"], task=mode)
             if model.task != mode:
@@ -137,7 +162,12 @@ def main(run_dir):
         job["status"] = "completed"
     except Exception as exc:
         job["status"] = "failed"
-        job["error"] = f"{type(exc).__name__}: {exc}"
+        if "out of memory" in str(exc).lower() and job.get("device") == "0":
+            job["error_code"] = "gpu_oom"
+            job["error"] = ("GPU out of memory. Close other GPU applications, use a smaller model "
+                            f"or select CPU. {type(exc).__name__}: {exc}")
+        else:
+            job["error"] = f"{type(exc).__name__}: {exc}"
         traceback.print_exc()
     write_job(path, job)
 

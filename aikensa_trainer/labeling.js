@@ -5,7 +5,7 @@
     labelUp: "Parent", labelSearch: "Filter files", labelSelect: "Select", labelBox: "Rectangle",
     labelPoint: "Point", labelLine: "Line", labelPolygon: "Polygon", labelLinestrip: "Polyline",
     labelCircle: "Circle", labelPan: "Pan", labelUndo: "Undo", labelRedo: "Redo", labelFit: "Fit",
-    labelInstructions: "Drag to draw boxes or lines; click for points. For polygons or polylines, click vertices and press Enter to finish. Select and drag a shape or its handles to edit; use the mouse wheel to zoom.",
+    labelInstructions: "Drag to draw boxes or lines; click for points. For polygons or polylines, click vertices and press Enter to finish. Drag a shape or its handles to edit; use the mouse wheel to zoom and middle-drag to pan.",
     labelObjects: "Annotations", labelClass: "Label", labelGroup: "Group ID (optional)",
     labelGroupHelp: "For multiple keypoints of one object, give its points the same group ID. For two lines, draw two independent line shapes.",
     labelApply: "Apply to selected", labelDelete: "Delete selected", labelUnsaved: "Discard unsaved annotation changes?",
@@ -23,7 +23,7 @@
     labelUp: "親フォルダー", labelSearch: "ファイルを絞り込み", labelSelect: "選択", labelBox: "矩形",
     labelPoint: "点", labelLine: "直線", labelPolygon: "多角形", labelLinestrip: "折れ線",
     labelCircle: "円", labelPan: "移動", labelUndo: "元に戻す", labelRedo: "やり直し", labelFit: "全体表示",
-    labelInstructions: "ドラッグで矩形や直線を描き、クリックで点を置きます。多角形・折れ線は頂点をクリックし Enter で確定します。選択後、図形やハンドルをドラッグして編集できます。ホイールで拡大縮小します。",
+    labelInstructions: "ドラッグで矩形や直線を描き、クリックで点を置きます。多角形・折れ線は頂点をクリックし Enter で確定します。図形やハンドルをドラッグして編集できます。ホイールで拡大縮小、中ボタンのドラッグで移動します。",
     labelObjects: "ラベル一覧", labelClass: "ラベル名", labelGroup: "グループ ID（任意）",
     labelGroupHelp: "複数キーポイントが同一物体の場合、各点に同じグループ ID を設定します。2 本の線はそれぞれ独立した直線として描きます。",
     labelApply: "選択した図形に適用", labelDelete: "選択した図形を削除", labelUnsaved: "未保存の変更を破棄しますか？",
@@ -48,10 +48,17 @@
     autoDiscarded: "Suggestions discarded.", autoTimeout: "Prediction is taking too long. Check the job log in the project."
   });
   Object.assign(text.en, {
-    referenceBox: "Example box", autoWorld: "YOLO-World → text search", autoVisual: "YOLOE → example search",
+    referenceBox: "Example box", autoWorld: "Open vocabulary → text (YOLO-World)", autoVisual: "Visual example",
     samModel: "SAM model", samModelHelp: "Browse to the matching checkpoint below; keep its original filename.",
-    worldPrompt: "Object description (English)", visualHelp: "Choose Example box and drag around a representative object on this image. YOLOE searches this image for similar objects.",
+    worldPrompt: "Object description (English)", visualHelp: "Draw an example box. YOLOE searches for similar objects; SAM segments only the boxed object. Combine them to refine YOLOE results with SAM. YOLO-World supports text only.",
+    visualBackend: "Visual prompting method", visualYOLOE: "YOLOE: find similar objects", visualSAM: "SAM: segment the boxed object", visualCombined: "YOLOE search + SAM refinement",
+    visualOutput: "SAM result", visualOutputBox: "Detection box from mask", visualOutputPolygon: "Polygon",
+    visualSamCheckpoint: "SAM checkpoint for refinement (.pt)", visualYOLOECheckpoint: "YOLOE checkpoint (.pt)", visualSAMCheckpoint: "SAM checkpoint (.pt)",
+    downloadSAM2: "Download SAM 2 Tiny checkpoint",
+    lowVram: "Warning: only {free} MiB GPU memory is free. This model may run out of memory. Close other GPU applications, use a smaller model or CPU. This is a rough warning, not a guarantee. Continue?",
+    autoGpuOom: "GPU out of memory. Close other GPU applications, use a smaller model or select CPU.",
     visualNeeded: "Choose Example box and drag around an object first.",
+    referenceReady: "Example box ready", referenceMissing: "Draw an example box on the image", clearReference: "Clear example", downloadYOLOE: "Download YOLOE checkpoint",
     samMismatch: "The checkpoint filename must match the selected SAM model.",
     autoHelp: "Select a method and matching trusted local checkpoint. Suggestions are for this image only; review, accept or discard, then save.",
     autoWarning: "SAM polygons cannot be exported to YOLO. YOLO-World downloads a CLIP text encoder on first use; large models may exceed VRAM."
@@ -69,16 +76,23 @@
     autoDiscarded: "候補を破棄しました。", autoTimeout: "予測に時間がかかりすぎています。プロジェクト内のログを確認してください。"
   });
   Object.assign(text.ja, {
-    referenceBox: "見本の矩形", autoWorld: "YOLO-World → テキスト検索", autoVisual: "YOLOE → 見本検索",
+    referenceBox: "見本の矩形", autoWorld: "自由語彙 → テキスト（YOLO-World）", autoVisual: "画像の見本",
     samModel: "SAM モデル", samModelHelp: "下で対応する重みを選択してください。元のファイル名を保持してください。",
-    worldPrompt: "対象の説明（英語）", visualHelp: "「見本の矩形」で対象を囲みます。YOLOE がこの画像内の類似物を検索します。",
+    worldPrompt: "対象の説明（英語）", visualHelp: "見本の矩形を描きます。YOLOE は類似物体を検索し、SAM は囲んだ物体のみを抽出します。組み合わせると YOLOE の結果を SAM で調整できます。YOLO-World はテキスト専用です。",
+    visualBackend: "画像プロンプトの方法", visualYOLOE: "YOLOE：類似物体を検索", visualSAM: "SAM：囲んだ物体を抽出", visualCombined: "YOLOE 検索 + SAM による調整",
+    visualOutput: "SAM の出力", visualOutputBox: "マスクから検出矩形を生成", visualOutputPolygon: "多角形",
+    visualSamCheckpoint: "調整用 SAM の重み (.pt)", visualYOLOECheckpoint: "YOLOE の重み (.pt)", visualSAMCheckpoint: "SAM の重み (.pt)",
+    downloadSAM2: "SAM 2 Tiny の重みをダウンロード",
+    lowVram: "警告：空き GPU メモリは {free} MiB です。メモリ不足の可能性があります。他の GPU アプリを閉じるか、小さいモデルまたは CPU を使用してください。この警告は目安であり動作を保証しません。続行しますか？",
+    autoGpuOom: "GPU メモリが不足しました。他の GPU アプリを閉じるか、小さいモデルまたは CPU を使用してください。",
     visualNeeded: "「見本の矩形」を選び、対象を囲んでください。",
+    referenceReady: "見本の矩形を設定済み", referenceMissing: "画像上で見本の矩形を描いてください", clearReference: "見本をクリア", downloadYOLOE: "YOLOE の重みをダウンロード",
     samMismatch: "重みのファイル名は選択した SAM モデルと一致する必要があります。",
     autoHelp: "方法と対応する信頼できるローカル重みを選択します。この画像の候補を確認して採用または破棄し、保存してください。",
     autoWarning: "SAM 多角形の YOLO 出力は未対応です。YOLO-World は初回に CLIP をダウンロードします。大きいモデルでは VRAM が不足する場合があります。"
   });
-  text.en.limitations = "Preview: SAHI inference is not yet available.";
-  text.ja.limitations = "プレビュー：SAHI 推論は未対応です。";
+  text.en.limitations = "SAHI inference is available for detection-to-classification crop generation.";
+  text.ja.limitations = "SAHI 推論は検出から分類への切り出しで使用できます。";
   translate();
 
   const state = {
@@ -109,8 +123,8 @@
   const pointDistance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
   function setTool(tool) {
-    if (state.loading || state.saving) return;
-    if (state.draft.length && !confirm(t("labelUnsaved"))) return;
+    if (state.loading || state.saving) return false;
+    if (state.draft.length && !confirm(t("labelUnsaved"))) return false;
     state.draft = [];
     state.tool = tool;
     canvas.classList.toggle("select-tool", tool === "select");
@@ -119,9 +133,11 @@
       button.classList.toggle("active", button.dataset.tool === tool));
     draw();
     status();
+    return true;
   }
 
   function status() {
+    $("referenceState").textContent = t(state.referenceBox ? "referenceReady" : "referenceMissing");
     $("labelImageInfo").textContent = state.path ?
       `${state.path} · ${state.width} × ${state.height} · ${Math.round(state.scale * 100)}%` : t("labelNeedImage");
     $("labelState").textContent = state.path ?
@@ -221,6 +237,12 @@
 
   async function loadFolder(folder) {
     const result = await api("/labels/folder", {folder});
+    if (currentWorkflow) {
+      const key = value => value.replace(/\//g, "\\").replace(/[\\]+$/, "").toLocaleLowerCase();
+      const allowed = key(project + "\\images"), selected = key(result.folder);
+      if (selected !== allowed && !selected.startsWith(allowed + "\\")) throw Error(t("workflowImagesOnly"));
+      if (selected === allowed) result.parent = null;
+    }
     state.folder = result.folder; state.parent = result.parent; state.entries = result.entries;
     $("labelFolder").value = result.folder;
     renderFiles();
@@ -436,8 +458,14 @@
   }
 
   function pointerDown(event) {
-    if (!state.image || state.loading || state.saving || event.button !== 0) return;
+    if (event.button === 1) event.preventDefault();
+    if (!state.image || state.loading || state.saving || state.gesture || ![0, 1].includes(event.button)) return;
     const p = imagePoint(event), pos = screen(event);
+    if (event.button === 1) {
+      state.gesture = {type: "pan", start: pos, x: state.x, y: state.y};
+      canvas.classList.add("panning"); canvas.setPointerCapture(event.pointerId);
+      return;
+    }
     if (state.tool !== "pan" && (pos[0] < state.x || pos[1] < state.y ||
         pos[0] >= state.x + state.width * state.scale || pos[1] >= state.y + state.height * state.scale)) return;
     if (state.tool === "point") { newShape("point", [p]); return; }
@@ -501,6 +529,7 @@
     const gesture = state.gesture;
     if (!gesture) return;
     state.gesture = null;
+    canvas.classList.remove("panning");
     if (gesture.type === "draw") {
       const end = imagePoint(event), start = gesture.start;
       const valid = ["rectangle", "reference"].includes(state.tool) ? start[0] !== end[0] && start[1] !== end[1] : pointDistance(start, end) > 0;
@@ -524,34 +553,72 @@
   $("labelRefresh").onclick = () => perform(async () => { if (!state.folder) throw Error(t("labelSelectFolder")); thumbnails.clear(); await loadFolder(state.folder); });
   $("labelSearch").oninput = renderFiles;
   $("labelSave").onclick = () => perform(save);
+  let previousAutoMode = $("autoMode").value;
+  function updateVisualOptions() {
+    const mode = $("autoMode").value, backend = $("visualBackend").value;
+    const visual = mode === "visual", sam = mode.startsWith("sam-") || (visual && backend !== "yoloe");
+    $("visualOptions").classList.toggle("hidden", !visual);
+    $("visualOutputChoice").classList.toggle("hidden", !visual || backend === "yoloe");
+    $("samChoice").classList.toggle("hidden", !sam);
+    $("visualSamCheckpoint").classList.toggle("hidden", !visual || backend !== "yoloe-sam");
+    $("downloadYOLOELink").classList.toggle("hidden", visual && backend === "sam");
+    $("autoModelLabel").textContent = t(visual ? (backend === "sam" ? "visualSAMCheckpoint" : "visualYOLOECheckpoint") : "autoModel");
+  }
   $("autoMode").onchange = () => {
     const mode = $("autoMode").value;
-    $("samChoice").classList.toggle("hidden", !mode.startsWith("sam-"));
+    if (mode === "visual" && !setTool("reference")) {
+      $("autoMode").value = previousAutoMode;
+      return;
+    }
+    previousAutoMode = mode;
     $("worldPrompt").classList.toggle("hidden", mode !== "world");
     $("visualHelp").classList.toggle("hidden", mode !== "visual");
+    updateVisualOptions();
+  };
+  $("visualBackend").onchange = updateVisualOptions;
+  $("clearReference").onclick = () => {
+    if (state.loading || state.saving) return;
+    state.referenceBox = null; draw(); status();
   };
   $("autoPredict").onclick = () => perform(async () => {
     if (state.loading || state.saving) return;
     if (!state.image) throw Error(t("labelNeedImage"));
     if (state.suggestions.length) throw Error(t("autoReview"));
     if (state.draft.length || state.gesture) throw Error(t("labelDraft"));
-    const mode = $("autoMode").value;
+    const mode = $("autoMode").value, backend = $("visualBackend").value;
     if (mode.startsWith("sam-") && !state.samPoint) throw Error(t("autoPointNeeded"));
-    if (mode.startsWith("sam-") && !$("autoModel").value.toLowerCase().endsWith($("samModel").value)) throw Error(t("samMismatch"));
+    if (mode.startsWith("sam-") || (mode === "visual" && backend !== "yoloe")) {
+      const checkpoint = mode === "visual" && backend === "yoloe-sam" ? $("visualSamModel").value : $("autoModel").value;
+      if (checkpoint.split(/[\\\/]/).pop().toLowerCase() !== $("samModel").value) throw Error(t("samMismatch"));
+    }
     if (mode === "visual" && !state.referenceBox) throw Error(t("visualNeeded"));
     requireProject();
     const imagePath = state.path, activeProject = project;
+    const request = {project: activeProject, image: imagePath, model: $("autoModel").value,
+      mode, device: $("autoDevice").value, confidence: $("autoConfidence").value,
+      point: state.samPoint, box: state.referenceBox, prompt: $("autoPrompt").value.trim(),
+      label: $("labelClass").value.trim(), visual_backend: backend,
+      visual_output: $("visualOutput").value, sam_model: $("visualSamModel").value};
+    const largeSam = /(?:_l|_b|_h)\.pt$/i.test($("samModel").value);
     state.loading = true; $("autoPredict").disabled = true; $("autoState").textContent = t("autoRunning");
     try {
-      const started = await api("/labels/predict", {project: activeProject, image: imagePath,
-        model: $("autoModel").value, mode, device: $("autoDevice").value,
-        confidence: $("autoConfidence").value, point: state.samPoint, box: state.referenceBox,
-        prompt: $("autoPrompt").value.trim(), label: $("labelClass").value.trim()});
+      $("autoGpuWarning").textContent = "";
+      if (request.device === "0") {
+        const gpuInfo = await api("/gpu", {});
+        if (!gpuInfo.available) throw Error(gpuInfo.message);
+        const threshold = mode.startsWith("sam-") || (mode === "visual" && backend !== "yoloe") ? (largeSam ? 5000 : 3000) : 2000;
+        if (gpuInfo.free_mib < threshold) {
+          const warning = t("lowVram").replace("{free}", gpuInfo.free_mib);
+          $("autoGpuWarning").textContent = warning;
+          if (!confirm(warning)) { $("autoState").textContent = ""; return; }
+        }
+      }
+      const started = await api("/labels/predict", request);
       let result;
       for (let attempt = 0; attempt < 900; attempt++) {
         await new Promise(resolve => setTimeout(resolve, 1000));
         result = await api("/labels/prediction", {project: activeProject, id: started.id});
-        if (result.status === "failed") throw Error(result.error);
+        if (result.status === "failed") throw Error(result.error_code === "gpu_oom" ? `${t("autoGpuOom")}\n${result.error}` : result.error);
         if (result.status === "completed") break;
       }
       if (!result || result.status !== "completed") throw Error(`${t("autoTimeout")} ${started.id}`);
@@ -595,7 +662,13 @@
     $("trainSourceMode").value = "labeled"; updateSourceMode();
     document.querySelector('[data-page="training"]').click();
   });
-  document.querySelectorAll("#labelTools [data-tool]").forEach(button => button.onclick = () => setTool(button.dataset.tool));
+  document.querySelectorAll("#labelTools [data-tool]").forEach(button => button.onclick = () => {
+    if (!setTool(button.dataset.tool)) return;
+    if (button.dataset.tool === "reference") {
+      $("autoMode").value = "visual";
+      $("autoMode").onchange();
+    }
+  });
   $("labelUndo").onclick = () => undo(false);
   $("labelRedo").onclick = () => undo(true);
   $("labelFit").onclick = fit;
@@ -632,8 +705,9 @@
   canvas.addEventListener("pointerup", event => { try { pointerUp(event); } catch (error) { toast(`${t("error")}: ${error.message}`); } });
   canvas.addEventListener("pointercancel", () => {
     if (state.gesture && state.gesture.type === "move") state.shapes = state.gesture.before;
-    state.gesture = null; draw(); renderShapes();
+    state.gesture = null; canvas.classList.remove("panning"); draw(); renderShapes();
   });
+  canvas.addEventListener("auxclick", event => { if (event.button === 1) event.preventDefault(); });
   canvas.addEventListener("wheel", event => { event.preventDefault(); const [x, y] = screen(event); zoom(event.deltaY < 0 ? 1.2 : 1 / 1.2, x, y); }, {passive: false});
   canvas.addEventListener("dblclick", event => {
     if (!["polygon", "linestrip"].includes(state.tool)) return;
@@ -655,9 +729,14 @@
     [["labelFolder", "labelFolderAria"], ["labelCanvas", "labelCanvasAria"],
      ["labelZoomIn", "labelZoomInAria"], ["labelZoomOut", "labelZoomOutAria"]]
       .forEach(([id, key]) => $(id).setAttribute("aria-label", t(key)));
-    renderFiles(); status();
+    renderFiles(); status(); updateVisualOptions();
   }
-  window.labelEditor = {canLeave, hasUnsaved: dirty, openFolder, resize, translate: translateEditor};
+  function resetWorkspace(confirmed = false) {
+    if (confirmed ? state.loading || state.saving : !canLeave()) return false;
+    state.folder = ""; state.parent = null; state.entries = []; $("labelFolder").value = "";
+    cleanImage(); renderFiles(); return true;
+  }
+  window.labelEditor = {canLeave, hasUnsaved: dirty, openFolder, reset: resetWorkspace, resize, translate: translateEditor};
   translateEditor();
   const help = document.createElement("p");
   help.className = "label-legend";

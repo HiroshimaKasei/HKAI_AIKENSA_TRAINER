@@ -103,6 +103,88 @@ class AutoLabelTests(unittest.TestCase):
             self.assertEqual(autolabel.read(str(root), created["id"])["box"], [1, 2, 20, 30])
             self.assertFalse(image.with_suffix(".json").exists())
 
+    def test_visual_sam_configuration_validation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            image, model, sam = root / "image.png", root / "yoloe.pt", root / "sam2_t.pt"
+            Image.new("RGB", (50, 40)).save(image)
+            model.write_bytes(b"checkpoint")
+            sam.write_bytes(b"checkpoint")
+            data = {"project": str(root), "image": str(image), "model": str(model), "mode": "visual",
+                    "device": "cpu", "confidence": .25, "label": "part", "box": [1, 2, 20, 30],
+                    "visual_backend": "yoloe-sam", "visual_output": "polygon", "sam_model": str(sam)}
+            with self.assertRaisesRegex(ValueError, "SAM checkpoint"):
+                autolabel.start({**data, "sam_model": ""})
+            with self.assertRaisesRegex(ValueError, "output type"):
+                autolabel.start({**data, "visual_output": "invalid"})
+            with self.assertRaisesRegex(ValueError, "prompting method"):
+                autolabel.start({**data, "visual_backend": "invalid"})
+            with patch("aikensa_trainer.autolabel.subprocess.Popen"):
+                created = autolabel.start(data)
+            job = autolabel.read(str(root), created["id"])
+            self.assertEqual(job["sam_model"], str(sam))
+            self.assertEqual(job["visual_output"], "polygon")
+
+    def test_visual_sam_box_and_search_refinement(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            image = root / "image.png"
+            Image.new("RGB", (50, 40)).save(image)
+            mask = np.zeros((1, 40, 50), dtype=np.uint8)
+            mask[0, 5:20, 10:30] = 1
+            sam_result = types.SimpleNamespace(masks=Masks(mask, [np.array([[10, 5], [29, 5], [29, 19]])]))
+            sam = Mock()
+            sam.predict.return_value = [sam_result]
+            yolo = Mock()
+            yolo.predict.return_value = [types.SimpleNamespace(
+                boxes=types.SimpleNamespace(xyxy=Tensor([[1, 2, 20, 30], [30, 2, 45, 30]]),
+                                            cls=Tensor([0, 0])), names={0: "object0"})]
+            fake = types.SimpleNamespace(SAM=Mock(return_value=sam), YOLO=Mock(), YOLOE=Mock(return_value=yolo))
+            for backend, output in (("sam", "box"), ("yoloe-sam", "polygon")):
+                directory = root / backend
+                directory.mkdir()
+                job = {"image": str(image), "model": "sam2_t.pt" if backend == "sam" else "yoloe.pt",
+                       "sam_model": "sam2_t.pt", "mode": "visual", "device": "cpu",
+                       "confidence": .25, "label": "part", "box": [1, 2, 20, 30],
+                       "visual_backend": backend, "visual_output": output}
+                (directory / "job.json").write_text(json.dumps(job), encoding="utf-8")
+                with patch.dict("sys.modules", {"ultralytics": fake}):
+                    main(directory)
+                completed = json.loads((directory / "job.json").read_text(encoding="utf-8"))
+                self.assertEqual(completed["status"], "completed")
+                self.assertEqual(len(completed["suggestions"]), 1 if backend == "sam" else 2)
+                self.assertEqual(completed["suggestions"][0]["shape_type"], "rectangle" if output == "box" else "polygon")
+            self.assertEqual(sam.predict.call_count, 3)
+            self.assertEqual(sam.predict.call_args.kwargs["bboxes"], [30, 2, 45, 30])
+            self.assertTrue(sam.predict.call_args.kwargs["retina_masks"])
+            self.assertFalse(image.with_suffix(".json").exists())
+
+    def test_visual_sam_reports_empty_mask_and_gpu_oom(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            image = root / "image.png"
+            Image.new("RGB", (50, 40)).save(image)
+            sam = Mock()
+            sam.predict.return_value = [types.SimpleNamespace(masks=None)]
+            fake = types.SimpleNamespace(SAM=Mock(return_value=sam), YOLO=Mock())
+            job = {"image": str(image), "model": "sam2_t.pt", "mode": "visual", "device": "0",
+                   "confidence": .25, "label": "part", "box": [1, 2, 20, 30],
+                   "visual_backend": "sam", "visual_output": "box"}
+            (root / "job.json").write_text(json.dumps(job), encoding="utf-8")
+            with patch.dict("sys.modules", {"ultralytics": fake}):
+                main(root)
+                completed = json.loads((root / "job.json").read_text(encoding="utf-8"))
+                self.assertEqual(completed["suggestions"], [])
+                self.assertIn("no mask", completed["warnings"][0])
+                sam.predict.side_effect = RuntimeError("CUDA out of memory")
+                (root / "job.json").write_text(json.dumps(job), encoding="utf-8")
+                main(root)
+            failed = json.loads((root / "job.json").read_text(encoding="utf-8"))
+            self.assertEqual(failed["status"], "failed")
+            self.assertEqual(failed["error_code"], "gpu_oom")
+            self.assertIn("GPU out of memory", failed["error"])
+            self.assertIn("CPU", failed["error"])
+
     def test_sam_worker_uses_selected_checkpoint_and_point(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -155,6 +237,25 @@ class AutoLabelTests(unittest.TestCase):
                     np.testing.assert_array_equal(prompts["bboxes"], [[1, 2, 20, 30]])
                     np.testing.assert_array_equal(prompts["cls"], [0])
             model.set_classes.assert_called_once_with(["metal bolt"])
+            self.assertFalse(image.with_suffix(".json").exists())
+
+    def test_visual_search_rejects_non_visual_checkpoint(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            image = root / "image.png"
+            Image.new("RGB", (50, 40)).save(image)
+            model = Mock()
+            model.model = types.SimpleNamespace()
+            fake = types.SimpleNamespace(SAM=Mock(), YOLO=Mock(), YOLOE=Mock(return_value=model))
+            job = {"image": str(image), "model": "world.pt", "mode": "visual", "device": "cpu",
+                   "confidence": .25, "label": "bolt", "box": [1, 2, 20, 30]}
+            (root / "job.json").write_text(json.dumps(job), encoding="utf-8")
+            with patch.dict("sys.modules", {"ultralytics": fake}):
+                main(root)
+            completed = json.loads((root / "job.json").read_text(encoding="utf-8"))
+            self.assertEqual(completed["status"], "failed")
+            self.assertIn("YOLO-World supports text prompts only", completed["error"])
+            model.predict.assert_not_called()
             self.assertFalse(image.with_suffix(".json").exists())
 
 

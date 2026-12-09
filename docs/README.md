@@ -23,9 +23,22 @@ launcher window open while working; closing it stops the web server.
 In **Settings**, choose a project parent folder and optionally a default image
 import folder, language and appearance, then save. Preferences are stored per
 Windows user in `%LOCALAPPDATA%\AIKENSA Trainer\settings.json`. On the
-dashboard, enter a project name and select **Create project**. Choose a source
-folder under **Import images** and import;
-supported images are copied into the project's `images` folder, preserving
+dashboard, **Project explorer** lists immediate subfolders of that parent
+containing `.aikensa`; select one to open it. Use **Refresh** after adding
+or removing projects externally. Other folders can still be opened with
+**Browse**. To create a project, enter a project name and select **Create project**.
+Under **Project workflows**, create named detection, pose/keypoint, or
+classification workspaces. Select the active workspace before importing,
+labeling, training, or reviewing runs. Each workflow has its own image copies,
+labels, runs, and crop batches. Import the same source folder separately into
+different workflows if both detection and pose labels are needed; existing
+sidecars are not copied. The project-level workspace keeps existing projects
+and data usable without migration. Selecting another workspace asks before
+discarding unsaved labels. In a named workspace, the label explorer is limited
+to that workspace's `images` folder, and the training task is fixed to its type.
+
+Choose a source folder under **Import images** and import;
+supported images are copied into the active workspace's `images` folder, preserving
 subfolders. Originals remain unchanged. The importer copies images only, not
 existing annotation JSON; it refuses conflicting filenames and basenames
 instead of overwriting them. You can also open an existing project and use
@@ -35,22 +48,58 @@ The project layout is:
 
 ```text
 Project/
-  images/                   imported image copies and saved label JSON
+  images/                   project-level (legacy) images and label JSON
   .aikensa/project.json     project metadata
-  .aikensa/runs/            run settings, prepared datasets, logs and weights
-  .aikensa/crops/           detection-to-classification crop batches
+  .aikensa/runs/            project-level training runs
+  .aikensa/crops/           project-level crop batches
+  workflows/<name>/
+    images/                 independent imported images and label JSON
+    .aikensa/workflow.json  workflow name and task
+    .aikensa/runs/          workflow training runs and weights
+    .aikensa/crops/         workflow crop batches
+    classification/organized/  exported class-folder snapshots
+    classification/datasets/   prepared classification datasets
 ```
 
-1. Label images in **Label images** and save them.
+1. Select the relevant workflow. Label images in **Label images** and save them.
 2. Select **Train labeled images** and choose train, validation and test
    percentages, a task, and a trusted YOLO model in **Train model**. No manual
    conversion is required. Choose GPU 0 or CPU explicitly. Select a YOLOv8, YOLO11, or YOLO26 version and
    n/s/m/l/x model size, or browse to a custom checkpoint. See logs and
    validation metrics on the dashboard.
-3. In **Detection → classification**, choose the detection checkpoint and
-   image folder, generate crops, then assign each crop a class or discard it.
-4. Export to a new classification dataset folder and train a classification
-   model. Crops from the same source remain in the same split.
+3. For classification, select a classification workflow. To classify whole
+   images, open **Classify images**, browse to a folder, and select **Import**.
+   The importer copies images into a new workspace batch; originals are not
+   modified. Alternatively, open **Detection → classification**, browse to a
+   detection checkpoint (including one in another workflow's `.aikensa/runs`
+   folder), and generate crops with **YOLO** (whole-image) or **SAHI**
+   (sliced plus whole-image). Open **Classify images** to review those crops.
+   SAHI defaults to 1920 × 512 pixels with horizontal overlap
+   0.2 and vertical overlap 0, as in the classification preparation
+   reference. Adjust dimensions and overlaps if needed. SAHI merges
+   overlapping detections class-agnostically with GREEDYNMM, IoS 0.05;
+   inspect results because nearby parts can be merged. Larger slices can
+   increase GPU memory use.
+4. In **Classify images**, choose a batch on the left and select an image.
+   Enter a class such as `OK`, `NG`, or `CLIPHANIRE` and assign it. The right
+   side groups assigned images across completed batches; select one to
+   reassign or unassign it. Discarded and unassigned images remain in the
+   explorer but are excluded from export. Assignment is saved immediately.
+5. **Export classified images** copies all assigned images from completed
+   batches into class folders and opens **Dataset preparation** with the
+   exported folder selected. The default destination is a unique folder under
+   `classification/organized`; choose a different new folder if desired.
+   Re-export after changes to create a new snapshot; existing folders are never
+   overwritten. You may instead browse to an existing folder with one
+   subfolder per class in **Prepare classification dataset**.
+6. Set train, validation and optional test percentages and create the dataset.
+   The default is a unique folder under `classification/datasets`. Every class
+   must have enough distinct source images for each nonzero split. For an
+   AIKENSA organized export, crops from the same source stay in the same split;
+   for external class folders, each file is treated as an independent source.
+   The prepared dataset is selected automatically for classification training.
+   If working in a detection or pose workflow, switch to a classification
+   workflow and browse to the dataset before training.
 
 Switch languages using **日本語** / **EN**, and switch light/dark mode using
 the icon beside them. These choices are saved in the same per-user settings.
@@ -64,11 +113,12 @@ Read [DECISIONS.md](DECISIONS.md) for limitations before use.
    an image using the thumbnail explorer. Enter a label and draw rectangles for detection,
    or points and lines for pose. Existing compatible LabelMe JSON files open
    automatically; the dot beside a filename indicates a sidecar exists, not
-   that it has been reviewed.
+   that it has been reviewed. In a named workflow, browse only within its
+   imported images folder; the project-level workspace can also browse external folders.
 2. Select an annotation in the list or on the canvas to drag it or its
    vertices. Change its label or group ID with **Apply to selected**. Use
-   **Delete selected**, Undo/Redo, Fit, the zoom controls or mouse wheel, and
-   the Pan tool as needed. For polygons or polylines, click each vertex and
+   **   Delete selected**, Undo/Redo, Fit, the zoom controls or mouse wheel, and
+   the Pan tool or middle-mouse dragging as needed. For polygons or polylines, click each vertex and
    press Enter (or double-click) to finish. Escape cancels a draft;
    Ctrl+Z/Ctrl+Y undo/redo and Delete removes the selected annotation when
    focus is outside a text field.
@@ -110,21 +160,39 @@ included or automatically downloaded. See the official
 [SAM model documentation](https://docs.ultralytics.com/models/sam/) for
 available checkpoints.
 
-To find a similar part, select **YOLOE → example search**, browse to a trusted
-visual-prompt-capable YOLOE checkpoint (for example `yoloe-11s-seg.pt`), enter
-the desired label, select **Example box** and drag around a representative
-object in the current image. Suggest, review and save as above. The example is
-an image-region prompt, not a saved crop or annotation. It searches only the
+Select **Visual example** or the **Example box** tool and choose a method:
+
+- **YOLOE: find similar objects** searches using a trusted, unfused visual-prompt-capable
+  checkpoint such as [yoloe-11s-seg.pt](https://github.com/ultralytics/assets/releases/download/v8.3.0/yoloe-11s-seg.pt).
+- **SAM: segment the boxed object** uses a selected SAM checkpoint, such as
+  [SAM 2 Tiny](https://github.com/ultralytics/assets/releases/download/v8.4.0/sam2_t.pt).
+  SAM 2 segments the object in the box; it does not search for other similar objects.
+- **YOLOE search + SAM refinement** uses both checkpoints: YOLOE finds similar
+  objects, then SAM segments each detected box. Choose a detection rectangle
+  derived from each mask or a polygon. SAM polygons cannot be exported to YOLO
+  by this app.
+
+Browse to the matching trusted local checkpoint(s), enter the desired label, then drag
+around a representative object in the current image. Select **Suggest labels**,
+review the detection boxes, accept or discard them, and save. Use **Clear
+example** or draw another box to change the prompt. The example is an
+image-region prompt, not a saved crop or annotation. It searches only the
 current image; it is not guaranteed to match every similar part.
 
-For **YOLO-World → text search**, browse to a compatible YOLO-World checkpoint
+GPU predictions check available memory and warn when it is low; the thresholds
+are rough heuristics and cannot guarantee a model will fit. An out-of-memory
+failure is reported explicitly. Close other GPU applications, use a smaller
+checkpoint, or choose CPU if needed. Models run sequentially in the combined
+workflow to reduce peak GPU memory.
+
+For **Open vocabulary → text (YOLO-World)**, browse to a compatible YOLO-World checkpoint
 (for example `yolov8s-worldv2.pt`), enter an English description such as
 `metal bolt`, and enter the class label to assign to the results. YOLO-World
 uses text, not image crops; YOLOE provides the visual-prompt workflow instead.
 On the first text search, CLIP text-encoder weights are downloaded into the
 project's `.aikensa\models` folder, requiring internet and additional disk
 space. The launcher installs the CLIP dependency from GitHub and needs Git.
-Both methods return detection rectangles, not segmentation or keypoints.
+YOLO-World returns detection rectangles, not segmentation or keypoints.
 Official checkpoint information is available for
 [YOLOE](https://docs.ultralytics.com/models/yoloe/) and
 [YOLO-World](https://docs.ultralytics.com/models/yolo-world/).

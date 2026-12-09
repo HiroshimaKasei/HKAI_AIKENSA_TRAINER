@@ -81,6 +81,14 @@ class ServerTests(unittest.TestCase):
                 status, body = post("/projects/create", {"parent": temp, "name": "new-project"}, headers)
                 self.assertEqual(status, 200)
                 new_project = json.loads(body)["project"]
+                status, body = post("/projects/list", {"parent": temp}, headers)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body)["projects"], [{"name": "new-project", "path": new_project}])
+                status, body = post("/workflows/create", {"project": new_project, "name": "pose", "task": "pose"}, headers)
+                self.assertEqual(status, 200)
+                workflow = json.loads(body)
+                status, body = post("/workflows/list", {"project": new_project}, headers)
+                self.assertEqual(json.loads(body)["workflows"][0]["path"], workflow["path"])
                 incoming = Path(temp) / "incoming"
                 incoming.mkdir()
                 Image.new("RGB", (20, 20)).save(incoming / "part.png")
@@ -88,6 +96,17 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(json.loads(body)["count"], 1)
                 self.assertTrue((Path(new_project) / "images" / "part.png").is_file())
+                status, body = post("/classification/import", {"project": new_project, "source": str(incoming)}, headers)
+                self.assertEqual(status, 200)
+                class_batch = json.loads(body)["id"]
+                status, body = post("/classification/assign", {"project": new_project, "batch": class_batch,
+                                                               "item": 0, "label": "OK"}, headers)
+                self.assertEqual(status, 200)
+                status, body = post("/crops/thumbnail", {"project": new_project, "batch": class_batch, "item": 0}, headers)
+                self.assertTrue(json.loads(body)["image"].startswith("data:image/jpeg;base64,"))
+                status, body = post("/classification/export", {"project": new_project}, headers)
+                self.assertEqual(status, 200)
+                self.assertTrue((Path(json.loads(body)["destination"]) / "OK").is_dir())
                 status, body = post("/labels/save", {"path": str(image), "shapes": [],
                                                     "revision": None}, headers)
                 self.assertEqual(status, 400)

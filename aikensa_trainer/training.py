@@ -39,6 +39,13 @@ def start_training(data):
     task = data["task"]
     if task not in {"detect", "pose", "classify"}:
         raise ValueError("Unsupported training task")
+    workflow_file = root / ".aikensa" / "workflow.json"
+    if workflow_file.is_file():
+        workflow = json.loads(workflow_file.read_text(encoding="utf-8"))
+        if not isinstance(workflow, dict) or workflow.get("task") not in {"detect", "pose", "classify"}:
+            raise ValueError("Invalid workflow metadata")
+        if task != workflow["task"]:
+            raise ValueError(f"This workflow is configured for {workflow['task']} training")
     labeled = data.get("labeled")
     if labeled is not None:
         if not isinstance(labeled, dict) or task not in {"detect", "pose"}:

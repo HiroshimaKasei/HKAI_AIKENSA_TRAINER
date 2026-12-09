@@ -43,6 +43,21 @@ def start(data):
     label = data.get("label")
     prompt = data.get("prompt")
     box = data.get("box")
+    visual_backend = data.get("visual_backend", "yoloe") if mode == "visual" else None
+    visual_output = data.get("visual_output", "box") if mode == "visual" else None
+    sam_model = None
+    if mode == "visual":
+        if visual_backend not in {"yoloe", "sam", "yoloe-sam"}:
+            raise ValueError("Invalid visual prompting method")
+        if visual_output not in {"box", "polygon"}:
+            raise ValueError("Invalid SAM output type")
+        if visual_backend == "yoloe-sam":
+            sam_value = data.get("sam_model")
+            if not isinstance(sam_value, str) or not sam_value.strip():
+                raise ValueError("Choose a trusted local SAM checkpoint")
+            sam_model = Path(sam_value).expanduser().resolve()
+            if not sam_model.is_file() or sam_model.suffix.lower() != ".pt":
+                raise ValueError("Choose a trusted local SAM .pt checkpoint")
     if mode.startswith("sam-"):
         if not isinstance(label, str) or not label.strip():
             raise ValueError("Enter a label for the SAM selection")
@@ -64,7 +79,8 @@ def start(data):
     directory.mkdir(parents=True)
     job = {"id": job_id, "image": str(image), "model": str(model), "mode": mode,
            "device": device, "confidence": confidence, "point": point, "label": label,
-           "prompt": prompt, "box": box,
+           "prompt": prompt, "box": box, "visual_backend": visual_backend,
+           "visual_output": visual_output, "sam_model": str(sam_model) if sam_model else None,
            "status": "starting"}
     (directory / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
     try:

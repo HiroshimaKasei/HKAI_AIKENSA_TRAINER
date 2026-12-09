@@ -14,6 +14,17 @@ RESERVED_NAMES = {"CON", "PRN", "AUX", "NUL", *(f"COM{i}" for i in range(1, 10))
                   *(f"LPT{i}" for i in range(1, 10))}
 
 
+def list_projects(parent):
+    if not isinstance(parent, str) or not parent.strip():
+        raise ValueError("Choose an existing parent folder")
+    root = Path(parent).expanduser().resolve()
+    if not root.is_dir():
+        raise ValueError("Choose an existing parent folder")
+    return [{"name": folder.name, "path": str(folder.resolve())}
+            for folder in sorted(root.iterdir(), key=lambda p: p.name.casefold())
+            if folder.is_dir() and (folder / ".aikensa").is_dir()]
+
+
 def create_project(parent, name):
     if not isinstance(parent, str) or not parent.strip():
         raise ValueError("Choose an existing parent folder")
@@ -35,6 +46,44 @@ def create_project(parent, name):
     with (root / ".aikensa" / "project.json").open("x", encoding="utf-8") as stream:
         json.dump({"name": name, "version": 1}, stream, ensure_ascii=False, indent=2)
     return {"project": str(root), "images": str(root / "images")}
+
+
+def list_workflows(project):
+    root = project_root(project)
+    if (root / ".aikensa" / "workflow.json").exists():
+        raise ValueError("Select the parent project, not a workflow folder")
+    directory = root / "workflows"
+    if directory.is_symlink():
+        raise ValueError("The workflows folder cannot be a symbolic link")
+    if not directory.exists():
+        return []
+    if not directory.is_dir():
+        raise ValueError("The workflows path is not a folder")
+    result = []
+    for folder in sorted(directory.iterdir(), key=lambda p: p.name.casefold()):
+        marker = folder / ".aikensa" / "workflow.json"
+        if folder.is_symlink() or not folder.is_dir() or not marker.is_file():
+            continue
+        data = json.loads(marker.read_text(encoding="utf-8"))
+        if (not isinstance(data, dict) or data.get("name") != folder.name or
+                data.get("task") not in {"detect", "pose", "classify"}):
+            raise ValueError(f"Invalid workflow metadata: {marker}")
+        result.append({"name": folder.name, "task": data["task"], "path": str(folder.resolve())})
+    return result
+
+
+def create_workflow(project, name, task):
+    root = project_root(project)
+    if task not in {"detect", "pose", "classify"}:
+        raise ValueError("Select detection, pose, or classification")
+    list_workflows(str(root))
+    directory = root / "workflows"
+    directory.mkdir(exist_ok=True)
+    created = create_project(str(directory), name)
+    workflow = Path(created["project"])
+    with (workflow / ".aikensa" / "workflow.json").open("x", encoding="utf-8") as stream:
+        json.dump({"name": name, "task": task, "version": 1}, stream, ensure_ascii=False, indent=2)
+    return {"name": name, "task": task, "path": str(workflow), "images": created["images"]}
 
 
 def import_images(project, source):

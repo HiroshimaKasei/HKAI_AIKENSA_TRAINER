@@ -5,7 +5,9 @@ from pathlib import Path
 
 from PIL import Image
 
-from aikensa_trainer.projects import create_project, import_images
+from aikensa_trainer.labeling import open_image, save_image
+from aikensa_trainer.projects import create_project, create_workflow, import_images, list_projects, list_workflows
+from aikensa_trainer.training import start_training
 
 
 class ProjectTests(unittest.TestCase):
@@ -34,6 +36,19 @@ class ProjectTests(unittest.TestCase):
             import_images(str(project), str(self.source))
         self.assertTrue((self.source / "one.png").exists())
 
+    def test_project_explorer_lists_only_projects_in_parent(self):
+        project = create_project(str(self.root), "Project 1")["project"]
+        legacy = self.root / "Existing"
+        (legacy / ".aikensa" / "runs").mkdir(parents=True)
+        (self.root / "unrelated").mkdir()
+        nested = self.root / "unrelated" / "nested" / ".aikensa"
+        nested.mkdir(parents=True)
+        entries = list_projects(str(self.root))
+        self.assertEqual([entry["name"] for entry in entries], ["Existing", "Project 1"])
+        self.assertEqual(entries[1]["path"], project)
+        with self.assertRaisesRegex(ValueError, "parent"):
+            list_projects(str(self.root / "missing"))
+
     def test_rejects_unsafe_names_and_overlapping_source(self):
         for name in ("..", "CON", "a\\b", "bad.", " leading"):
             with self.subTest(name=name), self.assertRaises(ValueError):
@@ -48,6 +63,45 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "conflicting"):
             import_images(str(project), str(self.source))
         self.assertFalse(any((project / "images").iterdir()))
+
+    def test_workflows_keep_images_labels_and_training_tasks_separate(self):
+        project = create_project(str(self.root), "project")["project"]
+        detection = create_workflow(project, "detector", "detect")
+        pose = create_workflow(project, "keypoints", "pose")
+        classification = create_workflow(project, "classify", "classify")
+        self.assertEqual([w["task"] for w in list_workflows(project)], ["classify", "detect", "pose"])
+        for workflow in (detection, pose):
+            import_images(workflow["path"], str(self.source))
+        det_image = Path(detection["images"]) / "one.png"
+        pose_image = Path(pose["images"]) / "one.png"
+        det_shape = {"label": "part", "shape_type": "rectangle", "points": [[1, 1], [10, 10]]}
+        pose_shape = {"label": "part", "shape_type": "point", "points": [[5, 5]]}
+        save_image(str(det_image), [det_shape], None)
+        save_image(str(pose_image), [pose_shape], None)
+        self.assertEqual(open_image(str(det_image))["shapes"], [det_shape])
+        self.assertEqual(open_image(str(pose_image))["shapes"], [pose_shape])
+        self.assertEqual((self.source / "one.json").read_text(), '{"not": "imported"}')
+        with self.assertRaisesRegex(ValueError, "configured for pose"):
+            start_training({"project": pose["path"], "task": "detect"})
+        with self.assertRaisesRegex(ValueError, "configured for classify"):
+            start_training({"project": classification["path"], "task": "pose"})
+        self.assertEqual(list_workflows(project)[2]["path"], pose["path"])
+
+    def test_workflow_validation_and_legacy_workspace(self):
+        project = create_project(str(self.root), "project")["project"]
+        self.assertEqual(list_workflows(project), [])
+        for name, task in (("../bad", "detect"), ("CON", "pose"), ("x", "segment")):
+            with self.assertRaises(ValueError):
+                create_workflow(project, name, task)
+        workflow = create_workflow(project, "valid", "detect")
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            create_workflow(project, "valid", "pose")
+        with self.assertRaisesRegex(ValueError, "parent project"):
+            create_workflow(workflow["path"], "nested", "pose")
+        marker = Path(workflow["path"]) / ".aikensa" / "workflow.json"
+        marker.write_text('{"name":"valid","task":"other"}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "metadata"):
+            list_workflows(project)
 
 
 if __name__ == "__main__":

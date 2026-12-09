@@ -10,13 +10,14 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from aikensa_trainer.dataset import export_labelme, label_summary
-from aikensa_trainer import autolabel, crops, labeling, projects, settings, training
+from aikensa_trainer import autolabel, classification, crops, labeling, projects, settings, training
 
 TOKEN = secrets.token_urlsafe(32)
 PAGE = Path(__file__).with_name("index.html").read_bytes()
 FAVICON = Path(__file__).with_name("favicon.svg").read_bytes()
 LABEL_JS = Path(__file__).with_name("labeling.js").read_bytes()
 LABEL_CSS = Path(__file__).with_name("labeling.css").read_bytes()
+CLASSIFICATION_JS = Path(__file__).with_name("classification.js").read_bytes()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -27,6 +28,8 @@ class Handler(BaseHTTPRequestHandler):
             content, content_type = LABEL_JS, "text/javascript; charset=utf-8"
         elif self.path == "/labeling.css":
             content, content_type = LABEL_CSS, "text/css; charset=utf-8"
+        elif self.path == "/classification.js":
+            content, content_type = CLASSIFICATION_JS, "text/javascript; charset=utf-8"
         elif self.path == "/":
             content, content_type = PAGE, "text/html; charset=utf-8"
         else:
@@ -78,6 +81,12 @@ class Handler(BaseHTTPRequestHandler):
                 body = training.import_run(data["project"], data["folder"])
             elif self.path == "/projects/create":
                 body = projects.create_project(data["parent"], data["name"])
+            elif self.path == "/projects/list":
+                body = {"projects": projects.list_projects(data["parent"])}
+            elif self.path == "/workflows/list":
+                body = {"workflows": projects.list_workflows(data["project"])}
+            elif self.path == "/workflows/create":
+                body = projects.create_workflow(data["project"], data["name"], data["task"])
             elif self.path == "/projects/import":
                 body = projects.import_images(data["project"], data["source"])
             elif self.path == "/settings/load":
@@ -106,11 +115,24 @@ class Handler(BaseHTTPRequestHandler):
                 body = {"batches": crops.list_batches(data["project"])}
             elif self.path == "/crops/image":
                 body = {"image": crops.item_image(data["project"], data["batch"], data["item"])}
+            elif self.path == "/crops/thumbnail":
+                body = {"image": crops.item_thumbnail(data["project"], data["batch"], data["item"])}
             elif self.path == "/crops/assign":
                 crops.assign(data["project"], data["batch"], data["item"], data["label"])
                 body = {"ok": True}
             elif self.path == "/crops/export":
                 body = crops.export_classification(data["project"], data["batch"], data["destination"])
+            elif self.path == "/classification/import":
+                body = classification.import_images(data["project"], data["source"])
+            elif self.path == "/classification/assign":
+                classification.assign(data["project"], data["batch"], data["item"], data["label"])
+                body = {"ok": True}
+            elif self.path == "/classification/export":
+                body = classification.export_organized(data["project"], data.get("destination", ""))
+            elif self.path == "/classification/prepare":
+                body = classification.prepare_dataset(
+                    data["project"], data["source"], data.get("destination", ""),
+                    data["train_percent"], data["val_percent"], data["test_percent"])
             else:
                 self.send_error(404)
                 return

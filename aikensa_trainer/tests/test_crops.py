@@ -1,11 +1,14 @@
 import json
 import tempfile
+import types
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from aikensa_trainer.crops import assign, export_classification, item_image
+from aikensa_trainer import crop_worker
+from aikensa_trainer.crops import assign, export_classification, item_image, load_batch, start_crops
 
 
 class CropTests(unittest.TestCase):
@@ -59,6 +62,55 @@ class CropTests(unittest.TestCase):
         target.mkdir()
         with self.assertRaisesRegex(ValueError, "new destination"):
             export_classification(self.root, self.batch, target)
+
+    def test_sahi_settings_validation_and_yolo_default(self):
+        source = self.root / "source"
+        source.mkdir()
+        model = self.root / "model.pt"
+        model.write_bytes(b"checkpoint")
+        base = {"project": str(self.root), "source": str(source), "model": str(model),
+                "confidence": ".25", "device": "cpu"}
+        sahi = {**base, "method": "sahi", "slice_width": "1920", "slice_height": "512",
+                "overlap_width": ".2", "overlap_height": "0"}
+        with patch("aikensa_trainer.crops.gpu_status", return_value={"available": False}), \
+             patch("aikensa_trainer.crops.subprocess.Popen"):
+            batch = load_batch(self.root, start_crops(sahi)["id"])
+            self.assertEqual((batch["method"], batch["slice_width"], batch["slice_height"]), ("sahi", 1920, 512))
+            self.assertEqual((batch["overlap_width"], batch["overlap_height"]), (.2, 0))
+            self.assertEqual(load_batch(self.root, start_crops(base)["id"])["method"], "yolo")
+            for bad in ({"slice_width": 0}, {"slice_height": 1.5},
+                        {"overlap_width": "1"}, {"overlap_height": "-.1"}):
+                with self.assertRaises(ValueError):
+                    start_crops({**sahi, **bad})
+            with self.assertRaisesRegex(ValueError, "YOLO or SAHI"):
+                start_crops({**base, "method": "other"})
+
+    def test_crop_worker_sahi_uses_full_image_coordinates(self):
+        source = self.root / "source"
+        source.mkdir()
+        Image.new("RGB", (100, 80), "red").save(source / "image.png")
+        job = {"source": str(source), "model": "model.pt", "device": "0", "confidence": .3,
+               "method": "sahi", "slice_width": 32, "slice_height": 24,
+               "overlap_width": .2, "overlap_height": 0, "items": []}
+        (self.path / "batch.json").write_text(json.dumps(job))
+        yolo = Mock(task="detect")
+        detection = types.SimpleNamespace(bbox=types.SimpleNamespace(to_xyxy=lambda: [55.2, 35.1, 80.4, 60.8]))
+        sliced = Mock(return_value=types.SimpleNamespace(object_prediction_list=[detection]))
+        wrapper = Mock()
+        auto = types.SimpleNamespace(from_pretrained=Mock(return_value=wrapper))
+        with patch.dict("sys.modules", {"ultralytics": types.SimpleNamespace(YOLO=Mock(return_value=yolo)),
+                                       "sahi": types.SimpleNamespace(AutoDetectionModel=auto),
+                                       "sahi.predict": types.SimpleNamespace(get_sliced_prediction=sliced)}):
+            crop_worker.main(self.path)
+        batch = json.loads((self.path / "batch.json").read_text())
+        self.assertEqual(batch["status"], "completed")
+        self.assertEqual(batch["items"][0]["box"], [55, 35, 81, 61])
+        with Image.open(self.path / batch["items"][0]["file"]) as crop:
+            self.assertEqual(crop.size, (26, 26))
+        self.assertEqual(auto.from_pretrained.call_args.kwargs["device"], "cuda:0")
+        self.assertEqual(sliced.call_args.kwargs["slice_width"], 32)
+        self.assertEqual(sliced.call_args.kwargs["overlap_height_ratio"], 0)
+        yolo.predict.assert_not_called()
 
 
 if __name__ == "__main__":
