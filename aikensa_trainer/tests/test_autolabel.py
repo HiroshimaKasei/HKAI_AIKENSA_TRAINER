@@ -85,6 +85,25 @@ class AutoLabelTests(unittest.TestCase):
                 autolabel.start({**data, "point": [50, 0]})
             self.assertEqual(json.loads((root / ".aikensa" / "autolabel" / created["id"] / "job.json").read_text())["status"], "starting")
 
+    def test_sam_point_labels_are_validated_and_saved(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            image, model = root / "image.png", root / "model.pt"
+            Image.new("RGB", (50, 40)).save(image)
+            model.touch()
+            data = {"project": str(root), "image": str(image), "model": str(model), "mode": "sam-polygon",
+                    "device": "cpu", "confidence": .25, "label": "part",
+                    "points": [[12, 10], [13.5, 21]], "point_labels": [1, 0]}
+            for invalid in ({"points": []}, {"points": [[12, 10], [50, 21]]},
+                            {"point_labels": [1]}, {"point_labels": [1, 2]}, {"point_labels": [1, False]}):
+                with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                    autolabel.start({**data, **invalid})
+            with patch("aikensa_trainer.autolabel.subprocess.Popen"):
+                created = autolabel.start(data)
+            job = autolabel.read(str(root), created["id"])
+            self.assertEqual(job["points"], data["points"])
+            self.assertEqual(job["point_labels"], data["point_labels"])
+
     def test_world_and_visual_prompt_validation(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
@@ -132,6 +151,23 @@ class AutoLabelTests(unittest.TestCase):
             job = autolabel.read(str(root), created["id"])
             self.assertEqual(job["sam_model"], str(sam))
             self.assertEqual(job["visual_output"], "polygon")
+
+    def test_combined_prediction_passes_cached_paths_to_worker(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            image = root / "image.png"
+            Image.new("RGB", (50, 40)).save(image)
+            names = ["yoloe-26n-seg.pt", "sam2_t.pt"]
+            paths = [root / "models" / name for name in names]
+            data = {"project": str(root), "image": str(image), "model": names[0], "mode": "visual",
+                    "device": "cpu", "confidence": .25, "label": "part", "box": [1, 2, 20, 30],
+                    "visual_backend": "yoloe-sam", "sam_model": names[1]}
+            with (patch("aikensa_trainer.autolabel.subprocess.Popen"),
+                  patch("aikensa_trainer.autolabel_models.prepare", side_effect=paths) as prepare):
+                created = autolabel.start(data)
+            self.assertEqual([args[0] for args, _ in prepare.call_args_list], names)
+            job = autolabel.read(str(root), created["id"])
+            self.assertEqual((job["model"], job["sam_model"]), tuple(map(str, paths)))
 
     def test_visual_sam_box_and_search_refinement(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -214,8 +250,16 @@ class AutoLabelTests(unittest.TestCase):
             self.assertEqual(completed["status"], "completed")
             self.assertEqual(completed["suggestions"][0]["points"], [[10, 5], [29, 19]])
             fake.SAM.assert_called_once_with("sam2_t.pt")
-            self.assertEqual(model.predict.call_args.kwargs["points"], [[15, 10]])
-            self.assertEqual(model.predict.call_args.kwargs["labels"], [1])
+            self.assertEqual(model.predict.call_args.kwargs["points"], [[[15, 10]]])
+            self.assertEqual(model.predict.call_args.kwargs["labels"], [[1]])
+            job.update(points=[[15, 10], [1, 2], [19, 12]], point_labels=[1, 0, 1])
+            (root / "job.json").write_text(json.dumps(job), encoding="utf-8")
+            with patch.dict("sys.modules", {"ultralytics": fake}):
+                main(root)
+            self.assertEqual(model.predict.call_args.kwargs["points"], [job["points"]])
+            self.assertEqual(model.predict.call_args.kwargs["labels"], [[1, 0, 1]])
+            completed = json.loads((root / "job.json").read_text(encoding="utf-8"))
+            self.assertEqual(completed["status"], "completed")
             self.assertFalse(image.with_suffix(".json").exists())
 
     def test_prompt_workers_return_review_only_rectangles_with_chosen_label(self):

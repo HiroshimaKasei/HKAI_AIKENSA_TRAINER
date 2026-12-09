@@ -9,19 +9,25 @@ from pathlib import Path
 
 from PIL import Image
 
+from aikensa_trainer import autolabel_models
 from aikensa_trainer.labeling import _image_path
 from aikensa_trainer.training import gpu_status, project_root
+
+
+def _checkpoint(value, presets=(), kind="model"):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError(f"Choose a trusted local {kind} checkpoint")
+    if value in presets:
+        return autolabel_models.prepare(value)
+    model = Path(value).expanduser().resolve()
+    if not model.is_file() or model.suffix.lower() != ".pt":
+        raise ValueError("Choose a trusted local .pt checkpoint")
+    return model
 
 
 def start(data):
     root = project_root(data["project"])
     image = _image_path(data["image"])
-    model_value = data["model"]
-    if not isinstance(model_value, str) or not model_value.strip():
-        raise ValueError("Choose a trusted local model checkpoint")
-    model = Path(model_value).expanduser().resolve()
-    if not model.is_file() or model.suffix.lower() != ".pt":
-        raise ValueError("Choose a trusted local .pt checkpoint")
     mode = data["mode"]
     if mode not in {"detect", "pose", "sam-box", "sam-polygon", "world", "yoloe-text", "visual"}:
         raise ValueError("Invalid annotation assistance mode")
@@ -40,31 +46,34 @@ def start(data):
             raise ValueError("Normalize the image EXIF orientation before labeling")
         width, height = source.size
     point = data.get("point")
+    points = point_labels = None
     label = data.get("label")
     prompt = data.get("prompt")
     box = data.get("box")
     visual_backend = data.get("visual_backend", "yoloe") if mode == "visual" else None
     visual_output = data.get("visual_output", "box") if mode == "visual" else None
-    sam_model = None
     if mode == "visual":
         if visual_backend not in {"yoloe", "sam", "yoloe-sam"}:
             raise ValueError("Invalid visual prompting method")
         if visual_output not in {"box", "polygon"}:
             raise ValueError("Invalid SAM output type")
-        if visual_backend == "yoloe-sam":
-            sam_value = data.get("sam_model")
-            if not isinstance(sam_value, str) or not sam_value.strip():
-                raise ValueError("Choose a trusted local SAM checkpoint")
-            sam_model = Path(sam_value).expanduser().resolve()
-            if not sam_model.is_file() or sam_model.suffix.lower() != ".pt":
-                raise ValueError("Choose a trusted local SAM .pt checkpoint")
     if mode.startswith("sam-"):
         if not isinstance(label, str) or not label.strip():
             raise ValueError("Enter a label for the SAM selection")
-        if (not isinstance(point, list) or len(point) != 2 or
-                any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in point) or
-                not 0 <= point[0] < width or not 0 <= point[1] < height):
+        if "points" in data or "point_labels" in data:
+            points, point_labels = data.get("points"), data.get("point_labels")
+        else:
+            points, point_labels = [point], [1]
+        if not isinstance(points, list) or not points:
             raise ValueError("Click a point on the image for SAM")
+        for coordinates in points:
+            if (not isinstance(coordinates, list) or len(coordinates) != 2 or
+                    any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in coordinates) or
+                    not 0 <= coordinates[0] < width or not 0 <= coordinates[1] < height):
+                raise ValueError("Click a point inside the image for SAM")
+        if (not isinstance(point_labels, list) or len(point_labels) != len(points) or
+                any(type(value) is not int or value not in (0, 1) for value in point_labels)):
+            raise ValueError("Give each SAM point a positive (1) or negative (0) label")
     if mode in {"world", "yoloe-text", "visual"} and (not isinstance(label, str) or not label.strip()):
         raise ValueError("Enter a label for the suggested detections")
     if mode in {"world", "yoloe-text"} and (not isinstance(prompt, str) or not prompt.strip()):
@@ -75,11 +84,20 @@ def start(data):
                 any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in box) or
                 not 0 <= box[0] < box[2] < width or not 0 <= box[1] < box[3] < height):
             raise ValueError("Draw a valid reference box on the image")
+    presets = ()
+    if mode.startswith("sam-") or visual_backend == "sam":
+        presets = autolabel_models.SAM_MODELS
+    elif mode == "yoloe-text" or visual_backend in {"yoloe", "yoloe-sam"}:
+        presets = autolabel_models.YOLOE_MODELS
+    model = _checkpoint(data["model"], presets)
+    sam_model = (_checkpoint(data.get("sam_model"), autolabel_models.SAM_MODELS, kind="SAM")
+                 if visual_backend == "yoloe-sam" else None)
     job_id = uuid.uuid4().hex
     directory = root / ".aikensa" / "autolabel" / job_id
     directory.mkdir(parents=True)
     job = {"id": job_id, "image": str(image), "model": str(model), "mode": mode,
            "device": device, "confidence": confidence, "point": point, "label": label,
+           "points": points, "point_labels": point_labels,
            "prompt": prompt, "box": box, "visual_backend": visual_backend,
            "visual_output": visual_output, "sam_model": str(sam_model) if sam_model else None,
            "status": "starting"}

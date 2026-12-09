@@ -193,32 +193,32 @@ annotation file is changed until you save. Predictions run on the current
 image, not the whole folder. Pose detections with missing or low-confidence
 keypoints are skipped and reported.
 
-For SAM, select a model from MobileSAM, SAM, SAM 2 or SAM 2.1, then browse
-to the corresponding local `.pt` checkpoint using its original filename. Enter the desired
-class label, select **SAM point**, click the object, and choose **SAM →
-detection box** or **SAM → polygon** before suggesting. The box is computed
+For SAM, select MobileSAM, SAM, SAM 2 or SAM 2.1 from the **SAM model** menu.
+Built-in SAM and YOLOE checkpoints download automatically when selected and
+are reused across projects and app restarts. On Windows, the app saves them
+under `%LOCALAPPDATA%\AIKENSA Trainer\models`. Choose **Local checkpoint…**
+to use a trusted file you already have. Keep the original filename for SAM
+checkpoints. Enter the desired class label and choose **SAM → detection box**
+or **SAM → polygon**. Left-click inside the object to add positive points.
+Ctrl+left-click areas to exclude. Use **Suggest labels** to apply the points
+together or **Clear SAM points** to start over. The box is computed
 from the mask and is suitable for detection training; polygon output is
 for LabelMe exchange only and cannot be exported to YOLO by this app.
 SAM does not infer pose keypoints. Use a smaller model or CPU if GPU memory
-is insufficient. Checkpoint files must be trusted, and SAM weights are not
-included or automatically downloaded. See the official
-[SAM model documentation](https://docs.ultralytics.com/models/sam/) for
-available checkpoints.
+is insufficient.
 
 Select **Visual prompt (YOLOE / SAM)** or the **Example box** tool under
 **More tools**, then choose a method:
 
-- **YOLOE: find similar objects** searches using a trusted, unfused visual-prompt-capable
-  checkpoint such as [yoloe-11s-seg.pt](https://github.com/ultralytics/assets/releases/download/v8.3.0/yoloe-11s-seg.pt).
-- **SAM: segment the boxed object** uses a selected SAM checkpoint, such as
-  [SAM 2 Tiny](https://github.com/ultralytics/assets/releases/download/v8.4.0/sam2_t.pt).
+- **YOLOE: find similar objects** searches using the selected YOLOE model.
+- **SAM: segment the boxed object** uses the selected SAM model, such as SAM 2 Tiny.
   SAM 2 segments the object in the box; it does not search for other similar objects.
 - **YOLOE search + SAM refinement** uses both checkpoints: YOLOE finds similar
   objects, then SAM segments each detected box. Choose a detection rectangle
   derived from each mask or a polygon. SAM polygons cannot be exported to YOLO
   by this app.
 
-Browse to the matching trusted local checkpoint(s), enter the desired label, then drag
+Select the model or models to use, enter the desired label, then drag
 around a representative object in the current image. Select **Suggest labels**,
 review the detection boxes, accept or discard them, and save. Use **Clear
 example** or draw another box to change the prompt. The example is an
@@ -231,8 +231,8 @@ failure is reported explicitly. Close other GPU applications, use a smaller
 checkpoint, or choose CPU if needed. Models run sequentially in the combined
 workflow to reduce peak GPU memory.
 
-For **YOLOE → text prompt**, use the same original text/visual YOLOE checkpoint
-as for visual prompting (for example `yoloe-11s-seg.pt` or `yoloe-26n-seg.pt`).
+For **YOLOE → text prompt**, use the **YOLOE model** menu to choose from the same
+YOLOE-11, YOLOE-26 and YOLOE-v8 checkpoints as visual prompting.
 Enter one English object description, such as `metal bolt`, and the desired
 annotation **Label**. Select **Suggest labels**, review the detection-box
 suggestions, accept the desired results, then save. No example box is needed.

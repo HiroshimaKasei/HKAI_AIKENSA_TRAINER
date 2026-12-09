@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from aikensa_trainer.dataset import export_labelme, label_summary
-from aikensa_trainer import autolabel, classification, crops, labeling, projects, settings, training
+from aikensa_trainer import autolabel, autolabel_models, classification, crops, labeling, projects, settings, training
 
 TOKEN = secrets.token_urlsafe(32)
 PAGE = Path(__file__).with_name("index.html").read_bytes()
@@ -106,6 +106,9 @@ class Handler(BaseHTTPRequestHandler):
                 body = label_summary(data["folder"], training.project_root(data["project"]) / ".aikensa")
             elif self.path == "/labels/save":
                 body = labeling.save_image(data["path"], data["shapes"], data["revision"])
+            elif self.path == "/labels/model":
+                autolabel_models.prepare(data["model"])
+                body = {"ok": True}
             elif self.path == "/labels/predict":
                 body = autolabel.start(data)
             elif self.path == "/labels/prediction":

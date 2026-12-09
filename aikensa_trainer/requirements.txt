@@ -3,3 +3,4 @@ ultralytics>=8.4.231,<9
 sahi>=0.11.36,<0.12
 clip @ git+https://github.com/ultralytics/CLIP.git@7ffa84b3bfa40c42ecc1c77147a855e69cb2dd40
 PyYAML>=6,<7
+filelock>=3,<4

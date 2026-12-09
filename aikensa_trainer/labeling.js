@@ -40,31 +40,29 @@
     autoDetect: "YOLO detection", autoPose: "YOLO pose", autoSamBox: "SAM → detection box",
     autoSamPolygon: "SAM → polygon", autoModel: "Trusted local checkpoint (.pt)",
     autoPredict: "Suggest labels", autoAccept: "Accept suggestions", autoDiscard: "Discard suggestions",
-    autoHelp: "Predictions are suggestions for this image. Review, accept or discard them, then save. For SAM, click SAM point and select the object first.",
-    autoWarning: "SAM needs a compatible local SAM checkpoint; polygon export to YOLO is not supported. Large models may exceed VRAM.",
     autoRunning: "Generating suggestions…", autoReview: "Review or discard the current suggestions first.",
-    autoPointNeeded: "Choose SAM point and click the object first.", autoNone: "No suggestions found.",
+    autoPointNeeded: "Add a SAM point on the image first.", autoNone: "No suggestions found.",
+    samPointHelp: "Left-click to add a positive point (+). Ctrl+left-click to add a negative point (−).",
+    clearSamPoints: "Clear SAM points",
     autoCount: "suggestions to review (uncheck to discard)", autoAccepted: "Suggestions added; edit and save them.", autoSelectOne: "Select at least one suggestion or discard them all.",
     autoDiscarded: "Suggestions discarded.", autoTimeout: "Prediction is taking too long. Check the job log in the project."
   });
   Object.assign(text.en, {
     referenceBox: "Example box", autoWorld: "YOLO-World → text prompt", autoVisual: "Visual prompt (YOLOE / SAM)",
     autoYOLOEText: "YOLOE → text prompt",
-    yoloeHelp: "Use an original text/visual YOLOE checkpoint, not prompt-free (-pf) or fused weights. Results become detection boxes with the Label entered above.",
+    yoloeHelp: "Use an original YOLOE checkpoint that supports text and visual prompts.",
     yoloeTextHelp: "Describe one target in English. First use downloads a MobileCLIP text encoder into this workspace's .aikensa\\models folder. Internet access is required until it is cached.",
     textPromptNeeded: "Enter an object description for the text prompt.",
-    samModel: "SAM model", samModelHelp: "Browse to the matching checkpoint below; keep its original filename.",
+    samModel: "SAM model", yoloeModel: "YOLOE model", localCheckpoint: "Local checkpoint…",
+    modelDownloading: "Downloading {model}…", modelReady: "{model} is ready",
     worldPrompt: "Object description (English)", visualHelp: "Draw an example box. YOLOE searches for similar objects; SAM segments only the boxed object. Combine them to refine YOLOE results with SAM. YOLO-World supports text only.",
     visualBackend: "Visual prompting method", visualYOLOE: "YOLOE: find similar objects", visualSAM: "SAM: segment the boxed object", visualCombined: "YOLOE search + SAM refinement",
     visualOutput: "SAM result", visualOutputBox: "Detection box from mask", visualOutputPolygon: "Polygon",
-    visualSamCheckpoint: "SAM checkpoint for refinement (.pt)", visualYOLOECheckpoint: "YOLOE checkpoint (.pt)", visualSAMCheckpoint: "SAM checkpoint (.pt)",
-    downloadSAM2: "Download SAM 2 Tiny checkpoint",
     lowVram: "Warning: only {free} MiB GPU memory is free. This model may run out of memory. Close other GPU applications, use a smaller model or CPU. This is a rough warning, not a guarantee. Continue?",
     autoGpuOom: "GPU out of memory. Close other GPU applications, use a smaller model or select CPU.",
     visualNeeded: "Choose Example box and drag around an object first.",
-    referenceReady: "Example box ready", referenceMissing: "Draw an example box on the image", clearReference: "Clear example", downloadYOLOE: "Download YOLOE checkpoint",
-    samMismatch: "The checkpoint filename must match the selected SAM model.",
-    autoHelp: "Select a method and matching trusted local checkpoint. Suggestions are for this image only; review, accept or discard, then save.",
+    referenceReady: "Example box ready", referenceMissing: "Draw an example box on the image", clearReference: "Clear example",
+    autoHelp: "Select a method and model. Built-in SAM and YOLOE models download on selection and are saved for later sessions.",
     autoWarning: "SAM polygons cannot be exported to YOLO. YOLOE text and YOLO-World download text encoders on first use; large models may exceed VRAM."
   });
   Object.assign(text.ja, {
@@ -72,31 +70,29 @@
     autoDetect: "YOLO 物体検出", autoPose: "YOLO 姿勢", autoSamBox: "SAM → 検出矩形",
     autoSamPolygon: "SAM → 多角形", autoModel: "信頼できるローカル重み (.pt)",
     autoPredict: "ラベル候補を生成", autoAccept: "候補を採用", autoDiscard: "候補を破棄",
-    autoHelp: "この画像の候補を確認して採用または破棄し、保存してください。SAM は「SAM 点」を選び、対象をクリックします。",
-    autoWarning: "SAM には対応するローカル重みが必要です。多角形の YOLO 出力は未対応です。大きいモデルでは VRAM が不足する場合があります。",
     autoRunning: "候補を生成中…", autoReview: "先に現在の候補を採用または破棄してください。",
-    autoPointNeeded: "「SAM 点」を選び、対象をクリックしてください。", autoNone: "候補はありません。",
+    autoPointNeeded: "画像上に SAM 点を追加してください。", autoNone: "候補はありません。",
+    samPointHelp: "左クリックで含める点（+）、Ctrl を押しながら左クリックで除外する点（−）を追加します。",
+    clearSamPoints: "SAM 点をクリア",
     autoCount: "件の確認待ち候補（チェックを外して除外）", autoAccepted: "候補を追加しました。編集して保存してください。", autoSelectOne: "候補を 1 件以上選択するか、すべて破棄してください。",
     autoDiscarded: "候補を破棄しました。", autoTimeout: "予測に時間がかかりすぎています。プロジェクト内のログを確認してください。"
   });
   Object.assign(text.ja, {
     referenceBox: "見本の矩形", autoWorld: "YOLO-World → テキストプロンプト", autoVisual: "画像プロンプト（YOLOE / SAM）",
     autoYOLOEText: "YOLOE → テキストプロンプト",
-    yoloeHelp: "テキスト・画像プロンプト対応の元の YOLOE 重みを使用してください。プロンプト不要（-pf）や融合済みの重みは使用できません。上のラベル名で検出矩形の候補を生成します。",
+    yoloeHelp: "テキストと画像のプロンプトに対応する元の YOLOE 重みを使用してください。",
     yoloeTextHelp: "対象を 1 種類、英語で説明してください。初回は MobileCLIP を作業領域の .aikensa\\models にダウンロードします。キャッシュされるまではインターネット接続が必要です。",
     textPromptNeeded: "テキストプロンプト用に対象の説明を入力してください。",
-    samModel: "SAM モデル", samModelHelp: "下で対応する重みを選択してください。元のファイル名を保持してください。",
+    samModel: "SAM モデル", yoloeModel: "YOLOE モデル", localCheckpoint: "ローカルの重み…",
+    modelDownloading: "{model} をダウンロード中…", modelReady: "{model} は使用できます",
     worldPrompt: "対象の説明（英語）", visualHelp: "見本の矩形を描きます。YOLOE は類似物体を検索し、SAM は囲んだ物体のみを抽出します。組み合わせると YOLOE の結果を SAM で調整できます。YOLO-World はテキスト専用です。",
     visualBackend: "画像プロンプトの方法", visualYOLOE: "YOLOE：類似物体を検索", visualSAM: "SAM：囲んだ物体を抽出", visualCombined: "YOLOE 検索 + SAM による調整",
     visualOutput: "SAM の出力", visualOutputBox: "マスクから検出矩形を生成", visualOutputPolygon: "多角形",
-    visualSamCheckpoint: "調整用 SAM の重み (.pt)", visualYOLOECheckpoint: "YOLOE の重み (.pt)", visualSAMCheckpoint: "SAM の重み (.pt)",
-    downloadSAM2: "SAM 2 Tiny の重みをダウンロード",
     lowVram: "警告：空き GPU メモリは {free} MiB です。メモリ不足の可能性があります。他の GPU アプリを閉じるか、小さいモデルまたは CPU を使用してください。この警告は目安であり動作を保証しません。続行しますか？",
     autoGpuOom: "GPU メモリが不足しました。他の GPU アプリを閉じるか、小さいモデルまたは CPU を使用してください。",
     visualNeeded: "「見本の矩形」を選び、対象を囲んでください。",
-    referenceReady: "見本の矩形を設定済み", referenceMissing: "画像上で見本の矩形を描いてください", clearReference: "見本をクリア", downloadYOLOE: "YOLOE の重みをダウンロード",
-    samMismatch: "重みのファイル名は選択した SAM モデルと一致する必要があります。",
-    autoHelp: "方法と対応する信頼できるローカル重みを選択します。この画像の候補を確認して採用または破棄し、保存してください。",
+    referenceReady: "見本の矩形を設定済み", referenceMissing: "画像上で見本の矩形を描いてください", clearReference: "見本をクリア",
+    autoHelp: "方法とモデルを選択してください。組み込みの SAM と YOLOE の重みは選択時にダウンロードされ、次回以降も使えます。",
     autoWarning: "SAM 多角形の YOLO 出力は未対応です。YOLOE テキストと YOLO-World は初回にテキストエンコーダーをダウンロードします。大きいモデルでは VRAM が不足する場合があります。"
   });
   text.en.limitations = "SAHI inference is available for detection-to-classification crop generation.";
@@ -119,7 +115,7 @@
     folder: "", parent: null, entries: [], path: "", image: null, width: 0, height: 0,
     shapes: [], revision: null, saved: "[]", selected: -1, tool: "select", draft: [],
     undo: [], redo: [], gesture: null, scale: 1, x: 0, y: 0, loading: false, saving: false, needsFit: false,
-    suggestions: [], excludedSuggestions: new Set(), samPoint: null, referenceBox: null, recentLabels: new Set()
+    suggestions: [], excludedSuggestions: new Set(), samPoints: [], referenceBox: null, recentLabels: new Set()
   };
   const canvas = $("labelCanvas"), context = canvas.getContext("2d");
   const thumbnails = new Map();
@@ -186,6 +182,7 @@
     const entries = imageEntries(), current = entries.findIndex(item => item.path === state.path);
     $("labelProgress").textContent = current >= 0 ? `${current + 1} / ${entries.length}` : "";
     const busy = state.loading || state.saving;
+    $("clearSamPoints").disabled = busy || !state.samPoints.length;
     $("labelSave").disabled = $("labelSaveNext").disabled = busy || !state.path;
     $("labelPrevious").disabled = busy || current <= 0;
     $("labelNext").disabled = busy || current < 0 || current === entries.length - 1;
@@ -291,7 +288,7 @@
     state.path = ""; state.image = null; state.width = 0; state.height = 0;
     state.needsFit = false;
     state.shapes = []; state.saved = "[]"; state.revision = null; state.selected = -1;
-    state.draft = []; state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoint = null; state.referenceBox = null;
+    state.draft = []; state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = []; state.referenceBox = null;
     $("autoState").textContent = "";
     renderSuggestions();
     renderShapes(); draw();
@@ -336,7 +333,7 @@
       state.path = data.path; state.width = data.width; state.height = data.height;
       state.image = image; state.needsFit = true; state.shapes = data.shapes; state.revision = data.revision;
       state.saved = JSON.stringify(state.shapes); state.selected = -1; state.draft = [];
-      state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoint = null; state.referenceBox = null;
+      state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = []; state.referenceBox = null;
       $("autoState").textContent = "";
       renderSuggestions();
       if (window.matchMedia("(max-width:900px)").matches) showExplorer(false);
@@ -474,11 +471,18 @@
     state.shapes.forEach((shape, i) => drawShape(shape, i === state.selected));
     state.suggestions.forEach((shape, index) => { if (!state.excludedSuggestions.has(index)) drawShape(shape, false, true); });
     if (state.referenceBox) drawShape({shape_type: "rectangle", points: [state.referenceBox.slice(0, 2), state.referenceBox.slice(2)]}, false, true);
-    if (state.samPoint) {
-      const [x, y] = state.samPoint, size = 8 / state.scale;
-      context.strokeStyle = "#ff6666"; context.lineWidth = 2 / state.scale;
-      context.beginPath(); context.moveTo(x - size, y); context.lineTo(x + size, y);
-      context.moveTo(x, y - size); context.lineTo(x, y + size); context.stroke();
+    if ($("autoMode").value.startsWith("sam-")) {
+      const size = 7 / state.scale;
+      for (const {position: [x, y], label} of state.samPoints) {
+        context.beginPath();
+        context.moveTo(x - size, y); context.lineTo(x + size, y);
+        if (label === 1) {
+          context.moveTo(x, y - size); context.lineTo(x, y + size);
+        }
+        context.strokeStyle = "#171717"; context.lineWidth = 4 / state.scale; context.stroke();
+        context.strokeStyle = label === 1 ? "#56da84" : "#ff7777";
+        context.lineWidth = 2 / state.scale; context.stroke();
+      }
     }
     if (state.draft.length) drawShape({shape_type: "linestrip", points: state.draft}, true, true);
     if (state.gesture && state.gesture.type === "draw" && state.gesture.current) {
@@ -550,7 +554,11 @@
     if (state.tool !== "pan" && (pos[0] < state.x || pos[1] < state.y ||
         pos[0] >= state.x + state.width * state.scale || pos[1] >= state.y + state.height * state.scale)) return;
     if (state.tool === "point") { newShape("point", [p]); return; }
-    if (state.tool === "sam") { state.samPoint = p; draw(); return; }
+    if (state.tool === "sam") {
+      state.samPoints.push({position: p, label: event.ctrlKey ? 0 : 1});
+      draw(); status();
+      return;
+    }
     if (state.tool === "polygon" || state.tool === "linestrip") {
       if (!$("labelClass").value.trim()) throw Error(t("labelNeedClass"));
       state.draft.push(p); draw(); status(); return;
@@ -636,37 +644,92 @@
   $("labelSave").onclick = () => perform(save);
   $("labelSaveNext").onclick = () => perform(saveAndNext);
   let previousAutoMode = $("autoMode").value;
+  const modelDownloads = new Map();
+
+  function modelFamilies(mode, backend) {
+    return {
+      sam: mode.startsWith("sam-") || (mode === "visual" && backend !== "yoloe"),
+      yoloe: mode === "yoloe-text" || (mode === "visual" && backend !== "sam")
+    };
+  }
+
+  function renderModelDownloads() {
+    for (const family of ["sam", "yoloe"]) {
+      const name = $(family + "Model").value;
+      const status = $(family + "ModelStatus"), download = modelDownloads.get(name);
+      status.classList.toggle("hidden", !download);
+      status.textContent = download?.error ? `${t("error")} — ${download.error}`
+        : download ? t(download.ready ? "modelReady" : "modelDownloading").replace("{model}", name) : "";
+    }
+  }
+
+  function prepareModel(name) {
+    const previous = modelDownloads.get(name);
+    if (previous && !previous.error) return previous.request;
+    const download = {};
+    download.request = api("/labels/model", {model: name}).then(() => {
+      download.ready = true;
+    }, error => {
+      download.error = error.message;
+      throw error;
+    }).finally(renderModelDownloads);
+    modelDownloads.set(name, download);
+    renderModelDownloads();
+    return download.request;
+  }
+
+  function prepareSelectedModels() {
+    const families = modelFamilies($("autoMode").value, $("visualBackend").value);
+    return Promise.all(Object.keys(families).filter(family => families[family])
+      .map(family => $(family + "Model").value).filter(Boolean).map(prepareModel));
+  }
+
   function updateVisualOptions() {
     const mode = $("autoMode").value, backend = $("visualBackend").value;
-    const visual = mode === "visual", sam = mode.startsWith("sam-") || (visual && backend !== "yoloe");
-    const yoloe = mode === "yoloe-text" || (visual && backend !== "sam");
+    const visual = mode === "visual", families = modelFamilies(mode, backend);
     $("worldPrompt").classList.toggle("hidden", !["world", "yoloe-text"].includes(mode));
+    $("samPointHelp").classList.toggle("hidden", !mode.startsWith("sam-"));
     $("visualHelp").classList.toggle("hidden", !visual);
-    $("yoloeHelp").classList.toggle("hidden", !yoloe);
     $("yoloeTextHelp").classList.toggle("hidden", mode !== "yoloe-text");
     $("visualOptions").classList.toggle("hidden", !visual);
     $("visualOutputChoice").classList.toggle("hidden", !visual || backend === "yoloe");
-    $("samChoice").classList.toggle("hidden", !sam);
-    $("visualSamCheckpoint").classList.toggle("hidden", !visual || backend !== "yoloe-sam");
-    $("autoModelLabel").textContent = t(yoloe ? "visualYOLOECheckpoint" : visual ? "visualSAMCheckpoint" : "autoModel");
+    for (const [family, enabled] of Object.entries(families)) {
+      $(family + "Choice").classList.toggle("hidden", !enabled);
+      $(family + "LocalCheckpoint").classList.toggle("hidden", !!$(family + "Model").value);
+    }
+    $("autoLocalCheckpoint").classList.toggle("hidden", families.sam || families.yoloe);
+    renderModelDownloads();
+  }
+
+  function modelSelectionChanged() {
+    updateVisualOptions();
+    prepareSelectedModels().catch(() => {}); // The status beside the model shows any error.
   }
   $("autoMode").onchange = () => {
     const mode = $("autoMode").value;
-    if (mode === "visual" && !setTool("reference")) {
-      $("autoMode").value = previousAutoMode;
-      return;
-    }
-    if (["world", "yoloe-text"].includes(mode) && ["reference", "sam"].includes(state.tool) && !setTool("select")) {
+    let tool = state.tool;
+    if (mode.startsWith("sam-")) tool = "sam";
+    else if (mode === "visual") tool = "reference";
+    else if (["reference", "sam"].includes(state.tool)) tool = "select";
+    if (tool === state.tool) {
+      draw();
+    } else if (!setTool(tool)) {
       $("autoMode").value = previousAutoMode;
       return;
     }
     previousAutoMode = mode;
-    updateVisualOptions();
+    modelSelectionChanged();
   };
-  $("visualBackend").onchange = updateVisualOptions;
+  for (const id of ["visualBackend", "samModel", "yoloeModel"]) {
+    $(id).onchange = modelSelectionChanged;
+  }
   $("clearReference").onclick = () => {
     if (state.loading || state.saving) return;
     state.referenceBox = null; draw(); status();
+  };
+  $("clearSamPoints").onclick = () => {
+    if (state.loading || state.saving) return;
+    state.samPoints = []; draw(); status();
   };
   $("autoPredict").onclick = () => perform(async () => {
     showInspector(true);
@@ -676,27 +739,29 @@
     if (state.draft.length || state.gesture) throw Error(t("labelDraft"));
     const mode = $("autoMode").value, backend = $("visualBackend").value;
     if (["world", "yoloe-text"].includes(mode) && !$("autoPrompt").value.trim()) throw Error(t("textPromptNeeded"));
-    if (mode.startsWith("sam-") && !state.samPoint) throw Error(t("autoPointNeeded"));
-    if (mode.startsWith("sam-") || (mode === "visual" && backend !== "yoloe")) {
-      const checkpoint = mode === "visual" && backend === "yoloe-sam" ? $("visualSamModel").value : $("autoModel").value;
-      if (checkpoint.split(/[\\\/]/).pop().toLowerCase() !== $("samModel").value) throw Error(t("samMismatch"));
-    }
+    if (mode.startsWith("sam-") && !state.samPoints.length) throw Error(t("autoPointNeeded"));
     if (mode === "visual" && !state.referenceBox) throw Error(t("visualNeeded"));
     requireProject();
     const imagePath = state.path, activeProject = project;
-    const request = {project: activeProject, image: imagePath, model: $("autoModel").value,
+    const {sam, yoloe} = modelFamilies(mode, backend);
+    const samModel = $("samModel").value || $("samLocalModel").value;
+    const yoloeModel = $("yoloeModel").value || $("yoloeLocalModel").value;
+    const model = yoloe ? yoloeModel : sam ? samModel : $("autoModel").value;
+    const request = {project: activeProject, image: imagePath, model,
       mode, device: $("autoDevice").value, confidence: $("autoConfidence").value,
-      point: state.samPoint, box: state.referenceBox, prompt: $("autoPrompt").value.trim(),
+      points: state.samPoints.map(point => point.position), point_labels: state.samPoints.map(point => point.label),
+      box: state.referenceBox, prompt: $("autoPrompt").value.trim(),
       label: $("labelClass").value.trim(), visual_backend: backend,
-      visual_output: $("visualOutput").value, sam_model: $("visualSamModel").value};
-    const largeSam = /(?:_l|_b|_h)\.pt$/i.test($("samModel").value);
+      visual_output: $("visualOutput").value, sam_model: mode === "visual" && backend === "yoloe-sam" ? samModel : null};
+    const largeSam = /(?:_l|_b|_h)\.pt$/i.test(samModel);
     state.loading = true; status(); $("autoPredict").disabled = true; $("autoState").textContent = t("autoRunning");
     try {
       $("autoGpuWarning").textContent = "";
+      await prepareSelectedModels();
       if (request.device === "0") {
         const gpuInfo = await api("/gpu", {});
         if (!gpuInfo.available) throw Error(gpuInfo.message);
-        const threshold = mode.startsWith("sam-") || (mode === "visual" && backend !== "yoloe") ? (largeSam ? 5000 : 3000) : 2000;
+        const threshold = sam ? (largeSam ? 5000 : 3000) : 2000;
         if (gpuInfo.free_mib < threshold) {
           const warning = t("lowVram").replace("{free}", gpuInfo.free_mib);
           $("autoGpuWarning").textContent = warning;
@@ -730,7 +795,7 @@
     const selected = state.suggestions.filter((_, index) => !state.excludedSuggestions.has(index));
     if (!selected.length) throw Error(t("autoSelectOne"));
     const before = clone(state.shapes);
-    state.shapes.push(...selected); state.suggestions = []; state.excludedSuggestions.clear(); state.samPoint = null;
+    state.shapes.push(...selected); state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = [];
     renderSuggestions();
     state.selected = state.shapes.length - 1; record(before);
     $("autoState").textContent = t("autoAccepted");
@@ -738,7 +803,7 @@
   $("autoDiscard").onclick = () => perform(async () => {
     if (state.loading || state.saving) return;
     if (!state.suggestions.length) throw Error(t("autoNone"));
-    state.suggestions = []; state.excludedSuggestions.clear(); state.samPoint = null; renderSuggestions(); $("autoState").textContent = t("autoDiscarded");
+    state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = []; renderSuggestions(); $("autoState").textContent = t("autoDiscarded");
     draw(); status();
   });
   $("labelToTrain").onclick = () => perform(async () => {
@@ -754,11 +819,18 @@
     await navigateTo("training");
   });
   document.querySelectorAll("#labelTools [data-tool]").forEach(button => button.onclick = () => {
-    if (!setTool(button.dataset.tool)) return;
-    if (["reference", "sam"].includes(button.dataset.tool)) showInspector(true);
-    if (button.dataset.tool === "reference") {
+    const tool = button.dataset.tool;
+    if (!setTool(tool)) return;
+    if (["reference", "sam"].includes(tool)) showInspector(true);
+    if (tool === "reference") {
       $("autoMode").value = "visual";
       $("autoMode").onchange();
+    } else if (tool === "sam") {
+      $("autoSettings").open = true;
+      if (!$("autoMode").value.startsWith("sam-")) {
+        $("autoMode").value = "sam-box";
+        $("autoMode").onchange();
+      }
     }
   });
   $("labelUndo").onclick = () => undo(false);
@@ -842,6 +914,7 @@
   }
   window.labelEditor = {canLeave, hasUnsaved: dirty, openFolder, reset: resetWorkspace, resize, translate: translateEditor};
   translateEditor();
+  modelSelectionChanged();
   const help = document.createElement("p");
   help.className = "label-legend";
   help.setAttribute("data-i", "labelUnsupported");

@@ -35,7 +35,16 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(status, 403)
                 status, _ = post("/settings/save", {"language": "ja"}, headers)
                 self.assertEqual(status, 403)
+                status, _ = post("/labels/model", {"model": "sam2_t.pt"}, headers)
+                self.assertEqual(status, 403)
                 headers["X-Trainer-Token"] = TOKEN
+                status, _ = post("/labels/model", {"model": "https://example.invalid/model.pt"}, headers)
+                self.assertEqual(status, 400)
+                with patch("aikensa_trainer.autolabel_models.prepare") as prepare:
+                    status, body = post("/labels/model", {"model": "sam2_t.pt"}, headers)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body), {"ok": True})
+                prepare.assert_called_once_with("sam2_t.pt")
                 with patch.object(settings, "SETTINGS_PATH", Path(temp) / "settings.json"):
                     status, body = post("/settings/load", {}, headers)
                     self.assertEqual(json.loads(body), {})

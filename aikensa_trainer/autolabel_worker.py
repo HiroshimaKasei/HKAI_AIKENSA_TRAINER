@@ -119,7 +119,11 @@ def main(run_dir):
         mode = job["mode"]
         if mode.startswith("sam-"):
             model = SAM(job["model"])
-            result = model.predict(image, points=[job["point"]], labels=[1],
+            points, labels = job.get("points"), job.get("point_labels")
+            if points is None:
+                points, labels = [job["point"]], [1]
+            # The outer dimension groups every click into one object prompt.
+            result = model.predict(image, points=[points], labels=[labels],
                                    device=job["device"], verbose=False)[0]
             suggestions, warnings = sam_suggestions(result, mode, job["label"], width, height)
         elif mode in {"world", "yoloe-text"}:
