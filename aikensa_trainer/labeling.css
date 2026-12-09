@@ -1,9 +1,9 @@
 .label-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
 .label-top h1{margin:0 auto 0 0}
-.label-workspace{display:grid;grid-template-columns:220px minmax(300px,1fr) 240px;gap:10px;align-items:start}
-.label-panel{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:12px;min-width:0}
+.label-workspace{display:grid;grid-template-columns:180px minmax(0,1fr) 300px;gap:10px;min-height:0;flex:1;position:relative}
+.label-panel{background:var(--panel);border:1px solid var(--border);border-radius:6px;padding:10px;min-width:0;min-height:0;display:flex;flex-direction:column;overflow:hidden}
 .label-panel h2{margin-bottom:8px}.label-panel .row{align-items:center}
-.label-list{max-height:52vh;overflow:auto;margin-top:8px}
+.label-list{flex:1;min-height:0;overflow:auto;margin-top:8px;overscroll-behavior:contain}
 .label-list button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;color:var(--text);border:0;border-radius:4px;padding:6px;overflow-wrap:anywhere;cursor:pointer}
 .label-list button span{min-width:0}.label-thumb,.label-thumb-error{width:56px;height:42px;flex:none;object-fit:contain;background:#17191b;border:1px solid var(--border);border-radius:3px}.label-thumb-error{display:grid;place-items:center;color:#e8bc66}
 .label-list button:hover,.label-list button.selected{background:#3a4650}
@@ -11,17 +11,43 @@ body.light .label-list button:hover,body.light .label-list button.selected{backg
 .label-actions{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
 .label-actions .btn{font-size:12px;padding:7px 8px}
 .label-actions .active{background:#557d92;color:white;border-color:#94b1c2}
-.label-view{height:min(65vh,700px);min-height:360px;background:#17191b;border:1px solid var(--border);position:relative;overflow:hidden}
+.label-view{flex:1;min-height:0;background:#17191b;border:1px solid var(--border);position:relative;overflow:hidden}
 #labelCanvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #labelCanvas.select-tool{cursor:default}#labelCanvas.pan-tool{cursor:grab}
 #labelCanvas.panning{cursor:grabbing}
 .label-info{font-size:12px;color:var(--muted);overflow-wrap:anywhere;min-height:20px;margin-top:7px}
 .label-dirty{color:#e8bc66}
 .label-legend{font-size:12px;line-height:1.55;color:var(--muted)}
-.label-shape-list{max-height:30vh;overflow:auto}
+.label-shape-list{margin-top:8px}
 .label-shape-list button{display:block;width:100%;border:0;border-radius:4px;background:transparent;color:var(--text);text-align:left;padding:8px;cursor:pointer;overflow-wrap:anywhere}
 .label-shape-list button.selected{background:#3a4650}
-.label-suggestions{max-height:160px;overflow:auto}.label-suggestions label{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere;font-weight:400}.label-suggestions input{width:auto;height:auto;flex:none}
+.label-suggestions label{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere;font-weight:400}.label-suggestions input{width:auto;height:auto;flex:none}
 body.light .label-shape-list button.selected{background:#e5eef4}
-@media(max-width:1050px){.label-workspace{grid-template-columns:180px minmax(280px,1fr)}.label-properties{grid-column:1/-1}.label-shape-list{max-height:160px}}
-@media(max-width:700px){.label-workspace{grid-template-columns:1fr}.label-properties{grid-column:auto}.label-list{max-height:150px}.label-view{height:50vh}}
+.label-inspector-tabs{display:flex;gap:6px;margin:8px 0;flex:none}
+.label-inspector-tabs .btn{flex:1;padding:7px}
+.label-inspector-tabs .active{border-color:var(--blue);background:#486c80;color:white}
+.label-inspector-pane{display:flex;flex-direction:column;flex:1;min-height:0;overflow:hidden}
+.label-inspector-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding-right:5px;scrollbar-gutter:stable}
+.label-pinned-actions{flex:none;margin:0;padding-top:10px;border-top:1px solid var(--border)}
+.label-pinned-actions .btn{flex:1;white-space:normal}
+.label-panel>input,.label-panel>label,.label-panel>h2,.label-panel>.label-info,.label-panel>.label-actions{flex:none}
+.label-canvas-panel>#labelImageInfo{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.label-shortcuts{flex:none;max-height:110px;overflow:auto;overscroll-behavior:contain}
+.label-explorer>details{max-height:180px;overflow:auto;overscroll-behavior:contain;flex:none}
+#labelTools{max-height:100px;overflow:auto;overscroll-behavior:contain;flex:none}
+#labelProgress{white-space:nowrap}
+#labeling.explorer-collapsed .label-explorer{display:none}
+#labeling.explorer-collapsed .label-workspace{grid-template-columns:minmax(0,1fr) 300px}
+body.annotating{height:100vh;height:100dvh;overflow:hidden}
+body.annotating>.layout{height:calc(100% - 52px);min-height:0;grid-template-columns:minmax(0,1fr)}
+body.annotating>.layout>aside,body.annotating .workflow-steps,body.annotating #workflowHint{display:none}
+body.annotating main{height:100%;padding:10px;overflow:hidden;min-height:0}
+body.annotating #labeling{height:100%;min-height:0;display:flex;flex-direction:column}
+body.annotating .label-top{flex-wrap:nowrap;overflow:auto;flex:none;margin-bottom:8px;overscroll-behavior:contain}
+body.annotating .label-top h1{font-size:18px;white-space:nowrap}
+body.annotating .label-top .btn{padding:7px 9px;flex:none}
+body.annotating .label-panel .row{flex-wrap:nowrap}
+body.annotating .label-panel .row>div{flex:1;min-width:0}
+@media(max-width:1100px){.label-workspace{grid-template-columns:150px minmax(0,1fr) 270px}#labeling.explorer-collapsed .label-workspace{grid-template-columns:minmax(0,1fr) 270px}}
+@media(max-width:900px){.label-workspace{grid-template-columns:minmax(0,1fr) 270px}.label-explorer{position:absolute;inset:0 auto 0 0;width:220px;z-index:3;box-shadow:4px 0 12px #0005}body.annotating .label-top h1{display:none}}
+@media(max-width:600px){.label-workspace,#labeling.explorer-collapsed .label-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,.85fr)}.label-properties{grid-row:2}.label-canvas-panel>.label-actions .btn{padding:4px 6px}.label-properties>label,.label-properties>.label-info{margin:2px 0}.label-inspector-tabs{margin:4px 0}.label-shortcuts{display:none}body.annotating header [data-i="brand"],body.annotating #activeScope{display:none}}

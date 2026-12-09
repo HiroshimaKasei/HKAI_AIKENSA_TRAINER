@@ -95,12 +95,20 @@ class AutoLabelTests(unittest.TestCase):
                     "device": "cpu", "confidence": .25, "label": "bolt"}
             with self.assertRaisesRegex(ValueError, "text description"):
                 autolabel.start({**data, "mode": "world", "prompt": " "})
+            for prompt in (" ", None, ["bolt"]):
+                with self.assertRaisesRegex(ValueError, "text description for YOLOE"):
+                    autolabel.start({**data, "mode": "yoloe-text", "prompt": prompt})
+            with self.assertRaisesRegex(ValueError, "Enter a label"):
+                autolabel.start({**data, "mode": "yoloe-text", "prompt": "metal bolt", "label": ""})
             for box in ([1, 1, 1, 20], [0, 0, 50, 20], [True, 1, 10, 20]):
                 with self.assertRaisesRegex(ValueError, "reference box"):
                     autolabel.start({**data, "mode": "visual", "box": box})
             with patch("aikensa_trainer.autolabel.subprocess.Popen"):
                 created = autolabel.start({**data, "mode": "visual", "box": [1, 2, 20, 30]})
             self.assertEqual(autolabel.read(str(root), created["id"])["box"], [1, 2, 20, 30])
+            with patch("aikensa_trainer.autolabel.subprocess.Popen"):
+                created = autolabel.start({**data, "mode": "yoloe-text", "prompt": "metal bolt"})
+            self.assertEqual(autolabel.read(str(root), created["id"])["prompt"], "metal bolt")
             self.assertFalse(image.with_suffix(".json").exists())
 
     def test_visual_sam_configuration_validation(self):
@@ -136,6 +144,7 @@ class AutoLabelTests(unittest.TestCase):
             sam = Mock()
             sam.predict.return_value = [sam_result]
             yolo = Mock()
+            yolo.model.model = [types.SimpleNamespace(is_fused=False)]
             yolo.predict.return_value = [types.SimpleNamespace(
                 boxes=types.SimpleNamespace(xyxy=Tensor([[1, 2, 20, 30], [30, 2, 45, 30]]),
                                             cls=Tensor([0, 0])), names={0: "object0"})]
@@ -220,6 +229,7 @@ class AutoLabelTests(unittest.TestCase):
             model.predict.return_value = [result]
             fake = types.SimpleNamespace(SAM=Mock(), YOLO=Mock(), YOLOE=Mock(return_value=model),
                                          YOLOWorld=Mock(return_value=model), settings=Mock())
+            model.model.model = [types.SimpleNamespace(is_fused=False)]
             for mode in ("visual", "world"):
                 directory = root / mode
                 directory.mkdir()
@@ -237,6 +247,96 @@ class AutoLabelTests(unittest.TestCase):
                     np.testing.assert_array_equal(prompts["bboxes"], [[1, 2, 20, 30]])
                     np.testing.assert_array_equal(prompts["cls"], [0])
             model.set_classes.assert_called_once_with(["metal bolt"])
+            self.assertFalse(image.with_suffix(".json").exists())
+
+    def test_yoloe_text_uses_selected_device_cache_and_review_only_labels(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            image = root / "image.png"
+            Image.new("RGB", (50, 40)).save(image)
+            sidecar = image.with_suffix(".json")
+            sidecar.write_text('{"existing": true}', encoding="utf-8")
+            original_directory = Path.cwd()
+            for device, torch_device in (("cpu", "cpu"), ("0", "cuda:0")):
+                with self.subTest(device=device):
+                    directory = root / ".aikensa" / "autolabel" / device
+                    directory.mkdir(parents=True)
+                    cache = root / ".aikensa" / "models"
+                    model = Mock()
+                    model.model.model = [types.SimpleNamespace(is_fused=False)]
+                    model.predict.return_value = [types.SimpleNamespace(
+                        boxes=types.SimpleNamespace(xyxy=Tensor([[1, 2, 20, 30]]), cls=Tensor([0])),
+                        names={0: "metal bolt"})]
+
+                    def encode(classes):
+                        self.assertEqual(classes, ["metal bolt"])
+                        self.assertEqual(Path.cwd(), cache)
+                        model.to.assert_called_once_with(torch_device)
+
+                    model.set_classes.side_effect = encode
+                    fake = types.SimpleNamespace(SAM=Mock(), YOLO=Mock(), YOLOWorld=Mock(),
+                                                 YOLOE=Mock(return_value=model), settings=Mock())
+                    job = {"image": str(image), "model": "yoloe-11s-seg.pt", "mode": "yoloe-text",
+                           "device": device, "confidence": .35, "label": " bolt ", "prompt": " metal bolt "}
+                    (directory / "job.json").write_text(json.dumps(job), encoding="utf-8")
+                    with patch.dict("sys.modules", {"ultralytics": fake}):
+                        main(directory)
+                    completed = json.loads((directory / "job.json").read_text(encoding="utf-8"))
+                    self.assertEqual(completed["status"], "completed")
+                    self.assertEqual(completed["suggestions"][0]["label"], "bolt")
+                    self.assertEqual(completed["suggestions"][0]["shape_type"], "rectangle")
+                    self.assertEqual(model.predict.call_args.kwargs["device"], device)
+                    self.assertEqual(model.predict.call_args.kwargs["conf"], .35)
+                    self.assertNotIn("visual_prompts", model.predict.call_args.kwargs)
+                    self.assertEqual(Path.cwd(), original_directory)
+                    self.assertEqual(sidecar.read_text(encoding="utf-8"), '{"existing": true}')
+
+    def test_yoloe_rejects_non_promptable_heads_before_encoding_or_prediction(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            image = root / "image.png"
+            Image.new("RGB", (50, 40)).save(image)
+            for mode in ("visual", "yoloe-text"):
+                for head in (types.SimpleNamespace(is_fused=True),
+                             types.SimpleNamespace(is_fused=False, lrpc=object())):
+                    with self.subTest(mode=mode, head=head):
+                        model = Mock()
+                        model.model.model = [head]
+                        fake = types.SimpleNamespace(SAM=Mock(), YOLO=Mock(), YOLOWorld=Mock(),
+                                                     YOLOE=Mock(return_value=model), settings=Mock())
+                        job = {"image": str(image), "model": "model.pt", "mode": mode, "device": "cpu",
+                               "confidence": .25, "label": "bolt", "prompt": "bolt", "box": [1, 2, 20, 30]}
+                        (root / "job.json").write_text(json.dumps(job), encoding="utf-8")
+                        with patch.dict("sys.modules", {"ultralytics": fake}), patch("traceback.print_exc"):
+                            main(root)
+                        failed = json.loads((root / "job.json").read_text(encoding="utf-8"))
+                        self.assertEqual(failed["status"], "failed")
+                        self.assertIn("unfused text/visual YOLOE checkpoint", failed["error"])
+                        model.set_classes.assert_not_called()
+                        model.predict.assert_not_called()
+
+    def test_yoloe_text_encoder_failure_restores_directory_and_reports_gpu_oom(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            image = root / "image.png"
+            Image.new("RGB", (50, 40)).save(image)
+            directory = root / ".aikensa" / "autolabel" / "failure"
+            directory.mkdir(parents=True)
+            model = Mock()
+            model.model.model = [types.SimpleNamespace(is_fused=False)]
+            model.set_classes.side_effect = RuntimeError("CUDA out of memory")
+            fake = types.SimpleNamespace(SAM=Mock(), YOLO=Mock(), YOLOWorld=Mock(),
+                                         YOLOE=Mock(return_value=model), settings=Mock())
+            job = {"image": str(image), "model": "model.pt", "mode": "yoloe-text", "device": "0",
+                   "confidence": .25, "label": "bolt", "prompt": "metal bolt"}
+            (directory / "job.json").write_text(json.dumps(job), encoding="utf-8")
+            previous = Path.cwd()
+            with patch.dict("sys.modules", {"ultralytics": fake}), patch("traceback.print_exc"):
+                main(directory)
+            failed = json.loads((directory / "job.json").read_text(encoding="utf-8"))
+            self.assertEqual(failed["error_code"], "gpu_oom")
+            self.assertEqual(Path.cwd(), previous)
+            model.predict.assert_not_called()
             self.assertFalse(image.with_suffix(".json").exists())
 
     def test_visual_search_rejects_non_visual_checkpoint(self):

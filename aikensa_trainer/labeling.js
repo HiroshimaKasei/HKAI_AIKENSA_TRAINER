@@ -48,7 +48,11 @@
     autoDiscarded: "Suggestions discarded.", autoTimeout: "Prediction is taking too long. Check the job log in the project."
   });
   Object.assign(text.en, {
-    referenceBox: "Example box", autoWorld: "Open vocabulary → text (YOLO-World)", autoVisual: "Visual example",
+    referenceBox: "Example box", autoWorld: "YOLO-World → text prompt", autoVisual: "Visual prompt (YOLOE / SAM)",
+    autoYOLOEText: "YOLOE → text prompt",
+    yoloeHelp: "Use an original text/visual YOLOE checkpoint, not prompt-free (-pf) or fused weights. Results become detection boxes with the Label entered above.",
+    yoloeTextHelp: "Describe one target in English. First use downloads a MobileCLIP text encoder into this workspace's .aikensa\\models folder. Internet access is required until it is cached.",
+    textPromptNeeded: "Enter an object description for the text prompt.",
     samModel: "SAM model", samModelHelp: "Browse to the matching checkpoint below; keep its original filename.",
     worldPrompt: "Object description (English)", visualHelp: "Draw an example box. YOLOE searches for similar objects; SAM segments only the boxed object. Combine them to refine YOLOE results with SAM. YOLO-World supports text only.",
     visualBackend: "Visual prompting method", visualYOLOE: "YOLOE: find similar objects", visualSAM: "SAM: segment the boxed object", visualCombined: "YOLOE search + SAM refinement",
@@ -61,7 +65,7 @@
     referenceReady: "Example box ready", referenceMissing: "Draw an example box on the image", clearReference: "Clear example", downloadYOLOE: "Download YOLOE checkpoint",
     samMismatch: "The checkpoint filename must match the selected SAM model.",
     autoHelp: "Select a method and matching trusted local checkpoint. Suggestions are for this image only; review, accept or discard, then save.",
-    autoWarning: "SAM polygons cannot be exported to YOLO. YOLO-World downloads a CLIP text encoder on first use; large models may exceed VRAM."
+    autoWarning: "SAM polygons cannot be exported to YOLO. YOLOE text and YOLO-World download text encoders on first use; large models may exceed VRAM."
   });
   Object.assign(text.ja, {
     samPoint: "SAM 点", autoLabel: "モデルによるラベル補助", autoMode: "方法",
@@ -76,7 +80,11 @@
     autoDiscarded: "候補を破棄しました。", autoTimeout: "予測に時間がかかりすぎています。プロジェクト内のログを確認してください。"
   });
   Object.assign(text.ja, {
-    referenceBox: "見本の矩形", autoWorld: "自由語彙 → テキスト（YOLO-World）", autoVisual: "画像の見本",
+    referenceBox: "見本の矩形", autoWorld: "YOLO-World → テキストプロンプト", autoVisual: "画像プロンプト（YOLOE / SAM）",
+    autoYOLOEText: "YOLOE → テキストプロンプト",
+    yoloeHelp: "テキスト・画像プロンプト対応の元の YOLOE 重みを使用してください。プロンプト不要（-pf）や融合済みの重みは使用できません。上のラベル名で検出矩形の候補を生成します。",
+    yoloeTextHelp: "対象を 1 種類、英語で説明してください。初回は MobileCLIP を作業領域の .aikensa\\models にダウンロードします。キャッシュされるまではインターネット接続が必要です。",
+    textPromptNeeded: "テキストプロンプト用に対象の説明を入力してください。",
     samModel: "SAM モデル", samModelHelp: "下で対応する重みを選択してください。元のファイル名を保持してください。",
     worldPrompt: "対象の説明（英語）", visualHelp: "見本の矩形を描きます。YOLOE は類似物体を検索し、SAM は囲んだ物体のみを抽出します。組み合わせると YOLOE の結果を SAM で調整できます。YOLO-World はテキスト専用です。",
     visualBackend: "画像プロンプトの方法", visualYOLOE: "YOLOE：類似物体を検索", visualSAM: "SAM：囲んだ物体を抽出", visualCombined: "YOLOE 検索 + SAM による調整",
@@ -89,17 +97,29 @@
     referenceReady: "見本の矩形を設定済み", referenceMissing: "画像上で見本の矩形を描いてください", clearReference: "見本をクリア", downloadYOLOE: "YOLOE の重みをダウンロード",
     samMismatch: "重みのファイル名は選択した SAM モデルと一致する必要があります。",
     autoHelp: "方法と対応する信頼できるローカル重みを選択します。この画像の候補を確認して採用または破棄し、保存してください。",
-    autoWarning: "SAM 多角形の YOLO 出力は未対応です。YOLO-World は初回に CLIP をダウンロードします。大きいモデルでは VRAM が不足する場合があります。"
+    autoWarning: "SAM 多角形の YOLO 出力は未対応です。YOLOE テキストと YOLO-World は初回にテキストエンコーダーをダウンロードします。大きいモデルでは VRAM が不足する場合があります。"
   });
   text.en.limitations = "SAHI inference is available for detection-to-classification crop generation.";
   text.ja.limitations = "SAHI 推論は検出から分類への切り出しで使用できます。";
+  Object.assign(text.en, {
+    labelSaveNext: "Save & next", labelFolderOptions: "Folder options", labelAssistTab: "Assist",
+    labelModelSetup: "Model setup", labelShortcuts: "Help & shortcuts",
+    labelShortcutHelp: "Ctrl+S: save · Ctrl+Enter: save & next · A/D: previous/next · V: select · B: box · P: point · L: line · E: example box · F: fit · G: suggest. Tool shortcuts do not run while typing.",
+    labelLastSaved: "Saved. This is the last image in this folder.", labelSavedFiles: "with saved labels"
+  });
+  Object.assign(text.ja, {
+    labelSaveNext: "保存して次へ", labelFolderOptions: "フォルダー設定", labelAssistTab: "ラベル補助",
+    labelModelSetup: "モデル設定", labelShortcuts: "ヘルプ・ショートカット",
+    labelShortcutHelp: "Ctrl+S：保存 · Ctrl+Enter：保存して次へ · A/D：前へ/次へ · V：選択 · B：矩形 · P：点 · L：直線 · E：見本の矩形 · F：全体表示 · G：候補生成。文字入力中はツールのキー操作を無効にします。",
+    labelLastSaved: "保存しました。このフォルダーの最後の画像です。", labelSavedFiles: "枚に保存済みラベル"
+  });
   translate();
 
   const state = {
     folder: "", parent: null, entries: [], path: "", image: null, width: 0, height: 0,
     shapes: [], revision: null, saved: "[]", selected: -1, tool: "select", draft: [],
-    undo: [], redo: [], gesture: null, scale: 1, x: 0, y: 0, loading: false, saving: false,
-    suggestions: [], excludedSuggestions: new Set(), samPoint: null, referenceBox: null
+    undo: [], redo: [], gesture: null, scale: 1, x: 0, y: 0, loading: false, saving: false, needsFit: false,
+    suggestions: [], excludedSuggestions: new Set(), samPoint: null, referenceBox: null, recentLabels: new Set()
   };
   const canvas = $("labelCanvas"), context = canvas.getContext("2d");
   const thumbnails = new Map();
@@ -122,6 +142,25 @@
   const imageEntries = () => state.entries.filter(item => !item.directory);
   const pointDistance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 
+  function showInspector(assist) {
+    $("autoAssist").classList.toggle("hidden", !assist);
+    $("labelObjectsPane").classList.toggle("hidden", assist);
+    for (const [id, active] of [["labelAssistTab", assist], ["labelObjectsTab", !assist]]) {
+      $(id).classList.toggle("active", active);
+      $(id).setAttribute("aria-pressed", String(active));
+    }
+  }
+
+  function showExplorer(show) {
+    $("labeling").classList.toggle("explorer-collapsed", !show);
+    $("labelToggleExplorer").setAttribute("aria-expanded", String(show));
+  }
+
+  $("labelAssistTab").onclick = () => showInspector(true);
+  $("labelObjectsTab").onclick = () => showInspector(false);
+  $("labelToggleExplorer").onclick = () => showExplorer($("labeling").classList.contains("explorer-collapsed"));
+  showExplorer(!window.matchMedia("(max-width:900px)").matches);
+
   function setTool(tool) {
     if (state.loading || state.saving) return false;
     if (state.draft.length && !confirm(t("labelUnsaved"))) return false;
@@ -139,10 +178,19 @@
   function status() {
     $("referenceState").textContent = t(state.referenceBox ? "referenceReady" : "referenceMissing");
     $("labelImageInfo").textContent = state.path ?
-      `${state.path} · ${state.width} × ${state.height} · ${Math.round(state.scale * 100)}%` : t("labelNeedImage");
+      `${state.path.split(/[\\\/]/).pop()} · ${state.width} × ${state.height} · ${Math.round(state.scale * 100)}%` : t("labelNeedImage");
+    $("labelImageInfo").title = state.path;
     $("labelState").textContent = state.path ?
       (dirty() ? t("labelChanged") : state.revision ? t("labelSaved") : t("labelUnlabeled")) : "";
     $("labelState").classList.toggle("label-dirty", dirty());
+    const entries = imageEntries(), current = entries.findIndex(item => item.path === state.path);
+    $("labelProgress").textContent = current >= 0 ? `${current + 1} / ${entries.length}` : "";
+    const busy = state.loading || state.saving;
+    $("labelSave").disabled = $("labelSaveNext").disabled = busy || !state.path;
+    $("labelPrevious").disabled = busy || current <= 0;
+    $("labelNext").disabled = busy || current < 0 || current === entries.length - 1;
+    $("autoAccept").disabled = $("autoDiscard").disabled = busy || !state.suggestions.length;
+    $("labelApply").disabled = $("labelDelete").disabled = busy || state.selected < 0;
   }
 
   function renderFiles() {
@@ -164,19 +212,31 @@
       button.onclick = () => perform(() => entry.directory ? openFolder(entry.path) : openImage(entry.path));
       list.append(button);
     }
-    $("labelCount").textContent = `${imageEntries().length} ${t("labelCountText")}`;
+    const entries = imageEntries();
+    $("labelCount").textContent = `${entries.filter(item => item.labeled).length} / ${entries.length} ${t("labelSavedFiles")}`;
+    const selected = list.querySelector(".selected");
+    if (selected) {
+      const item = selected.getBoundingClientRect(), bounds = list.getBoundingClientRect();
+      if (item.top < bounds.top) list.scrollTop -= bounds.top - item.top;
+      else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+    }
   }
 
   function renderShapes() {
     const list = $("labelShapes");
     list.replaceChildren();
     state.shapes.forEach((shape, i) => {
+      state.recentLabels.add(shape.label);
       const button = document.createElement("button");
       button.classList.toggle("selected", i === state.selected);
       button.textContent = `${i + 1}. ${shape.label} · ${shape.shape_type}${shape.group_id == null ? "" : ` · #${shape.group_id}`}`;
       button.onclick = () => { selectShape(i); draw(); };
       list.append(button);
     });
+    while (state.recentLabels.size > 20) state.recentLabels.delete(state.recentLabels.values().next().value);
+    $("labelRecentClasses").replaceChildren(...[...state.recentLabels].map(label => {
+      const option = document.createElement("option"); option.value = label; return option;
+    }));
     status();
   }
 
@@ -198,6 +258,7 @@
   function selectShape(index) {
     state.selected = index;
     if (index >= 0) {
+      showInspector(false);
       const shape = state.shapes[index];
       $("labelClass").value = shape.label;
       $("labelGroup").value = shape.group_id == null ? "" : String(shape.group_id);
@@ -228,6 +289,7 @@
 
   function cleanImage() {
     state.path = ""; state.image = null; state.width = 0; state.height = 0;
+    state.needsFit = false;
     state.shapes = []; state.saved = "[]"; state.revision = null; state.selected = -1;
     state.draft = []; state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoint = null; state.referenceBox = null;
     $("autoState").textContent = "";
@@ -251,14 +313,18 @@
   async function openFolder(folder) {
     if (!canLeave()) return false;
     state.loading = true;
-    try { await loadFolder(folder); cleanImage(); return true; }
-    finally { state.loading = false; }
+    try { await loadFolder(folder); cleanImage(); }
+    finally { state.loading = false; status(); }
+    const entries = imageEntries(), next = entries.find(entry => !entry.labeled) || entries[0];
+    if (next) await openImage(next.path);
+    return true;
   }
 
   async function openImage(path) {
     if (state.loading || state.saving || path === state.path) return;
     if (!canLeave()) return;
     state.loading = true;
+    status();
     try {
       const data = await api("/labels/open", {path});
       const image = new Image();
@@ -268,32 +334,46 @@
         image.src = data.image;
       });
       state.path = data.path; state.width = data.width; state.height = data.height;
-      state.image = image; state.shapes = data.shapes; state.revision = data.revision;
+      state.image = image; state.needsFit = true; state.shapes = data.shapes; state.revision = data.revision;
       state.saved = JSON.stringify(state.shapes); state.selected = -1; state.draft = [];
       state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoint = null; state.referenceBox = null;
       $("autoState").textContent = "";
       renderSuggestions();
-      renderFiles(); renderShapes(); resize(); fit();
-    } finally { state.loading = false; }
+      if (window.matchMedia("(max-width:900px)").matches) showExplorer(false);
+      renderFiles(); renderShapes(); resize();
+    } finally { state.loading = false; status(); }
   }
 
   async function save() {
-    if (state.loading || state.saving) return;
+    if (state.loading || state.saving) return false;
     if (!state.path) throw Error(t("labelNeedImage"));
     if (state.suggestions.length) throw Error(t("autoReview"));
     if (state.gesture) throw Error(t("labelDraft"));
     if (state.draft.length) throw Error(t("labelDraft"));
-    if (!state.shapes.length && !confirm(t("labelEmpty"))) return;
+    if (!state.shapes.length && !confirm(t("labelEmpty"))) return false;
     const snapshot = clone(state.shapes), serialized = JSON.stringify(snapshot);
     state.saving = true;
+    status();
     try {
       const result = await api("/labels/save", {path: state.path, shapes: snapshot, revision: state.revision});
       state.revision = result.revision;
       state.saved = serialized;
       await loadFolder(state.folder);
       status();
-      toast(`${t("labelSaved")}: ${result.sidecar}`);
-    } finally { state.saving = false; }
+      return true;
+    } finally { state.saving = false; status(); }
+  }
+
+  async function moveImage(offset) {
+    const entries = imageEntries(), current = entries.findIndex(item => item.path === state.path);
+    if (current >= 0 && entries[current + offset]) await openImage(entries[current + offset].path);
+  }
+
+  async function saveAndNext() {
+    if (!await save()) return;
+    const entries = imageEntries(), current = entries.findIndex(item => item.path === state.path);
+    if (current === entries.length - 1) toast(t("labelLastSaved"));
+    else await moveImage(1);
   }
 
   function canvasSize() {
@@ -306,7 +386,7 @@
     if (!width || !height) return;
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
-    draw();
+    if (state.needsFit) fit(); else draw();
   }
 
   function fit() {
@@ -316,6 +396,7 @@
     state.scale = Math.min((width - 20) / state.width, (height - 20) / state.height);
     state.x = (width - state.width * state.scale) / 2;
     state.y = (height - state.height * state.scale) / 2;
+    state.needsFit = false;
     draw(); status();
   }
 
@@ -553,16 +634,21 @@
   $("labelRefresh").onclick = () => perform(async () => { if (!state.folder) throw Error(t("labelSelectFolder")); thumbnails.clear(); await loadFolder(state.folder); });
   $("labelSearch").oninput = renderFiles;
   $("labelSave").onclick = () => perform(save);
+  $("labelSaveNext").onclick = () => perform(saveAndNext);
   let previousAutoMode = $("autoMode").value;
   function updateVisualOptions() {
     const mode = $("autoMode").value, backend = $("visualBackend").value;
     const visual = mode === "visual", sam = mode.startsWith("sam-") || (visual && backend !== "yoloe");
+    const yoloe = mode === "yoloe-text" || (visual && backend !== "sam");
+    $("worldPrompt").classList.toggle("hidden", !["world", "yoloe-text"].includes(mode));
+    $("visualHelp").classList.toggle("hidden", !visual);
+    $("yoloeHelp").classList.toggle("hidden", !yoloe);
+    $("yoloeTextHelp").classList.toggle("hidden", mode !== "yoloe-text");
     $("visualOptions").classList.toggle("hidden", !visual);
     $("visualOutputChoice").classList.toggle("hidden", !visual || backend === "yoloe");
     $("samChoice").classList.toggle("hidden", !sam);
     $("visualSamCheckpoint").classList.toggle("hidden", !visual || backend !== "yoloe-sam");
-    $("downloadYOLOELink").classList.toggle("hidden", visual && backend === "sam");
-    $("autoModelLabel").textContent = t(visual ? (backend === "sam" ? "visualSAMCheckpoint" : "visualYOLOECheckpoint") : "autoModel");
+    $("autoModelLabel").textContent = t(yoloe ? "visualYOLOECheckpoint" : visual ? "visualSAMCheckpoint" : "autoModel");
   }
   $("autoMode").onchange = () => {
     const mode = $("autoMode").value;
@@ -570,9 +656,11 @@
       $("autoMode").value = previousAutoMode;
       return;
     }
+    if (["world", "yoloe-text"].includes(mode) && ["reference", "sam"].includes(state.tool) && !setTool("select")) {
+      $("autoMode").value = previousAutoMode;
+      return;
+    }
     previousAutoMode = mode;
-    $("worldPrompt").classList.toggle("hidden", mode !== "world");
-    $("visualHelp").classList.toggle("hidden", mode !== "visual");
     updateVisualOptions();
   };
   $("visualBackend").onchange = updateVisualOptions;
@@ -581,11 +669,13 @@
     state.referenceBox = null; draw(); status();
   };
   $("autoPredict").onclick = () => perform(async () => {
+    showInspector(true);
     if (state.loading || state.saving) return;
     if (!state.image) throw Error(t("labelNeedImage"));
     if (state.suggestions.length) throw Error(t("autoReview"));
     if (state.draft.length || state.gesture) throw Error(t("labelDraft"));
     const mode = $("autoMode").value, backend = $("visualBackend").value;
+    if (["world", "yoloe-text"].includes(mode) && !$("autoPrompt").value.trim()) throw Error(t("textPromptNeeded"));
     if (mode.startsWith("sam-") && !state.samPoint) throw Error(t("autoPointNeeded"));
     if (mode.startsWith("sam-") || (mode === "visual" && backend !== "yoloe")) {
       const checkpoint = mode === "visual" && backend === "yoloe-sam" ? $("visualSamModel").value : $("autoModel").value;
@@ -600,7 +690,7 @@
       label: $("labelClass").value.trim(), visual_backend: backend,
       visual_output: $("visualOutput").value, sam_model: $("visualSamModel").value};
     const largeSam = /(?:_l|_b|_h)\.pt$/i.test($("samModel").value);
-    state.loading = true; $("autoPredict").disabled = true; $("autoState").textContent = t("autoRunning");
+    state.loading = true; status(); $("autoPredict").disabled = true; $("autoState").textContent = t("autoRunning");
     try {
       $("autoGpuWarning").textContent = "";
       if (request.device === "0") {
@@ -624,13 +714,15 @@
       if (!result || result.status !== "completed") throw Error(`${t("autoTimeout")} ${started.id}`);
       state.suggestions = result.suggestions;
       state.excludedSuggestions.clear(); renderSuggestions();
+      $("autoSettings").open = false;
+      $("autoAssistScroll").scrollTop = 0;
       $("autoState").textContent = (state.suggestions.length ? `${state.suggestions.length} ${t("autoCount")}` : t("autoNone")) +
         (result.warnings.length ? `\n${result.warnings.join("\n")}` : "");
       draw(); status();
     } catch (error) {
       $("autoState").textContent = `${t("error")}: ${error.message}`;
       throw error;
-    } finally { state.loading = false; $("autoPredict").disabled = false; }
+    } finally { state.loading = false; status(); $("autoPredict").disabled = false; }
   });
   $("autoAccept").onclick = () => perform(async () => {
     if (state.loading || state.saving) return;
@@ -657,13 +749,13 @@
     const folderKey = state.folder.replace(/\//g, "\\").toLocaleLowerCase();
     const projectKey = projectImages.replace(/\//g, "\\").toLocaleLowerCase();
     $("trainSource").value = folderKey === projectKey || folderKey.startsWith(projectKey + "\\") ? projectImages : state.folder;
-    await scanLabels();
-    if ($("trainTask").value === "classify") { $("trainTask").value = "detect"; $("trainTask").onchange(); }
+    if ($("trainTask").value === "classify") { $("trainTask").value = "detect"; updateTask(); }
     $("trainSourceMode").value = "labeled"; updateSourceMode();
-    document.querySelector('[data-page="training"]').click();
+    await navigateTo("training");
   });
   document.querySelectorAll("#labelTools [data-tool]").forEach(button => button.onclick = () => {
     if (!setTool(button.dataset.tool)) return;
+    if (["reference", "sam"].includes(button.dataset.tool)) showInspector(true);
     if (button.dataset.tool === "reference") {
       $("autoMode").value = "visual";
       $("autoMode").onchange();
@@ -674,14 +766,8 @@
   $("labelFit").onclick = fit;
   $("labelZoomIn").onclick = () => zoom(1.25);
   $("labelZoomOut").onclick = () => zoom(1 / 1.25);
-  $("labelPrevious").onclick = () => perform(async () => {
-    const entries = imageEntries(), current = entries.findIndex(item => item.path === state.path);
-    if (current > 0) await openImage(entries[current - 1].path);
-  });
-  $("labelNext").onclick = () => perform(async () => {
-    const entries = imageEntries(), current = entries.findIndex(item => item.path === state.path);
-    if (current >= 0 && current + 1 < entries.length) await openImage(entries[current + 1].path);
-  });
+  $("labelPrevious").onclick = () => perform(() => moveImage(-1));
+  $("labelNext").onclick = () => perform(() => moveImage(1));
   $("labelApply").onclick = () => perform(async () => {
     if (state.loading || state.saving) return;
     if (state.selected < 0) throw Error(t("labelNeedSelection"));
@@ -716,24 +802,42 @@
     try { finishDraft(); } catch (error) { toast(`${t("error")}: ${error.message}`); }
   });
   window.addEventListener("keydown", event => {
-    if (state.loading || state.saving || $("labeling").classList.contains("hidden") || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName)) return;
+    if ($("labeling").classList.contains("hidden") || event.isComposing) return;
+    const modified = event.ctrlKey || event.metaKey, key = event.key.toLowerCase();
+    if (modified && (key === "s" || key === "enter")) {
+      event.preventDefault();
+      if (!event.repeat) perform(key === "s" ? save : saveAndNext);
+      return;
+    }
+    if (state.loading || state.saving || event.isComposing || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); undo(event.shiftKey); }
     else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); undo(true); }
     else if (event.key === "Escape") { state.draft = []; draw(); status(); }
     else if (event.key === "Enter") { event.preventDefault(); try { finishDraft(); } catch (error) { toast(`${t("error")}: ${error.message}`); } }
     else if ((event.key === "Delete" || event.key === "Backspace") && state.selected >= 0) { event.preventDefault(); $("labelDelete").click(); }
+    else if (!modified && !event.altKey && !event.repeat) {
+      const tools = {v: "select", b: "rectangle", p: "point", l: "line", e: "reference"};
+      if (tools[key]) {
+        const button = document.querySelector(`#labelTools [data-tool="${tools[key]}"]`);
+        if (!button.classList.contains("hidden")) { event.preventDefault(); button.click(); }
+      } else if (["a", "d", "f", "g"].includes(key)) {
+        event.preventDefault();
+        $({a: "labelPrevious", d: "labelNext", f: "labelFit", g: "autoPredict"}[key]).click();
+      }
+    }
   });
   window.addEventListener("beforeunload", event => { if (dirty() || state.saving) { event.preventDefault(); event.returnValue = ""; } });
   new ResizeObserver(resize).observe(canvas.parentElement);
   function translateEditor() {
     [["labelFolder", "labelFolderAria"], ["labelCanvas", "labelCanvasAria"],
-     ["labelZoomIn", "labelZoomInAria"], ["labelZoomOut", "labelZoomOutAria"]]
+     ["labelZoomIn", "labelZoomInAria"], ["labelZoomOut", "labelZoomOutAria"], ["labelGroup", "labelGroup"]]
       .forEach(([id, key]) => $(id).setAttribute("aria-label", t(key)));
     renderFiles(); status(); updateVisualOptions();
   }
   function resetWorkspace(confirmed = false) {
     if (confirmed ? state.loading || state.saving : !canLeave()) return false;
     state.folder = ""; state.parent = null; state.entries = []; $("labelFolder").value = "";
+    state.recentLabels.clear();
     cleanImage(); renderFiles(); return true;
   }
   window.labelEditor = {canLeave, hasUnsaved: dirty, openFolder, reset: resetWorkspace, resize, translate: translateEditor};
@@ -742,5 +846,5 @@
   help.className = "label-legend";
   help.setAttribute("data-i", "labelUnsupported");
   help.textContent = t("labelUnsupported");
-  $("labelState").after(help);
+  $("labelObjectsPane").querySelector(".label-inspector-scroll").append(help);
 })();

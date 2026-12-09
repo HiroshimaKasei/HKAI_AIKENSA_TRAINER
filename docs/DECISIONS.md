@@ -15,6 +15,24 @@
   enforced for training. Images and labels are not shared or migrated
   automatically; importing copies images only. Named-workflow labeling is
   restricted to its own images in the browser.
+- All task workspaces use one five-step UI: Project & task, Images,
+  Annotate / classify, Train, Results. Project and workspace selectors
+  remain visible outside the focused annotation editor. Storage boundaries are unchanged; this is not a migration
+  to shared images or annotations. Classification import goes directly to a
+  batch, and detector crops use that same review screen. Manual exports are
+  advanced tools rather than mandatory steps.
+- Annotation locks the outer page to the viewport and contains scrolling
+  within the image explorer and inspector. Annotations and Assist share one
+  inspector with pinned action buttons. Save & next is explicit and advances
+  only after a successful save; it never auto-accepts suggestions, suppresses
+  empty-image confirmation, or wraps past the last image. Single-letter
+  shortcuts do not intercept text input. Opening a folder selects its first
+  image without a sidecar, not a guaranteed unreviewed image.
+- Classification training from assigned images orchestrates the existing
+  organized export and source-separated preparation endpoints before starting
+  a run. Each attempt creates fresh snapshots; a preparation or training
+  failure is reported and may leave a valid snapshot for inspection/reuse.
+  Unassigned and discarded images are explicitly excluded.
 - Training uses Ultralytics YOLO, with explicit CPU or CUDA GPU 0. RTX 5060
   requires a Blackwell-compatible CUDA build of PyTorch. The launcher installs
   PyTorch CUDA 12.8 and the required Python packages into a private venv.
@@ -23,7 +41,7 @@
   (RTX 5060). Each machine still needs a compatible NVIDIA driver, and the app
   runs a small CUDA operation before starting GPU work. Hardware validation
   has only been performed on the RTX 5060.
-- The dashboard lists app runs and their latest metrics. Use **Import previous
+- Results lists app runs and their latest metrics. Use **Import previous
   run** for an existing Ultralytics run containing `args.yaml` and
   `weights/best.pt`; this adds a reference without copying the run. If it is
   moved or deleted, the imported weights and metrics will be unavailable.
@@ -61,6 +79,13 @@
   uses a separate YOLOE checkpoint and a user-drawn box in the current image.
   Both produce review-only detection rectangles, not segmentation masks or
   pose points. Similarity results require human review.
+- YOLOE also supports one English text description mapped to the user's
+  annotation label, using the same original text/visual checkpoint. Prompt-free
+  and fused heads are rejected before encoding or inference. MobileCLIP is
+  cached in the active workspace's `.aikensa/models`; its first use requires
+  internet. The worker temporarily changes its own working directory for that
+  download, then restores it even on failure. Text encoding and prediction
+  respect the selected device, and annotations remain unchanged until saved.
 - Detection/pose conversion optionally slices after source-level splitting;
   partial-object tiles are excluded and export fails if an object would be
   lost. The exporter cannot infer provenance for previously sliced inputs.

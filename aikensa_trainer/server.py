@@ -18,6 +18,7 @@ FAVICON = Path(__file__).with_name("favicon.svg").read_bytes()
 LABEL_JS = Path(__file__).with_name("labeling.js").read_bytes()
 LABEL_CSS = Path(__file__).with_name("labeling.css").read_bytes()
 CLASSIFICATION_JS = Path(__file__).with_name("classification.js").read_bytes()
+WORKFLOW_JS = Path(__file__).with_name("workflow.js").read_bytes()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -30,6 +31,8 @@ class Handler(BaseHTTPRequestHandler):
             content, content_type = LABEL_CSS, "text/css; charset=utf-8"
         elif self.path == "/classification.js":
             content, content_type = CLASSIFICATION_JS, "text/javascript; charset=utf-8"
+        elif self.path == "/workflow.js":
+            content, content_type = WORKFLOW_JS, "text/javascript; charset=utf-8"
         elif self.path == "/":
             content, content_type = PAGE, "text/html; charset=utf-8"
         else:

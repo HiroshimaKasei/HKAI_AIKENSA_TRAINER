@@ -23,7 +23,7 @@ def start(data):
     if not model.is_file() or model.suffix.lower() != ".pt":
         raise ValueError("Choose a trusted local .pt checkpoint")
     mode = data["mode"]
-    if mode not in {"detect", "pose", "sam-box", "sam-polygon", "world", "visual"}:
+    if mode not in {"detect", "pose", "sam-box", "sam-polygon", "world", "yoloe-text", "visual"}:
         raise ValueError("Invalid annotation assistance mode")
     device = data["device"]
     if device not in {"cpu", "0"}:
@@ -65,10 +65,11 @@ def start(data):
                 any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in point) or
                 not 0 <= point[0] < width or not 0 <= point[1] < height):
             raise ValueError("Click a point on the image for SAM")
-    if mode in {"world", "visual"} and (not isinstance(label, str) or not label.strip()):
+    if mode in {"world", "yoloe-text", "visual"} and (not isinstance(label, str) or not label.strip()):
         raise ValueError("Enter a label for the suggested detections")
-    if mode == "world" and (not isinstance(prompt, str) or not prompt.strip()):
-        raise ValueError("Enter a text description for YOLO-World")
+    if mode in {"world", "yoloe-text"} and (not isinstance(prompt, str) or not prompt.strip()):
+        raise ValueError("Enter a text description for YOLOE" if mode == "yoloe-text"
+                         else "Enter a text description for YOLO-World")
     if mode == "visual":
         if (not isinstance(box, list) or len(box) != 4 or
                 any(isinstance(v, bool) or not isinstance(v, (int, float)) for v in box) or

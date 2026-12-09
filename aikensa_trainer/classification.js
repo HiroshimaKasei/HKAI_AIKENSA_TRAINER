@@ -66,8 +66,13 @@ Object.assign(text.ja, {
     const gallery = $("classImages"), groups = $("classGroups");
     gallery.replaceChildren(); groups.replaceChildren();
     const batch = entries.find(entry => entry.id === $("classBatch").value);
-    $("classBatchInfo").textContent = batch ? `${batch.status} · ${batch.items.length}` : t("selectBatch");
-    if (batch && batch.status === "completed") batch.items.forEach((item, index) => gallery.append(itemButton(batch, item, index)));
+    $("classBatchInfo").textContent = batch ? `${batch.status} · ${batch.items.filter(item => item.label).length} / ${batch.items.length}${batch.error ? " · " + batch.error : ""}` : t("emptyBatches");
+    const query = $("classSearch").value.trim().toLocaleLowerCase(), filter = $("classFilter").value;
+    if (batch && batch.status === "completed") batch.items.forEach((item, index) => {
+      if (query && !`${item.source} ${item.label || ""}`.toLocaleLowerCase().includes(query)) return;
+      if (filter === "unassigned" && item.label) return;
+      gallery.append(itemButton(batch, item, index));
+    });
     const classified = new Map();
     for (const entry of entries) if (entry.status === "completed") entry.items.forEach((item, index) => {
       if (!item.label || item.label === "__discard__") return;
@@ -81,10 +86,11 @@ Object.assign(text.ja, {
       group.append(heading, grid); groups.append(group);
       items.forEach(value => grid.append(itemButton(value.batch, value.item, value.index)));
     }
-    if (!classified.size) groups.textContent = t("classNone");
+    if (!classified.size) groups.textContent = t("emptyAssignments");
     const selectionBatch = selected && entries.find(entry => entry.id === selected.batch);
     const item = selectionBatch && selectionBatch.items[selected.item];
     $("classSelection").textContent = item ? `${item.source} · ${item.file} · ${item.label || t("classUnassigned")}` : t("classSelectImage");
+    ["classAssign", "classUnassign", "classDiscard"].forEach(id => $(id).disabled = !item);
   }
 
   async function refresh(preferred = "") {
@@ -102,10 +108,12 @@ Object.assign(text.ja, {
       select.append(option);
     }
     if (entries.some(batch => batch.id === current)) select.value = current;
+    if (selected && !entries.some(batch => batch.id === selected.batch && batch.items[selected.item])) selected = null;
     render();
   }
 
   async function assign(label) {
+    if (scope !== project) throw Error(t("classSelectImage"));
     if (!selected) throw Error(t("classSelectImage"));
     const requested = project, selection = {...selected};
     const buttons = ["classAssign", "classUnassign", "classDiscard"].map($);
@@ -122,15 +130,9 @@ Object.assign(text.ja, {
   }
 
   $("classBatch").onchange = render;
-  $("openClassifyImages").onclick = () => document.querySelector('[data-page="classifyImages"]').click();
+  $("classSearch").oninput = render;
+  $("classFilter").onchange = render;
   $("classRefresh").onclick = () => perform(() => refresh());
-  $("classImport").onclick = () => perform(async () => {
-    requireProject();
-    const requested = project, result = await api("/classification/import", {project: requested, source: $("classImportSource").value});
-    if (project !== requested) return;
-    toast(`${result.count} ${t("importedImages")}`);
-    await refresh(result.id);
-  });
   $("classAssign").onclick = () => perform(() => assign($("classAssignName").value.trim()));
   $("classUnassign").onclick = () => perform(() => assign(null));
   $("classDiscard").onclick = () => perform(() => assign("__discard__"));
@@ -141,7 +143,7 @@ Object.assign(text.ja, {
     $("classPrepareSource").value = result.destination;
     $("classExportStatus").textContent = `${result.destination} · ${result.count} ${t("classExported")} · ${result.unreviewed} ${t("classExcluded")}`;
     toast($("classExportStatus").textContent);
-    document.querySelector('[data-page="dataset"]').click();
+    await navigateTo("dataset");
   });
   $("classPrepareForm").onsubmit = event => {
     event.preventDefault();
@@ -156,15 +158,25 @@ Object.assign(text.ja, {
         toast(`${t("workflowExportElsewhere")} ${result.destination}`);
         return;
       }
-      $("trainTask").value = "classify"; $("trainTask").onchange();
+      $("trainTask").value = "classify"; updateTask();
       $("trainSourceMode").value = "prepared"; updateSourceMode();
       $("trainDataset").value = result.destination;
       toast(`${t("classPrepared")}: ${result.destination}`);
-      document.querySelector('[data-page="training"]').click();
+      await navigateTo("training");
     });
   };
-  document.querySelector('[data-page="classifyImages"]').addEventListener("click", () => {
-    if (!$("classifyImages").classList.contains("hidden")) perform(() => refresh());
-  });
+  function reset() {
+    entries = []; selected = null; scope = ""; thumbnails.clear();
+    $("classBatch").replaceChildren(); $("classSearch").value = ""; $("classFilter").value = "all";
+    render();
+  }
+  window.classificationReview = {refresh, render, reset};
+  let polling = false;
+  setInterval(async () => {
+    if (polling || scopeBusy || scope !== project || $("classifyImages").classList.contains("hidden") ||
+        !entries.some(batch => ["starting", "running"].includes(batch.status))) return;
+    polling = true;
+    try { await perform(() => refresh()); } finally { polling = false; }
+  }, 3000);
   translate();
 })();

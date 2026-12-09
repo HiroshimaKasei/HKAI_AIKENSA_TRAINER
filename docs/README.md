@@ -22,14 +22,14 @@ launcher window open while working; closing it stops the web server.
 
 In **Settings**, choose a project parent folder and optionally a default image
 import folder, language and appearance, then save. Preferences are stored per
-Windows user in `%LOCALAPPDATA%\AIKENSA Trainer\settings.json`. On the
-dashboard, **Project explorer** lists immediate subfolders of that parent
+Windows user in `%LOCALAPPDATA%\AIKENSA Trainer\settings.json`. The persistent
+**Project explorer** lists immediate subfolders of that parent
 containing `.aikensa`; select one to open it. Use **Refresh** after adding
 or removing projects externally. Other folders can still be opened with
 **Browse**. To create a project, enter a project name and select **Create project**.
-Under **Project workflows**, create named detection, pose/keypoint, or
-classification workspaces. Select the active workspace before importing,
-labeling, training, or reviewing runs. Each workflow has its own image copies,
+Under **Project & task**, create named detection, pose/keypoint, or
+classification workspaces. Select the **Task workspace** in the explorer before
+importing, labeling, training, or reviewing runs. Each workspace has its own image copies,
 labels, runs, and crop batches. Import the same source folder separately into
 different workflows if both detection and pose labels are needed; existing
 sidecars are not copied. The project-level workspace keeps existing projects
@@ -37,12 +37,63 @@ and data usable without migration. Selecting another workspace asks before
 discarding unsaved labels. In a named workspace, the label explorer is limited
 to that workspace's `images` folder, and the training task is fixed to its type.
 
-Choose a source folder under **Import images** and import;
-supported images are copied into the active workspace's `images` folder, preserving
-subfolders. Originals remain unchanged. The importer copies images only, not
-existing annotation JSON; it refuses conflicting filenames and basenames
-instead of overwriting them. You can also open an existing project and use
-**Open image explorer**.
+## One workflow for every task
+
+Follow the same five steps: **Project & task → Images → Annotate / classify →
+Train → Results**. Project and workspace selectors stay visible outside the
+annotation editor. Annotation uses a focused, viewport-sized workspace; **Back
+to images** restores project navigation.
+Opening a project or switching workspaces takes you to Images and clears stale
+dataset, checkpoint and review selections. Existing folders are not migrated.
+
+1. **Project & task:** open/create a project and select or create a task workspace.
+   The project-level workspace remains available for existing data; its Task
+   selector chooses detection, pose or classification.
+2. **Images:** choose a source folder and select **Import images**. For detection
+   and pose, supported images are copied into `images`, preserving subfolders.
+   Existing annotation JSON is not copied, and conflicting names are refused.
+   For classification, images are copied directly into a review batch, without
+   a second import. Originals stay unchanged in both cases. **Open images /
+   continue review** resumes existing work.
+3. **Annotate / classify:** detection and pose use the annotation canvas; their
+   main drawing tools match the task. The **Annotations** and **Assist** buttons
+   switch the right-hand panel without moving the canvas. Other drawing tools
+   and model setup are expandable. Classification uses one explorer for imported images and
+   detector crops, with assigned results grouped on the right. Filter images
+   by filename/class or show only unassigned images. Assign, reassign, unassign,
+   or discard images; classification changes save immediately. Save canvas
+   annotations before training.
+4. **Train:** select a model, device, and split percentages. Saved detection/pose
+   labels are converted automatically. Classification defaults to **Assigned
+   images in this workspace**, automatically creating a class-folder snapshot
+   and a prepared dataset before starting training. Unassigned/discarded images
+   are excluded. Each source remains in one split; every class must occur in
+   every nonzero classification split. Small datasets may need a larger
+   validation percentage. Training defaults to 80% train, 20% validation and
+   no test split. You can still select an **Existing YOLO dataset**.
+5. **Results:** monitor runs, logs, validation metrics and checkpoints for the
+   active workspace. Compare runs using the same dataset and split.
+
+### Optional classification inputs and exports
+
+In a classification workspace, **Images → Optional: classify detected parts**
+runs a trusted detection checkpoint on a source folder. Use a checkpoint from
+any workspace. Choose **YOLO** (whole image) or **SAHI** (sliced plus whole image).
+SAHI defaults to 1920 × 512 pixels with horizontal overlap 0.2 and vertical
+overlap 0, and merges class-agnostically with GREEDYNMM/IoS 0.05. Inspect crops:
+nearby parts can be merged. Larger slices may require more GPU memory.
+
+Generated crops open in the same classification explorer as imported images.
+Running batches refresh automatically; failures are shown beside the batch.
+There is no separate crop-review or crop-export workflow.
+
+For reusable class folders, expand **Advanced: export class folders** in the
+classification review. The export selects its output in **Advanced: dataset
+tools**, where you can prepare it or browse to external class folders. Manual
+LabelMe conversion is also available under Train's advanced dataset tools.
+These tools are optional; normal training does not require an export step.
+Exports and prepared datasets always use new folders, never overwrite existing
+snapshots, and preserve recorded source grouping.
 
 The project layout is:
 
@@ -61,56 +112,26 @@ Project/
     classification/datasets/   prepared classification datasets
 ```
 
-1. Select the relevant workflow. Label images in **Label images** and save them.
-2. Select **Train labeled images** and choose train, validation and test
-   percentages, a task, and a trusted YOLO model in **Train model**. No manual
-   conversion is required. Choose GPU 0 or CPU explicitly. Select a YOLOv8, YOLO11, or YOLO26 version and
-   n/s/m/l/x model size, or browse to a custom checkpoint. See logs and
-   validation metrics on the dashboard.
-3. For classification, select a classification workflow. To classify whole
-   images, open **Classify images**, browse to a folder, and select **Import**.
-   The importer copies images into a new workspace batch; originals are not
-   modified. Alternatively, open **Detection → classification**, browse to a
-   detection checkpoint (including one in another workflow's `.aikensa/runs`
-   folder), and generate crops with **YOLO** (whole-image) or **SAHI**
-   (sliced plus whole-image). Open **Classify images** to review those crops.
-   SAHI defaults to 1920 × 512 pixels with horizontal overlap
-   0.2 and vertical overlap 0, as in the classification preparation
-   reference. Adjust dimensions and overlaps if needed. SAHI merges
-   overlapping detections class-agnostically with GREEDYNMM, IoS 0.05;
-   inspect results because nearby parts can be merged. Larger slices can
-   increase GPU memory use.
-4. In **Classify images**, choose a batch on the left and select an image.
-   Enter a class such as `OK`, `NG`, or `CLIPHANIRE` and assign it. The right
-   side groups assigned images across completed batches; select one to
-   reassign or unassign it. Discarded and unassigned images remain in the
-   explorer but are excluded from export. Assignment is saved immediately.
-5. **Export classified images** copies all assigned images from completed
-   batches into class folders and opens **Dataset preparation** with the
-   exported folder selected. The default destination is a unique folder under
-   `classification/organized`; choose a different new folder if desired.
-   Re-export after changes to create a new snapshot; existing folders are never
-   overwritten. You may instead browse to an existing folder with one
-   subfolder per class in **Prepare classification dataset**.
-6. Set train, validation and optional test percentages and create the dataset.
-   The default is a unique folder under `classification/datasets`. Every class
-   must have enough distinct source images for each nonzero split. For an
-   AIKENSA organized export, crops from the same source stay in the same split;
-   for external class folders, each file is treated as an independent source.
-   The prepared dataset is selected automatically for classification training.
-   If working in a detection or pose workflow, switch to a classification
-   workflow and browse to the dataset before training.
-
 Switch languages using **日本語** / **EN**, and switch light/dark mode using
 the icon beside them. These choices are saved in the same per-user settings.
 Runtime/library
 errors and training logs may remain in English.
 Read [DECISIONS.md](DECISIONS.md) for limitations before use.
 
+## Development checks
+
+Run the backend tests in the application environment:
+`.aikensa-venv-cpython\Scripts\python.exe -m unittest discover -s aikensa_trainer\tests -v`.
+With Node.js installed, run the dependency-free navigation tests:
+`node --test aikensa_trainer\tests\test_workflow.js`.
+
 ## Labeling workflow
 
-1. Open **Label images**, use **Browse** to choose an image folder, and open
-   an image using the thumbnail explorer. Enter a label and draw rectangles for detection,
+1. Open **Annotate / classify**. The editor opens the first image without a saved
+   sidecar in the current folder, or the first image if all have sidecars.
+   Use the thumbnail explorer to choose another image; **Images** toggles that
+   explorer, and **Folder options** contains Browse, Parent and Refresh.
+   Enter a label and draw rectangles for detection,
    or points and lines for pose. Existing compatible LabelMe JSON files open
    automatically; the dot beside a filename indicates a sidecar exists, not
    that it has been reviewed. In a named workflow, browse only within its
@@ -127,20 +148,44 @@ Read [DECISIONS.md](DECISIONS.md) for limitations before use.
    confirmation. Save before moving to another image or folder; leaving with
    unsaved changes asks for confirmation. If the JSON changed externally,
    saving is refused: reopen the image to reload it before saving again.
-4. Open a project on the dashboard, then choose **Train labeled images**.
+   **Save & next** saves and opens the next image in the current folder only
+   after saving succeeds. A failed save, cancelled empty-label confirmation,
+   unfinished shape, or unreviewed model suggestion prevents advancement.
+   The last image is saved without wrapping to the beginning.
+4. Choose **Continue to training** or the **Train** step.
    When exploring project images, this selects the project's entire images
    folder, including its subfolders; for other folders it selects the current
    folder. The app finds class names in saved annotations recursively.
    Choose detection or pose, model, keypoint count when applicable, and
    train/validation/test percentages totaling 100. Optionally set a tile
    size and overlap. Press **Start training**; preparation and training run
-   in the background, with progress and errors on the dashboard.
+   in the background, with progress and errors under **Results**.
+
+### Fast annotation controls
+
+The canvas stays fixed while the image explorer and right-hand inspector scroll
+independently. Model actions remain at the bottom of the Assist panel. The editor
+hides the project sidebar and workflow steps to leave more room for images;
+**Back to images** and **Train** are always available in its top toolbar.
+Recent annotation labels are offered as input suggestions within the current
+workspace, and the selected drawing tool and model settings are retained between
+images. After prediction, Model setup collapses so suggestions are visible.
+
+- **Ctrl+S**: save; **Ctrl+Enter**: save and next (also work from a text field).
+- **A / D**: previous / next, retaining the unsaved-change confirmation.
+- **V / B / P / L**: select / rectangle / point / line, where supported by the task.
+- **E**: draw a visual example; **F**: fit the image; **G**: generate suggestions.
+- Single-letter shortcuts are disabled while typing. Existing Undo/Redo,
+  Delete, Escape and Enter-to-finish controls remain available.
+
+Use **Help & shortcuts** below the canvas for a reminder. No labels or model
+suggestions are automatically accepted or saved just by moving between images.
 
 ### Model-assisted labeling
 
-Open an image and a project. Under **Model-assisted labeling**, choose a
+Open an image and a project. Select **Assist → Model setup**, then choose a
 trusted local YOLO detection or pose checkpoint, select the matching method,
-device and confidence, and select **Suggest labels**. The dashboard's **Use**
+device and confidence, and select **Suggest labels**. The Results screen's **Use**
 button also fills the checkpoint field. Suggestions are shown as dashed shapes
 and in a list; uncheck unwanted suggestions, accept the rest or discard all,
 then edit accepted shapes and **Save labels**. No
@@ -160,7 +205,8 @@ included or automatically downloaded. See the official
 [SAM model documentation](https://docs.ultralytics.com/models/sam/) for
 available checkpoints.
 
-Select **Visual example** or the **Example box** tool and choose a method:
+Select **Visual prompt (YOLOE / SAM)** or the **Example box** tool under
+**More tools**, then choose a method:
 
 - **YOLOE: find similar objects** searches using a trusted, unfused visual-prompt-capable
   checkpoint such as [yoloe-11s-seg.pt](https://github.com/ultralytics/assets/releases/download/v8.3.0/yoloe-11s-seg.pt).
@@ -185,10 +231,28 @@ failure is reported explicitly. Close other GPU applications, use a smaller
 checkpoint, or choose CPU if needed. Models run sequentially in the combined
 workflow to reduce peak GPU memory.
 
-For **Open vocabulary → text (YOLO-World)**, browse to a compatible YOLO-World checkpoint
+For **YOLOE → text prompt**, use the same original text/visual YOLOE checkpoint
+as for visual prompting (for example `yoloe-11s-seg.pt` or `yoloe-26n-seg.pt`).
+Enter one English object description, such as `metal bolt`, and the desired
+annotation **Label**. Select **Suggest labels**, review the detection-box
+suggestions, accept the desired results, then save. No example box is needed.
+The description guides the search; the Label determines the saved class name.
+Both prompt modes operate on the current image, not the entire dataset.
+
+YOLOE text prompting downloads a MobileCLIP text encoder on first use into the
+active workspace's `.aikensa\models` folder (`mobileclip_blt.ts` for YOLOE-11/v8,
+`mobileclip2_b.ts` for YOLOE-26). Internet access and additional disk space are
+required until the encoder is cached; the CLIP tokenizer dependency is already
+installed by the launcher. Both the text encoder and prediction use the selected
+CPU/GPU device. Visual prompting does not need a text encoder. Prompt-free
+(`-pf`) and fused/fine-tuned checkpoints are rejected for both prompting modes;
+use the original text/visual checkpoint instead. Model failures, including GPU
+out-of-memory errors, are displayed without silently switching to CPU.
+
+For **YOLO-World → text prompt**, browse to a compatible YOLO-World checkpoint
 (for example `yolov8s-worldv2.pt`), enter an English description such as
 `metal bolt`, and enter the class label to assign to the results. YOLO-World
-uses text, not image crops; YOLOE provides the visual-prompt workflow instead.
+uses text, not image crops; YOLOE supports both text and visual prompts.
 On the first text search, CLIP text-encoder weights are downloaded into the
 project's `.aikensa\models` folder, requiring internet and additional disk
 space. The launcher installs the CLIP dependency from GitHub and needs Git.

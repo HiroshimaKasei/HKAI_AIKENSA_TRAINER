@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import sys
 import traceback
 from pathlib import Path
@@ -84,8 +85,24 @@ def sam_suggestions(result, mode, label, width, height):
     return suggestions, []
 
 
+def load_promptable_yoloe(checkpoint):
+    from ultralytics import YOLOE
+
+    model = YOLOE(checkpoint)
+    if (not callable(getattr(model.model, "get_visual_pe", None)) or
+            not callable(getattr(model.model, "get_text_pe", None))):
+        raise ValueError("Text/visual prompting needs a YOLOE checkpoint "
+                         "(for example yoloe-11s-seg.pt). YOLO-World supports text prompts only "
+                         "through the YOLO-World method.")
+    head = model.model.model[-1]
+    if head.is_fused or hasattr(head, "lrpc"):
+        raise ValueError("Use an unfused text/visual YOLOE checkpoint such as yoloe-11s-seg.pt, "
+                         "not prompt-free (-pf) or fused/fine-tuned weights.")
+    return model
+
+
 def main(run_dir):
-    directory = Path(run_dir)
+    directory = Path(run_dir).resolve()
     path = directory / "job.json"
     job = json.loads(path.read_text(encoding="utf-8"))
     try:
@@ -105,12 +122,25 @@ def main(run_dir):
             result = model.predict(image, points=[job["point"]], labels=[1],
                                    device=job["device"], verbose=False)[0]
             suggestions, warnings = sam_suggestions(result, mode, job["label"], width, height)
-        elif mode == "world":
+        elif mode in {"world", "yoloe-text"}:
             from ultralytics import YOLOWorld, settings
 
-            settings.update({"weights_dir": str(directory.parent.parent / "models")})
-            model = YOLOWorld(job["model"])
-            model.set_classes([job["prompt"].strip()])
+            cache = directory.parent.parent / "models"
+            settings.update({"weights_dir": str(cache)})
+            if mode == "yoloe-text":
+                model = load_promptable_yoloe(job["model"])
+                model.to("cuda:0" if job["device"] == "0" else "cpu")
+                cache.mkdir(parents=True, exist_ok=True)
+                previous = Path.cwd()
+                try:
+                    # MobileCLIP downloads into cwd; change it only inside this worker.
+                    os.chdir(cache)
+                    model.set_classes([job["prompt"].strip()])
+                finally:
+                    os.chdir(previous)
+            else:
+                model = YOLOWorld(job["model"])
+                model.set_classes([job["prompt"].strip()])
             result = model.predict(image, conf=job["confidence"], device=job["device"], verbose=False)[0]
             suggestions, warnings = yolo_suggestions(result, "detect", width, height, job["confidence"])
             for candidate in suggestions:
@@ -122,12 +152,7 @@ def main(run_dir):
             if backend == "sam":
                 boxes = [job["box"]]
             else:
-                from ultralytics import YOLOE
-
-                model = YOLOE(job["model"])
-                if not callable(getattr(model.model, "get_visual_pe", None)):
-                    raise ValueError("Visual example search needs a visual-prompt-capable YOLOE checkpoint "
-                                     "(for example yoloe-11s-seg.pt). YOLO-World supports text prompts only.")
+                model = load_promptable_yoloe(job["model"])
                 prompts = {"bboxes": np.array([job["box"]], dtype=np.float32), "cls": np.array([0])}
                 result = model.predict(image, visual_prompts=prompts, conf=job["confidence"],
                                        device=job["device"], verbose=False)[0]
