@@ -1,0 +1,7 @@
+.aikensa-venv/
+.aikensa-venv-cpython/
+.venv/
+**/__pycache__/
+*.py[cod]
+**/.aikensa/
+/ref/

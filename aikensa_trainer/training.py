@@ -1,0 +1,134 @@
+"""Project-local training jobs and run history."""
+
+import csv
+import json
+import subprocess
+import sys
+import uuid
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+def gpu_status():
+    import torch
+
+    if not torch.cuda.is_available():
+        return {"available": False, "cuda": torch.version.cuda,
+                "message": "CUDA is not available to PyTorch. Check the NVIDIA driver and CUDA-enabled PyTorch installation."}
+    try:
+        torch.ones(1, device="cuda:0").add_(1).cpu()
+        free, total = torch.cuda.mem_get_info(0)
+    except RuntimeError as exc:
+        return {"available": False, "cuda": torch.version.cuda,
+                "message": f"CUDA kernel check failed. Update your NVIDIA driver or install a compatible PyTorch build: {exc}"}
+    capability = torch.cuda.get_device_capability(0)
+    return {"available": True, "name": torch.cuda.get_device_name(0),
+            "free_mib": free // 1048576, "total_mib": total // 1048576,
+            "cuda": torch.version.cuda, "compute": f"{capability[0]}.{capability[1]}"}
+
+
+def project_root(project):
+    root = Path(project).expanduser().resolve()
+    if not root.is_dir():
+        raise ValueError("Choose an existing project folder")
+    return root
+
+
+def start_training(data):
+    root = project_root(data["project"])
+    task = data["task"]
+    if task not in {"detect", "pose", "classify"}:
+        raise ValueError("Unsupported training task")
+    dataset = Path(data["dataset"]).expanduser().resolve()
+    if task == "classify":
+        if not (dataset / "train").is_dir() or not (dataset / "val").is_dir():
+            raise ValueError("Classification dataset must contain train and val folders")
+    elif not dataset.is_file() or dataset.suffix.lower() not in {".yaml", ".yml"}:
+        raise ValueError("Select a YOLO dataset YAML file")
+    model = data["model"].strip()
+    if not model or (not Path(model).is_file() and (Path(model).name != model or not model.endswith(".pt"))):
+        raise ValueError("Choose a local .pt file or an Ultralytics pretrained .pt model name")
+    if Path(model).is_file():
+        model = str(Path(model).resolve())
+    epochs, imgsz, batch = int(data["epochs"]), int(data["imgsz"]), int(data["batch"])
+    if not 1 <= epochs <= 10000 or not 32 <= imgsz <= 4096 or not 1 <= batch <= 128:
+        raise ValueError("Invalid epochs, image size, or batch size")
+    device = data["device"]
+    if device not in {"cpu", "0"}:
+        raise ValueError("Select CPU or GPU 0")
+    gpu = gpu_status()
+    if device == "0" and not gpu["available"]:
+        raise ValueError(gpu["message"])
+    run_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:8]
+    run_dir = root / ".aikensa" / "runs" / run_id
+    run_dir.mkdir(parents=True)
+    job = {"id": run_id, "task": task, "dataset": str(dataset), "model": model,
+           "epochs": epochs, "imgsz": imgsz, "batch": batch, "device": device,
+           "status": "starting", "created": datetime.now(timezone.utc).isoformat()}
+    (run_dir / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
+    log = (run_dir / "worker.log").open("w", encoding="utf-8")
+    try:
+        process = subprocess.Popen([sys.executable, "-m", "aikensa_trainer.worker", str(run_dir)],
+                                   cwd=str(Path(__file__).resolve().parent.parent),
+                                   stdout=log, stderr=subprocess.STDOUT,
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    except OSError:
+        job["status"] = "failed"
+        (run_dir / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
+        raise
+    finally:
+        log.close()
+    return {"id": run_id, "pid": process.pid}
+
+
+def runs(project):
+    root = project_root(project) / ".aikensa" / "runs"
+    result = []
+    if not root.is_dir():
+        return result
+    for path in sorted(root.glob("*/job.json"), reverse=True):
+        try:
+            job = json.loads(path.read_text(encoding="utf-8"))
+            output = Path(job["external_output"]) if "external_output" in job else path.parent / "output"
+            best = output / "weights" / "best.pt"
+            job["best"] = str(best) if best.is_file() else None
+            csv_path = output / "results.csv"
+            if csv_path.is_file():
+                with csv_path.open(encoding="utf-8-sig", newline="") as stream:
+                    rows = list(csv.DictReader(stream))
+                if rows:
+                    job["metrics"] = {key.strip(): value.strip() for key, value in rows[-1].items() if key and value}
+            log = path.parent / "worker.log"
+            if log.is_file():
+                with log.open(encoding="utf-8", errors="replace") as stream:
+                    job["log_tail"] = "".join(stream.readlines()[-12:])
+            result.append(job)
+        except (OSError, ValueError, json.JSONDecodeError) as exc:
+            result.append({"id": path.parent.name, "status": "unreadable", "error": str(exc)})
+    return result
+
+
+def import_run(project, folder):
+    import yaml
+
+    root = project_root(project)
+    source = Path(folder).resolve()
+    if not (source / "weights" / "best.pt").is_file() or not (source / "args.yaml").is_file():
+        raise ValueError("Select an Ultralytics run folder containing args.yaml and weights/best.pt")
+    for existing in runs(project):
+        if existing.get("external_output") == str(source):
+            raise ValueError("This run is already imported into the project")
+    try:
+        args = yaml.safe_load((source / "args.yaml").read_text(encoding="utf-8"))
+    except yaml.YAMLError as exc:
+        raise ValueError(f"Invalid run args.yaml: {exc}") from exc
+    if not isinstance(args, dict):
+        raise ValueError("Invalid run args.yaml")
+    run_id = "import-" + uuid.uuid4().hex[:8]
+    directory = root / ".aikensa" / "runs" / run_id
+    directory.mkdir(parents=True)
+    job = {"id": run_id, "status": "imported", "task": args.get("task", "unknown"),
+           "model": str(args.get("model", "unknown")), "dataset": str(args.get("data", "unknown")),
+           "external_output": str(source)}
+    (directory / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
+    return {"id": run_id}

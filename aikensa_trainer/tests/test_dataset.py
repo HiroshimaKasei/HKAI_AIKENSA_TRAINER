@@ -1,0 +1,86 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from PIL import Image
+
+from aikensa_trainer.dataset import export_labelme
+
+
+class DatasetTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+        self.source = self.root / "source"
+        self.source.mkdir()
+        self.output = self.root / "output"
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def add(self, name, shapes, size=(100, 100)):
+        Image.new("RGB", size).save(self.source / f"{name}.png")
+        (self.source / f"{name}.json").write_text(json.dumps({
+            "imageWidth": size[0], "imageHeight": size[1], "shapes": shapes
+        }), encoding="utf-8")
+
+    @staticmethod
+    def rectangle(x1, y1, x2, y2):
+        return {"label": "item", "shape_type": "rectangle", "points": [[x1, y1], [x2, y2]]}
+
+    def test_detect_export_and_source_level_split(self):
+        for i in range(4):
+            self.add(str(i), [self.rectangle(10, 10, 20, 20)])
+        counts = export_labelme(self.source, self.output, "detect", ["item"], tile_size=60, overlap=0.2)
+        self.assertGreater(counts["train"], 0)
+        self.assertGreater(counts["val"], 0)
+        train = {p.stem.split("_x")[0] for p in (self.output / "images" / "train").iterdir()}
+        val = {p.stem.split("_x")[0] for p in (self.output / "images" / "val").iterdir()}
+        self.assertFalse(train & val)
+        labels = list((self.output / "labels").rglob("*.txt"))
+        row = next(p.read_text().strip() for p in labels if p.read_text().strip())
+        self.assertEqual(row, "0 0.250000 0.250000 0.166667 0.166667")
+        config = json.loads((self.output / "dataset.yaml").read_text())
+        self.assertEqual(config["names"], {"0": "item"})
+
+    def test_pose_line_instances(self):
+        lines = [
+            {"label": "item", "shape_type": "line", "points": [[10, 20], [40, 30]]},
+            {"label": "item", "shape_type": "line", "points": [[60, 70], [90, 80]]},
+        ]
+        self.add("a", lines)
+        self.add("b", lines)
+        export_labelme(self.source, self.output, "pose", ["item"], keypoints=2)
+        config = json.loads((self.output / "dataset.yaml").read_text())
+        self.assertEqual(config["kpt_shape"], [2, 3])
+        rows = next((self.output / "labels" / "train").iterdir()).read_text().splitlines()
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[0].split()[5:], ["0.100000", "0.200000", "2", "0.400000", "0.300000", "2"])
+
+    def test_rejects_lost_partial_objects_without_writing(self):
+        self.add("a", [self.rectangle(25, 25, 75, 75)])
+        self.add("b", [self.rectangle(25, 25, 75, 75)])
+        with self.assertRaisesRegex(ValueError, "tiling loses annotations"):
+            export_labelme(self.source, self.output, "detect", ["item"], tile_size=40)
+        self.assertFalse(self.output.exists())
+
+    def test_rejects_ungrouped_multi_point_pose(self):
+        point = {"label": "item", "shape_type": "point", "points": [[20, 20]]}
+        self.add("a", [point])
+        self.add("b", [point])
+        with self.assertRaisesRegex(ValueError, "group_id"):
+            export_labelme(self.source, self.output, "pose", ["item"], keypoints=2)
+        self.assertFalse(self.output.exists())
+
+    def test_never_overwrites_existing_destination(self):
+        self.output.mkdir()
+        sentinel = self.output / "keep.txt"
+        sentinel.write_text("keep")
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            export_labelme(self.source, self.output, "detect", ["item"])
+        self.assertEqual(sentinel.read_text(), "keep")
+
+
+if __name__ == "__main__":
+    unittest.main()
