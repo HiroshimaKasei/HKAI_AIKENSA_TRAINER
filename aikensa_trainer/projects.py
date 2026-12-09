@@ -3,10 +3,13 @@
 import json
 import os
 import shutil
+import tempfile
 import threading
 from pathlib import Path
 
-from aikensa_trainer.dataset import IMAGE_SUFFIXES
+from PIL import Image, ImageOps
+
+from aikensa_trainer.dataset import IMAGE_SUFFIXES, original_image, tile_starts
 from aikensa_trainer.training import project_root
 
 IMPORT_LOCK = threading.Lock()
@@ -79,11 +82,83 @@ def create_workflow(project, name, task):
     list_workflows(str(root))
     directory = root / "workflows"
     directory.mkdir(exist_ok=True)
+    with IMPORT_LOCK:
+        return _create_workflow(directory, name, task)
+
+
+def _create_workflow(directory, name, task):
     created = create_project(str(directory), name)
     workflow = Path(created["project"])
     with (workflow / ".aikensa" / "workflow.json").open("x", encoding="utf-8") as stream:
         json.dump({"name": name, "task": task, "version": 1}, stream, ensure_ascii=False, indent=2)
     return {"name": name, "task": task, "path": str(workflow), "images": created["images"]}
+
+
+def create_tiled_workflow(project, source, name, task, width, height, overlap_percent):
+    root = project_root(project)
+    if task not in {"detect", "pose"}:
+        raise ValueError("Choose detection or pose for the tiled workspace")
+    if type(width) is not int or type(height) is not int or min(width, height) < 1:
+        raise ValueError("Tile width and height must be positive whole numbers")
+    if (type(overlap_percent) not in {int, float} or not 0 <= overlap_percent < 100):
+        raise ValueError("Overlap must be at least 0% and less than 100%")
+    if not isinstance(source, str) or not source.strip():
+        raise ValueError("Choose a supported image file or an existing image folder")
+    source = Path(source).expanduser().resolve()
+
+    def raise_walk_error(error):
+        raise error
+
+    if source.is_file() and source.suffix.lower() in IMAGE_SUFFIXES:
+        source_folder, inputs = source.parent, [source]
+    elif source.is_dir():
+        source_folder, inputs = source, []
+        for folder, subfolders, files in os.walk(source, onerror=raise_walk_error):
+            subfolders[:] = sorted((name for name in subfolders
+                                    if name != ".aikensa" and not name.startswith(".aikensa-tiles-")),
+                                   key=str.casefold)
+            inputs.extend(Path(folder) / file for file in sorted(files, key=str.casefold)
+                          if Path(file).suffix.lower() in IMAGE_SUFFIXES)
+    else:
+        raise ValueError("Choose a supported image file or an existing image folder")
+    if not inputs:
+        raise ValueError("No supported images found in the selected folder")
+    list_workflows(str(root))
+    directory = root / "workflows"
+    directory.mkdir(exist_ok=True)
+
+    with tempfile.TemporaryDirectory(prefix=".aikensa-tiles-", dir=directory) as staging:
+        staged = _create_workflow(Path(staging), name, task)
+        destination = directory / staged["name"]
+        if destination.exists() or destination.is_symlink():
+            raise ValueError("A workspace with this name already exists")
+        tiles, manifests = {}, {}
+        overlap = overlap_percent / 100
+        for index, path in enumerate(inputs, start=1):
+            source_name = path.relative_to(source_folder).as_posix()
+            original = str(original_image(path, manifests))
+            try:
+                with Image.open(path) as image:
+                    image = ImageOps.exif_transpose(image).convert("RGB")
+                    xs = tile_starts(image.width, width, overlap)
+                    for y in tile_starts(image.height, height, overlap):
+                        for x in xs:
+                            tile_name = f"{path.stem[:60]}_{index:06d}_y{y:06d}_x{x:06d}.png"
+                            bounds = (x, y, x + width, y + height)
+                            image.crop(bounds).save(Path(staged["images"]) / tile_name)
+                            tiles[tile_name] = {"source": source_name, "original": original, "bounds": bounds}
+            except Image.DecompressionBombError as exc:
+                raise ValueError(f"Source image or tile exceeds the pixel limit: {source_name}") from exc
+        metadata = {"source": str(source), "width": width, "height": height,
+                    "overlap_percent": overlap_percent, "tiles": tiles}
+        manifest = Path(staged["path"]) / ".aikensa" / "image-tiles.json"
+        manifest.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
+        with IMPORT_LOCK:
+            if destination.exists() or destination.is_symlink():
+                raise ValueError("A workspace with this name already exists")
+            Path(staged["path"]).rename(destination)
+    return {"name": name, "task": task, "path": str(destination), "images": str(destination / "images"),
+            "source_count": len(inputs), "tile_count": len(tiles)}
 
 
 def import_images(project, source):

@@ -18,11 +18,20 @@ body.light .label-list button:hover,body.light .label-list button.selected{backg
 .label-info{font-size:12px;color:var(--muted);overflow-wrap:anywhere;min-height:20px;margin-top:7px}
 .label-dirty{color:#e8bc66}
 .label-legend{font-size:12px;line-height:1.55;color:var(--muted)}
-.label-shape-list{margin-top:8px}
-.label-shape-list button{display:block;width:100%;border:0;border-radius:4px;background:transparent;color:var(--text);text-align:left;padding:8px;cursor:pointer;overflow-wrap:anywhere}
-.label-shape-list button.selected{background:#3a4650}
+.label-shape-list{list-style:none;margin:8px 0;padding:0}
+.label-shape-row{display:flex;align-items:center;gap:4px;border-radius:5px}
+.label-shape-row:hover{background:var(--bg)}
+.label-shape-row.selected{background:#3a4650}
+.label-shape-list[inert]{opacity:.6}
+.label-shape-select,.label-shape-delete{border:0;border-radius:4px;background:transparent;cursor:pointer}
+.label-shape-select{flex:1;min-width:0;color:var(--text);text-align:left;padding:8px;overflow-wrap:anywhere}
+.label-shape-delete{display:grid;place-items:center;width:34px;height:34px;flex:none;color:#efa59d}
+.label-shape-delete:hover{background:#603b38;color:#fff}
+.label-shape-row button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}
 .label-suggestions label{display:flex;align-items:center;gap:7px;overflow-wrap:anywhere;font-weight:400}.label-suggestions input{width:auto;height:auto;flex:none}
-body.light .label-shape-list button.selected{background:#e5eef4}
+body.light .label-shape-row.selected,body.light .label-shape-row:hover{background:#e5eef4}
+body.light .label-shape-delete{color:#9a3932}
+body.light .label-shape-delete:hover{background:#fbe1de}
 .label-inspector-tabs{display:flex;gap:6px;margin:8px 0;flex:none}
 .label-inspector-tabs .btn{flex:1;padding:7px}
 .label-inspector-tabs .active{border-color:var(--blue);background:#486c80;color:white}
@@ -43,7 +52,7 @@ body.light .label-canvas-panel{--tool-surface:#f0f4f7;--tool-assist:#e1ebf1;--to
 .label-tool-assist{background:var(--tool-assist)}
 .label-view-tools{justify-content:space-between}
 .label-canvas-panel .label-tool{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:33px;padding:4px 7px;border-radius:5px;border:1px solid transparent;background:transparent;color:var(--tool-ink);font-size:12px;line-height:1.2}
-.label-tool svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.label-tool svg,.label-shape-delete svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 .label-tool-assist .label-tool svg{color:var(--tool-accent)}
 .label-canvas-panel .label-tool:enabled:hover{background:var(--panel);border-color:var(--border)}
 .label-canvas-panel .label-tool.active{color:var(--tool-accent);background:var(--tool-active);border-color:var(--blue)}

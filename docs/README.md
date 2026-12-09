@@ -57,8 +57,8 @@ dataset, checkpoint and review selections. Existing folders are not migrated.
    continue review** resumes existing work.
 3. **Annotate / classify:** detection and pose use the annotation canvas; their
    main drawing tools match the task. The **Annotations** and **Assist** buttons
-   switch the right-hand panel without moving the canvas. Other drawing tools
-   and model setup are expandable. Classification uses one explorer for imported images and
+   switch the right-hand panel without moving the canvas. The drawing tools
+   stay visible in the canvas toolbar. Classification uses one explorer for imported images and
    detector crops, with assigned results grouped on the right. Filter images
    by filename/class or show only unassigned images. Assign, reassign, unassign,
    or discard images; classification changes save immediately. Save canvas
@@ -73,6 +73,19 @@ dataset, checkpoint and review selections. Existing folders are not migrated.
    no test split. You can still select an **Existing YOLO dataset**.
 5. **Results:** monitor runs, logs, validation metrics and checkpoints for the
    active workspace. Compare runs using the same dataset and split.
+
+### Tile images before annotation
+
+In **Project & task → Tile images**, choose an image or folder, tile width and
+height in pixels, and an overlap percentage. The source defaults to the active
+workspace's images folder. Enter a new workspace name, choose detection or pose,
+and select **Create tiles and annotate**. The new workspace opens on its first
+tile. Tiles start unlabeled and are saved as PNGs at the requested resolution.
+
+Overlap applies in both directions. The last tile can overlap more to cover the
+image edge. Source images smaller than a tile are padded. A manifest records each
+tile's original image and crop coordinates. When you train from the saved labels,
+tiles from the same original go into the same train, validation, or test split.
 
 ### Optional classification inputs and exports
 
@@ -137,9 +150,10 @@ With Node.js installed, run the dependency-free navigation tests:
    that it has been reviewed. In a named workflow, browse only within its
    imported images folder; the project-level workspace can also browse external folders.
 2. Select an annotation in the list or on the canvas to drag it or its
-   vertices. Change its label or group ID with **Apply to selected**. Use
-   **   Delete selected**, Undo/Redo, Fit, the zoom controls or mouse wheel, and
-   the Pan tool or middle-mouse dragging as needed. For polygons or polylines, click each vertex and
+   vertices. Change its label or group ID with **Apply to selected**. Use the
+   trash button beside an annotation to remove that row and **Undo** to restore it.
+   Use Fit, the mouse wheel or zoom controls, and the Pan tool or middle-mouse
+   dragging to move around the image. For polygons or polylines, click each vertex and
    press Enter (or double-click) to finish. Escape cancels a draft;
    Ctrl+Z/Ctrl+Y undo/redo and Delete removes the selected annotation when
    focus is outside a text field.

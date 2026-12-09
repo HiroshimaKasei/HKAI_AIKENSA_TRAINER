@@ -79,7 +79,7 @@ def _load_pair(path, task, classes, keypoints):
     return image_path, width, height, objects
 
 
-def _starts(length, size, overlap):
+def tile_starts(length, size, overlap):
     if size >= length:
         return [0]
     step = max(1, int(size * (1 - overlap)))
@@ -87,6 +87,29 @@ def _starts(length, size, overlap):
     if starts[-1] != length - size:
         starts.append(length - size)
     return starts
+
+
+def original_image(image, manifests):
+    """Find the source of an AIKENSA tile for grouping and re-tiling."""
+    image = image.resolve()
+    if image.parent.name != "images":
+        return image
+    path = image.parent.parent / ".aikensa" / "image-tiles.json"
+    if path not in manifests:
+        if path.is_file():
+            data = json.loads(path.read_text(encoding="utf-8"))
+            if not isinstance(data, dict) or not isinstance(data.get("tiles"), dict):
+                raise ValueError(f"Invalid image tile manifest: {path}")
+            manifests[path] = data["tiles"]
+        else:
+            manifests[path] = {}
+    tiles = manifests[path]
+    if image.name not in tiles:
+        return image
+    entry = tiles[image.name]
+    if not isinstance(entry, dict) or not isinstance(entry.get("original"), str) or not entry["original"]:
+        raise ValueError(f"Missing tile source for {image.name}: {path}")
+    return Path(entry["original"])
 
 
 def _tile_labels(objects, x, y, width, height):
@@ -161,19 +184,25 @@ def export_labelme(source, destination, task, classes, keypoints=1,
     if not 0 <= overlap < 1:
         raise ValueError("Overlap must be at least zero and less than one")
     paths = annotation_paths(source, excluded)
-    if len(paths) < (3 if test_fraction else 2):
+    minimum_sources = 3 if test_fraction else 2
+    if len(paths) < minimum_sources:
         raise ValueError("At least two labeled source images are needed, or three when using a test split")
     pairs = [_load_pair(path, task, classes, keypoints) for path in paths]
-    order = list(range(len(pairs)))
+    by_source, manifests = {}, {}
+    for index, (image, _, _, _) in enumerate(pairs):
+        by_source.setdefault(original_image(image, manifests), []).append(index)
+    order = list(by_source.values())
+    if len(order) < minimum_sources:
+        raise ValueError("At least two labeled source images are needed, or three when using a test split")
     random.Random(seed).shuffle(order)
-    val_count = max(1, round(len(pairs) * validation_fraction))
-    test_count = max(1, round(len(pairs) * test_fraction)) if test_fraction else 0
+    val_count = max(1, round(len(order) * validation_fraction))
+    test_count = max(1, round(len(order) * test_fraction)) if test_fraction else 0
     if not test_fraction:
-        val_count = min(len(pairs) - 1, val_count)
-    if val_count + test_count >= len(pairs):
+        val_count = min(len(order) - 1, val_count)
+    if val_count + test_count >= len(order):
         raise ValueError("Not enough labeled images for the requested train, validation and test splits")
-    validation = set(order[:val_count])
-    test = set(order[val_count:val_count + test_count])
+    validation = {index for group in order[:val_count] for index in group}
+    test = {index for group in order[val_count:val_count + test_count] for index in group}
     counts = {"train": 0, "val": 0, "discarded_partial_tiles": 0}
     positive = {"train": 0, "val": 0}
     if test_fraction:
@@ -185,8 +214,8 @@ def export_labelme(source, destination, task, classes, keypoints=1,
         tw, th = min(size, width), min(size, height)
         tiles = []
         seen = set()
-        for y in _starts(height, th, overlap):
-            for x in _starts(width, tw, overlap):
+        for y in tile_starts(height, th, overlap):
+            for x in tile_starts(width, tw, overlap):
                 result = _tile_labels(objects, x, y, tw, th)
                 if result is None:
                     counts["discarded_partial_tiles"] += 1

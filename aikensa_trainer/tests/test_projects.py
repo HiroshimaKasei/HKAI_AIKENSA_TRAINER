@@ -5,8 +5,10 @@ from pathlib import Path
 
 from PIL import Image
 
+from aikensa_trainer.dataset import export_labelme
 from aikensa_trainer.labeling import open_image, save_image
-from aikensa_trainer.projects import create_project, create_workflow, import_images, list_projects, list_workflows
+from aikensa_trainer.projects import (create_project, create_tiled_workflow, create_workflow,
+                                      import_images, list_projects, list_workflows)
 from aikensa_trainer.training import start_training
 
 
@@ -102,6 +104,58 @@ class ProjectTests(unittest.TestCase):
         marker.write_text('{"name":"valid","task":"other"}', encoding="utf-8")
         with self.assertRaisesRegex(ValueError, "metadata"):
             list_workflows(project)
+
+    def test_tiled_workspace_preserves_sources_and_groups_labeled_tiles(self):
+        project = create_project(str(self.root), "project")["project"]
+        small = self.source / "nested" / "two.jpg"
+        Image.new("RGB", (6, 7), (255, 255, 255)).save(small)
+        before = small.read_bytes()
+        result = create_tiled_workflow(project, str(self.source), "tiles", "detect", 8, 10, 25)
+        self.assertEqual((result["source_count"], result["tile_count"]), (2, 10))
+        self.assertEqual(list_workflows(project)[0]["path"], result["path"])
+        images = Path(result["images"])
+        manifest = json.loads((images.parent / ".aikensa" / "image-tiles.json").read_text(encoding="utf-8"))
+        first_source, second_source = [], []
+        for name, entry in manifest["tiles"].items():
+            with Image.open(images / name) as tile:
+                self.assertEqual(tile.size, (8, 10))
+                if entry["source"] == "one.png":
+                    self.assertIn(entry["bounds"][0], (0, 6, 12))
+                    self.assertIn(entry["bounds"][1], (0, 7, 10))
+                    first_source.append(images / name)
+                else:
+                    self.assertEqual(entry["source"], "nested/two.jpg")
+                    self.assertEqual(tile.getpixel((7, 9)), (0, 0, 0))
+                    self.assertEqual(tile.getpixel((0, 0)), (255, 255, 255))
+                    second_source.append(images / name)
+        self.assertEqual(small.read_bytes(), before)
+        self.assertEqual((self.source / "one.json").read_text(), '{"not": "imported"}')
+        self.assertFalse(list(images.glob("*.json")))
+        single = create_tiled_workflow(project, str(small), "single", "pose", 8, 10, 0)
+        self.assertEqual((single["source_count"], single["tile_count"]), (1, 1))
+
+        shape = {"label": "part", "shape_type": "rectangle", "points": [[1, 1], [3, 3]]}
+        for image in first_source:
+            save_image(str(image), [shape], None)
+        dataset = self.root / "export"
+        with self.assertRaisesRegex(ValueError, "two labeled source images"):
+            export_labelme(images, dataset, "detect", ["part"])
+        for image in second_source:
+            save_image(str(image), [shape], None)
+        counts = export_labelme(images, dataset, "detect", ["part"])
+        self.assertEqual({counts["train"], counts["val"]}, {1, 9})
+        groups = {entry["original"] for entry in manifest["tiles"].values()}
+        result = create_tiled_workflow(project, str(images), "smaller", "detect", 8, 10, 0)
+        manifest = json.loads((Path(result["path"]) / ".aikensa" / "image-tiles.json").read_text(encoding="utf-8"))
+        self.assertEqual({entry["original"] for entry in manifest["tiles"].values()}, groups)
+
+    def test_failed_tiling_leaves_no_workspace_or_partial_images(self):
+        project = create_project(str(self.root), "project")["project"]
+        (self.source / "broken.png").write_bytes(b"invalid image")
+        with self.assertRaises(OSError):
+            create_tiled_workflow(project, str(self.source), "tiles", "pose", 8, 10, 0)
+        self.assertEqual(list_workflows(project), [])
+        self.assertFalse(list((Path(project) / "workflows").iterdir()))
 
 
 if __name__ == "__main__":

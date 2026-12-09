@@ -8,7 +8,7 @@
     labelInstructions: "Drag to draw boxes or lines; click for points. For polygons or polylines, click vertices and press Enter to finish. Drag a shape or its handles to edit; use the mouse wheel to zoom and middle-drag to pan.",
     labelObjects: "Annotations", labelClass: "Label", labelGroup: "Group ID (optional)",
     labelGroupHelp: "For multiple keypoints of one object, give its points the same group ID. For two lines, draw two independent line shapes.",
-    labelApply: "Apply to selected", labelDelete: "Delete selected", labelUnsaved: "Discard unsaved annotation changes?",
+    labelApply: "Apply to selected", labelDeleteObject: "Delete annotation {object}", labelUnsaved: "Discard unsaved annotation changes?",
     labelEmpty: "Save an empty annotation as a confirmed negative image?",
     labelNeedImage: "Open an image first.", labelNeedClass: "Enter a label first.",
     labelNeedSelection: "Select an annotation first.", labelDraft: "Finish or cancel the current shape before saving.",
@@ -26,7 +26,7 @@
     labelInstructions: "ドラッグで矩形や直線を描き、クリックで点を置きます。多角形・折れ線は頂点をクリックし Enter で確定します。図形やハンドルをドラッグして編集できます。ホイールで拡大縮小、中ボタンのドラッグで移動します。",
     labelObjects: "ラベル一覧", labelClass: "ラベル名", labelGroup: "グループ ID（任意）",
     labelGroupHelp: "複数キーポイントが同一物体の場合、各点に同じグループ ID を設定します。2 本の線はそれぞれ独立した直線として描きます。",
-    labelApply: "選択した図形に適用", labelDelete: "選択した図形を削除", labelUnsaved: "未保存の変更を破棄しますか？",
+    labelApply: "選択した図形に適用", labelDeleteObject: "ラベル {object} を削除", labelUnsaved: "未保存の変更を破棄しますか？",
     labelEmpty: "ラベルなし画像として保存しますか？", labelNeedImage: "先に画像を開いてください。",
     labelNeedClass: "先にラベル名を入力してください。", labelNeedSelection: "先に図形を選択してください。",
     labelDraft: "保存前に図形を確定またはキャンセルしてください。", labelSaved: "保存済み",
@@ -220,7 +220,8 @@
     $("labelPrevious").disabled = busy || current <= 0;
     $("labelNext").disabled = busy || current < 0 || current === entries.length - 1;
     $("autoAccept").disabled = $("autoDiscard").disabled = busy || !state.suggestions.length;
-    $("labelApply").disabled = $("labelDelete").disabled = busy || state.selected < 0;
+    $("labelApply").disabled = busy || state.selected < 0;
+    $("labelShapes").inert = busy;
   }
 
   function renderFiles() {
@@ -257,11 +258,36 @@
     list.replaceChildren();
     state.shapes.forEach((shape, i) => {
       state.recentLabels.add(shape.label);
-      const button = document.createElement("button");
-      button.classList.toggle("selected", i === state.selected);
-      button.textContent = `${i + 1}. ${shape.label} · ${shape.shape_type}${shape.group_id == null ? "" : ` · #${shape.group_id}`}`;
-      button.onclick = () => { selectShape(i); draw(); };
-      list.append(button);
+      const row = document.createElement("li"), selection = document.createElement("button");
+      row.className = "label-shape-row";
+      row.classList.toggle("selected", i === state.selected);
+      selection.type = "button";
+      selection.className = "label-shape-select";
+      selection.setAttribute("aria-pressed", String(i === state.selected));
+      selection.textContent = `${i + 1}. ${shape.label} · ${shape.shape_type}${shape.group_id == null ? "" : ` · #${shape.group_id}`}`;
+      selection.onclick = () => {
+        selectShape(i); draw();
+        list.children[i].firstElementChild.focus({preventScroll: true});
+      };
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.className = "label-shape-delete";
+      remove.title = t("labelDeleteObject").replace("{object}", () => `${i + 1}. ${shape.label}`);
+      remove.setAttribute("aria-label", remove.title);
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("aria-hidden", "true");
+      const icon = document.createElementNS(svg.namespaceURI, "use");
+      icon.setAttribute("href", "#label-icon-delete");
+      svg.append(icon);
+      remove.append(svg);
+      remove.onclick = () => {
+        if (!deleteShape(i)) return;
+        const next = list.children[Math.min(i, list.children.length - 1)]?.firstElementChild;
+        (next || $("labelObjectsTab")).focus({preventScroll: true});
+      };
+      row.append(selection, remove);
+      list.append(row);
     });
     while (state.recentLabels.size > 20) state.recentLabels.delete(state.recentLabels.values().next().value);
     $("labelRecentClasses").replaceChildren(...[...state.recentLabels].map(label => {
@@ -303,6 +329,16 @@
     state.redo = [];
     renderShapes();
     draw();
+  }
+
+  function deleteShape(index) {
+    if (state.loading || state.saving || state.gesture || !state.shapes[index]) return false;
+    const before = clone(state.shapes);
+    state.shapes.splice(index, 1);
+    if (index === state.selected) state.selected = -1;
+    else if (index < state.selected) state.selected--;
+    record(before);
+    return true;
   }
 
   function addPredictedShapes(shapes) {
@@ -925,12 +961,6 @@
     state.shapes[state.selected].group_id = group;
     record(before);
   });
-  $("labelDelete").onclick = () => perform(async () => {
-    if (state.loading || state.saving) return;
-    if (state.selected < 0) throw Error(t("labelNeedSelection"));
-    const before = clone(state.shapes);
-    state.shapes.splice(state.selected, 1); state.selected = -1; record(before);
-  });
   canvas.addEventListener("pointerdown", event => { try { pointerDown(event); } catch (error) { toast(`${t("error")}: ${error.message}`); } });
   canvas.addEventListener("pointermove", pointerMove);
   canvas.addEventListener("pointerup", event => { try { pointerUp(event); } catch (error) { toast(`${t("error")}: ${error.message}`); } });
@@ -958,8 +988,8 @@
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); undo(event.shiftKey); }
     else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); undo(true); }
     else if (event.key === "Escape") { state.draft = []; draw(); status(); }
-    else if (event.key === "Enter") { event.preventDefault(); try { finishDraft(); } catch (error) { toast(`${t("error")}: ${error.message}`); } }
-    else if ((event.key === "Delete" || event.key === "Backspace") && state.selected >= 0) { event.preventDefault(); $("labelDelete").click(); }
+    else if (event.key === "Enter" && event.target.tagName !== "BUTTON") { event.preventDefault(); try { finishDraft(); } catch (error) { toast(`${t("error")}: ${error.message}`); } }
+    else if ((event.key === "Delete" || event.key === "Backspace") && state.selected >= 0) { event.preventDefault(); deleteShape(state.selected); }
     else if (!modified && !event.altKey && !event.repeat) {
       const tools = {v: "select", b: "rectangle", p: "point", l: "line", e: "reference", r: "sam-refine"};
       if (tools[key]) {
@@ -983,7 +1013,7 @@
     document.querySelectorAll("[data-label-aria]").forEach(group => {
       group.setAttribute("aria-label", t(group.dataset.labelAria));
     });
-    renderFiles(); status(); updateVisualOptions();
+    renderFiles(); renderShapes(); updateVisualOptions();
   }
   function resetWorkspace(confirmed = false) {
     if (confirmed ? state.loading || state.saving : !canLeave()) return false;

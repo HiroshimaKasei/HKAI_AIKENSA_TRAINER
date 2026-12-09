@@ -8,43 +8,112 @@
 body.light{color-scheme:light;--bg:#fff;--panel:#fff;--border:#d9dfe5;--text:#111;--muted:#758396;--blue:#587f96}body.light .pill{background:#e8f7eb;color:#18a93c}body.light .lang-switch{background:#f0f2f4}body.light .lang{color:#263441}body.light .lang.active{background:#fff;color:#111;box-shadow:0 1px 4px #cbd1d7}body.light .theme{background:#fff;color:#273744;border-color:#b9c9d4}body.light nav button{color:#20292f}body.light nav button.active{background:#eaf0f4;color:#557f97}body.light label{color:#36434d}body.light input,body.light select{background:#fff;color:#151c21;border-color:#aab5bf}body.light .btn{background:#fff;color:#273740;border-color:#a7b3bd}body.light .btn:hover{background:#edf2f5}body.light .primary{background:#567f95;border-color:#567f95;color:white}body.light .primary:hover{background:#426c82}body.light th,body.light td{border-color:#e0e5e9}body.light th{color:#697e90}body.light pre{background:#eef1f4}body.light .path{color:#516a7b}body.light .metric{color:#1a2c39}body.light .warning{color:#8a5c00}body.light #toast{background:#fff;color:#19232a;border-color:#9babb7;box-shadow:0 2px 10px #0002}
 .dashboard-grid>.card{min-width:0}.dashboard-grid .row{flex-wrap:wrap}.dashboard-grid .row>div{flex:1 1 180px}.project-list{max-height:200px;overflow:auto}.project-list button{display:block;width:100%;text-align:left;background:transparent;color:var(--text);border:1px solid var(--border);border-radius:4px;padding:8px;margin-top:5px;cursor:pointer;overflow-wrap:anywhere}.project-list button[aria-pressed="true"]{border-color:var(--blue)}.project-list button:hover{background:#3a4650}body.light .project-list button:hover{background:#e5eef4}.project-list button small{display:block;color:var(--muted);margin-top:3px}
 .class-panels{display:grid;grid-template-columns:1fr 1fr;gap:12px}.class-panel{min-width:0}.class-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;max-height:520px;overflow:auto;padding:3px}.class-item{min-width:0;border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:5px;padding:5px;cursor:pointer;text-align:left}.class-item[aria-pressed="true"]{border:2px solid var(--blue)}.class-item img{width:100%;height:90px;object-fit:contain;display:block;background:#191919}.class-item small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px}.class-group{margin:12px 0;border:1px solid var(--border);border-radius:5px;padding:8px}.class-group h3{margin:0 0 8px;font-size:14px}.class-group .class-gallery{max-height:260px}
-.layout{grid-template-columns:260px minmax(0,1fr)}aside{padding:18px 14px;min-width:0}aside h2{margin:0;font-size:14px}aside .btn{padding:6px 8px}aside .project-list{max-height:32vh}aside .path{font-size:11px;max-height:65px;overflow:auto}main{max-width:none;min-width:0}.workflow-steps{display:flex;gap:6px;border-bottom:1px solid var(--border);padding-bottom:12px;margin-bottom:12px;overflow:auto}.workflow-steps button{width:auto;flex:1;display:flex;align-items:center;gap:9px;border:1px solid var(--border);border-radius:5px;padding:10px;white-space:nowrap}.workflow-steps button>span:first-child{border:1px solid var(--border);border-radius:50%;width:24px;height:24px;text-align:center;line-height:22px}.workflow-steps button.active{border-color:var(--blue)}button:disabled{opacity:.45;cursor:not-allowed}summary{cursor:pointer;font-weight:600;padding:5px 0}details[open]>summary{margin-bottom:12px}#activeScope{max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#workflowHint{margin:0 0 18px}.label-top{flex-wrap:wrap}#classBatchInfo{overflow-wrap:anywhere}
+.layout{grid-template-columns:260px minmax(0,1fr)}aside{padding:18px 14px;min-width:0}aside h2{margin:0;font-size:14px}aside .btn{padding:6px 8px}aside .project-list{max-height:32vh}aside .path{font-size:11px;max-height:65px;overflow:auto}main{max-width:none;min-width:0}button:disabled{opacity:.45;cursor:not-allowed}summary{cursor:pointer;font-weight:600;padding:5px 0}details[open]>summary{margin-bottom:12px}#activeScope{max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#workflowHint{margin:0 0 18px}.label-top{flex-wrap:wrap}#classBatchInfo{overflow-wrap:anywhere}
 aside .path,aside .project-list button small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
-@media(max-width:1100px){.layout{grid-template-columns:220px minmax(0,1fr)}.workflow-steps button{flex:none}.dashboard-grid{grid-template-columns:1fr}}
+@media(max-width:1100px){.layout{grid-template-columns:220px minmax(0,1fr)}.dashboard-grid{grid-template-columns:1fr}}
 @media(max-width:800px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--border)}aside .project-list{max-height:120px}.grid,.class-panels{grid-template-columns:1fr}main{padding:16px}header{gap:7px}.pill{display:none}.row{flex-wrap:wrap}.row>div{flex-basis:180px}}
+.app-icon-library{position:absolute;width:0;height:0;pointer-events:none}
+header .lang-switch,header .theme{flex:none}
+header .lang,header [data-i="brand"]{white-space:nowrap}
+#activeScope{min-width:0;white-space:nowrap}
+.app-icon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.workflow-steps{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.workflow-steps button{display:flex;align-items:center;gap:9px;flex:1 1 auto;width:auto;min-height:54px;padding:8px 11px;border:1px solid var(--border);border-radius:9px;background:var(--panel);color:var(--text);font-weight:600;white-space:nowrap}
+.step-icon{--icon-bg:#323b42;display:grid;place-items:center;flex:none;width:30px;height:30px;border-radius:7px;background:var(--icon-bg);color:#b9d9e4}
+.workflow-steps button:enabled:hover{border-color:var(--blue)}
+.workflow-steps button.active{background:#26353e;border-color:#789dad;color:#eef9fc}
+.workflow-steps button.active .step-icon{--icon-bg:#496976;color:#fff}
+.workflow-steps button:focus-visible,.icon-btn:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+body.light .step-icon{--icon-bg:#e7eef3;color:#345568}
+body.light .workflow-steps button.active{background:#e9f4f8;color:#174453}
+body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174453}
+.icon-btn,.app-card-heading{display:flex;align-items:center;gap:7px}
+.icon-btn{display:inline-flex}
+.app-card-heading .app-icon{color:var(--blue)}
+.tile-card{border-top:2px solid var(--blue)}
+.tile-card .app-card-heading{margin-bottom:6px}
+.tile-card p{margin:5px 0 10px}
+#tileFields{border:0;padding:0;margin:0;min-width:0}
+.tile-dimensions,.tile-workspace{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;max-width:650px}
+.tile-workspace{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}
+#tileStatus:empty{display:none}
+#tileStatus{margin-top:10px}
+@media(max-width:550px){
+  header{padding:0 12px}
+  header [data-i="brand"]{display:none}
+  .workflow-steps button{min-height:45px;padding:6px 8px}
+  .step-icon{width:25px;height:25px}
+  .step-icon .app-icon{width:16px;height:16px}
+  .tile-workspace{grid-template-columns:minmax(0,1fr)}
+}
 </style></head>
-<body><header><strong>AIKENSA</strong><span data-i="brand">Training Studio</span><span class="spacer"></span><span id="activeScope" class="small"></span><span class="pill" data-i="local">LOCAL SERVER</span><div class="lang-switch" aria-label="Language"><button class="lang" id="ja">日本語</button><button class="lang" id="en">EN</button></div><button class="theme" id="theme" aria-label="Toggle light and dark mode" title="Toggle light and dark mode">☀</button></header>
+<body>
+<svg class="app-icon-library" aria-hidden="true">
+<symbol id="app-icon-project" viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3z"/><path d="M3 7V5h7l2 2h7v2"/></symbol>
+<symbol id="app-icon-images" viewBox="0 0 24 24"><rect x="5" y="6" width="16" height="14" rx="2"/><path d="M3 16V5c0-1 .8-2 2-2h13M5 17l5-5 4 4 3-3 4 4"/><circle cx="16.5" cy="10" r="1"/></symbol>
+<symbol id="app-icon-annotate" viewBox="0 0 24 24"><path d="M12 20H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h9"/><path d="m9 14 9-9a2.1 2.1 0 0 1 3 3l-9 9-4 1zM16 7l3 3"/></symbol>
+<symbol id="app-icon-train" viewBox="0 0 24 24"><path d="M5 7h14M5 12h14M5 17h14"/><circle cx="9" cy="7" r="2" fill="var(--icon-bg)" /><circle cx="15" cy="12" r="2" fill="var(--icon-bg)"/><circle cx="11" cy="17" r="2" fill="var(--icon-bg)"/></symbol>
+<symbol id="app-icon-results" viewBox="0 0 24 24"><path d="M4 4v16h16M8 16v-4m5 4V8m5 8v-6"/></symbol>
+<symbol id="app-icon-settings" viewBox="0 0 24 24"><path d="m10 3-.4 2.3-1.8.9L5.6 5l-2 3.3 1.8 1.5v2.1l-1.8 1.6 2 3.4 2.2-1 1.8.9.4 2.2h4l.4-2.2 1.8-.9 2.2 1 2-3.4-1.8-1.6V9.8l1.8-1.5-2-3.3-2.2 1.2-1.8-.9L14 3z" transform="translate(0 1)"/><circle cx="12" cy="12" r="2.7"/></symbol>
+<symbol id="app-icon-tiles" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M12 3v18M3 12h18"/></symbol>
+<symbol id="app-icon-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5zM3 12l9 5 9-5m-18 4 9 5 9-5"/></symbol>
+<symbol id="app-icon-create" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3zM12 11v5m-2.5-2.5h5"/></symbol>
+<symbol id="app-icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+<symbol id="app-icon-back" viewBox="0 0 24 24"><path d="M20 12H5m6-6-6 6 6 6"/></symbol>
+</svg>
+<header><strong>AIKENSA</strong><span data-i="brand">Training Studio</span><span class="spacer"></span><span id="activeScope" class="small"></span><span class="pill" data-i="local">LOCAL SERVER</span><div class="lang-switch" aria-label="Language"><button class="lang" id="ja">日本語</button><button class="lang" id="en">EN</button></div><button class="theme" id="theme" aria-label="Toggle light and dark mode" title="Toggle light and dark mode">☀</button></header>
 <div class="layout"><aside>
 <div class="row"><div><h2 data-i="projectExplorer">Project explorer</h2></div><button class="btn" id="refreshProjects" data-i="refresh">Refresh</button></div>
 <p id="projectParentDisplay" class="path"></p><div id="projectList" class="project-list"></div>
 <label for="workflowSelect" data-i="activeWorkflow">Active workspace</label><select id="workflowSelect"></select><p id="workflowPath" class="path"></p>
 <label for="trainTask" data-i="task">Task</label><select id="trainTask"><option value="detect" data-i="detect">Detection</option><option value="pose" data-i="pose">Pose / keypoints</option><option value="classify" data-i="classify">Classification</option></select>
-<div class="toolbar"><button class="btn" data-page="dashboard" data-i="manageProject">Manage project</button><button class="btn" data-page="settings" data-i="settings">Settings</button></div>
+<div class="toolbar"><button class="btn icon-btn" data-page="dashboard"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-project"/></svg><span data-i="manageProject">Manage project</span></button><button class="btn icon-btn" data-page="settings"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-settings"/></svg><span data-i="settings">Settings</span></button></div>
 </aside><main>
-<nav class="workflow-steps" aria-label="Workflow">
-<button data-page="dashboard" class="active"><span>1</span> <span data-i="stepProject">Project &amp; task</span></button>
-<button data-page="images"><span>2</span> <span data-i="stepImages">Images</span></button>
-<button data-page="review"><span>3</span> <span data-i="stepReview">Annotate / classify</span></button>
-<button data-page="training"><span>4</span> <span data-i="stepTrain">Train</span></button>
-<button data-page="results"><span>5</span> <span data-i="stepResults">Results</span></button>
+<nav class="workflow-steps" aria-label="Workflow" data-ui-aria="workflowNav">
+<button type="button" data-page="dashboard" class="active" aria-current="step"><span class="step-icon"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-project"/></svg></span><span data-i="stepProject">Project &amp; task</span></button>
+<button type="button" data-page="images"><span class="step-icon"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-images"/></svg></span><span data-i="stepImages">Images</span></button>
+<button type="button" data-page="review"><span class="step-icon"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-annotate"/></svg></span><span data-i="stepReview">Annotate / classify</span></button>
+<button type="button" data-page="training"><span class="step-icon"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-train"/></svg></span><span data-i="stepTrain">Train</span></button>
+<button type="button" data-page="results"><span class="step-icon"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-results"/></svg></span><span data-i="stepResults">Results</span></button>
 </nav><p id="workflowHint" class="muted" role="status"></p>
 <section id="dashboard"><h1 data-i="stepProject">Project &amp; task</h1>
-<div class="grid dashboard-grid"><div class="card"><h2 data-i="newProject">Create a project</h2><p data-i="newProjectHelp">Projects are created in the location configured in Settings.</p><div class="row"><div><label for="projectName" data-i="projectName">Project name</label><input id="projectName"></div><button class="btn primary" id="createProject" data-i="createProject">Create project</button><button class="btn" id="projectSettings" data-i="settings">Settings</button></div></div>
-<div class="card"><h2 data-i="project">Open project</h2><p data-i="projectHelp">Choose an existing folder. Runs and crop batches are stored inside it.</p><div class="row"><div><input id="project" placeholder="C:\Projects\MyProject"></div><button class="btn browse" data-target="project" data-kind="folder" data-i="browse">Browse…</button><button class="btn" id="openProject" data-i="open">Open</button></div><p class="path" id="projectStatus"></p></div>
+<div class="grid dashboard-grid"><div class="card"><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-create"/></svg><span data-i="newProject">Create a project</span></h2><p data-i="newProjectHelp">Projects are created in the location configured in Settings.</p><div class="row"><div><label for="projectName" data-i="projectName">Project name</label><input id="projectName"></div><button class="btn primary" id="createProject" data-i="createProject">Create project</button><button class="btn" id="projectSettings" data-i="settings">Settings</button></div></div>
+<div class="card"><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-project"/></svg><span data-i="project">Open project</span></h2><p data-i="projectHelp">Choose an existing folder. Runs and crop batches are stored inside it.</p><div class="row"><div><label for="project" data-i="projectFolder">Project folder</label><input id="project" placeholder="C:\Projects\MyProject"></div><button class="btn browse" data-target="project" data-kind="folder" data-i="browse">Browse…</button><button class="btn" id="openProject" data-i="open">Open</button></div><p class="path" id="projectStatus"></p></div>
 </div>
-<div class="card"><h2 data-i="workflows">Task workspaces</h2><p data-i="workflowHelp">Select a workspace in the explorer, or create one below. All tasks follow the same steps; their images, labels and runs stay separate.</p><label for="workflowName" data-i="workflowName">New workspace name</label><div class="row"><div><input id="workflowName"></div><div><select id="workflowTask" aria-label="Workflow task"><option value="detect" data-i="detect">Detection</option><option value="pose" data-i="pose">Pose / keypoints</option><option value="classify" data-i="classify">Classification</option></select></div><button class="btn primary" id="createWorkflow" data-i="createWorkflow">Create workspace</button></div></div>
-<button class="btn primary" data-page="images" data-i="continueImages">Continue to images</button>
+<div class="card"><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-layers"/></svg><span data-i="workflows">Task workspaces</span></h2><p data-i="workflowHelp">Select a workspace in the explorer, or create one below. All tasks follow the same steps; their images, labels and runs stay separate.</p><div class="row"><div><label for="workflowName" data-i="workflowName">New workspace name</label><input id="workflowName"></div><div><label for="workflowTask" data-i="task">Task</label><select id="workflowTask"><option value="detect" data-i="detect">Detection</option><option value="pose" data-i="pose">Pose / keypoints</option><option value="classify" data-i="classify">Classification</option></select></div><button class="btn primary" id="createWorkflow" data-i="createWorkflow">Create workspace</button></div></div>
+<div class="card tile-card" id="tileSetup">
+<h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-tiles"/></svg><span data-i="tileImages">Tile images</span></h2>
+<p data-i="tileHelp">Split an image or folder into tiles and open them for annotation in a new workspace.</p>
+<form id="tileForm">
+<fieldset id="tileFields" disabled>
+<label for="tileSource" data-i="tileSource">Source image or folder</label>
+<div class="row"><div><input id="tileSource" required></div><button type="button" class="btn browse" data-target="tileSource" data-kind="file" data-i="tileBrowseImage">Browse image…</button><button type="button" class="btn browse" data-target="tileSource" data-kind="folder" data-i="tileBrowseFolder">Browse folder…</button></div>
+<div class="tile-dimensions">
+<div><label for="tileWidth" data-i="tileWidth">Tile width (px)</label><input type="number" id="tileWidth" value="1024" min="1" required></div>
+<div><label for="tileHeight" data-i="tileHeight">Tile height (px)</label><input type="number" id="tileHeight" value="1024" min="1" required></div>
+<div><label for="tileOverlap" data-i="tileOverlap">Overlap (%)</label><input type="number" id="tileOverlap" value="20" min="0" max="99.9" step="0.1" required></div>
+</div>
+<div class="tile-workspace">
+<div><label for="tileName" data-i="workflowName">New workspace name</label><input id="tileName" required></div>
+<div><label for="tileTask" data-i="task">Task</label><select id="tileTask"><option value="detect" data-i="detect">Detection</option><option value="pose" data-i="pose">Pose / keypoints</option></select></div>
+</div>
+<div class="toolbar"><button type="submit" class="btn primary icon-btn" id="tileSubmit"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-tiles"/></svg><span data-i="tileCreate">Create tiles and annotate</span></button></div>
+</fieldset>
+<p id="tileStatus" role="status" class="small"></p>
+</form>
+</div>
+<button class="btn primary icon-btn" data-page="images"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-arrow"/></svg><span data-i="continueImages">Continue to images</span></button>
 </section>
 <section id="images" class="hidden"><h1 data-i="stepImages">Images</h1>
-<div class="card"><h2 data-i="importImages">Import images</h2><p data-i="unifiedImportHelp">Copy source images into this workspace. Originals are unchanged. Classification imports are ready to assign immediately.</p><label for="importSource" data-i="importSource">Source image folder</label><div class="row"><div><input id="importSource"></div><button class="btn browse" data-target="importSource" data-kind="folder" data-i="browse">Browse…</button></div><div class="toolbar"><button class="btn primary" id="importImages" data-i="importImages">Import images</button><button class="btn" id="openProjectImages" data-i="continueReview">Open images / continue review</button></div></div>
+<div class="card"><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-images"/></svg><span data-i="importImages">Import images</span></h2><p data-i="unifiedImportHelp">Copy source images into this workspace. Originals are unchanged. Classification imports are ready to assign immediately.</p><label for="importSource" data-i="importSource">Source image folder</label><div class="row"><div><input id="importSource"></div><button class="btn browse" data-target="importSource" data-kind="folder" data-i="browse">Browse…</button></div><div class="toolbar"><button class="btn primary" id="importImages" data-i="importImages">Import images</button><button class="btn" id="openProjectImages" data-i="continueReview">Open images / continue review</button></div></div>
 <div id="cropInputOption" class="card hidden"><h2 data-i="optionalCrops">Optional: classify detected parts</h2><p data-i="optionalCropsHelp">Use a detection checkpoint to crop parts instead of classifying whole images. Crops enter the same review explorer.</p><button class="btn" data-page="crops" data-i="generate">Generate crops</button></div>
 </section>
 <section id="results" class="hidden"><h1 data-i="stepResults">Results</h1>
-<div class="card"><div class="row"><div><h2 data-i="runs">Training runs &amp; model comparison</h2><p data-i="runsHelp">Latest validation metrics are shown side by side. Compare runs using the same dataset and split.</p></div><button class="btn" id="importRun" data-i="importRun">Import previous run…</button><button class="btn" id="refreshRuns" data-i="refresh">Refresh</button></div><div class="scroll"><table><thead><tr><th data-i="run">Run</th><th data-i="task">Task</th><th data-i="model">Model</th><th data-i="status">Status</th><th data-i="metrics">Final metrics</th><th data-i="weights">Weights</th></tr></thead><tbody id="runsBody"></tbody></table></div><p id="emptyRuns" data-i="noRuns">Open a project to see its runs.</p><pre id="runLog" class="hidden"></pre></div>
+<div class="card"><div class="row"><div><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-results"/></svg><span data-i="runs">Training runs &amp; model comparison</span></h2><p data-i="runsHelp">Latest validation metrics are shown side by side. Compare runs using the same dataset and split.</p></div><button class="btn" id="importRun" data-i="importRun">Import previous run…</button><button class="btn" id="refreshRuns" data-i="refresh">Refresh</button></div><div class="scroll"><table><thead><tr><th data-i="run">Run</th><th data-i="task">Task</th><th data-i="model">Model</th><th data-i="status">Status</th><th data-i="metrics">Final metrics</th><th data-i="weights">Weights</th></tr></thead><tbody id="runsBody"></tbody></table></div><p id="emptyRuns" data-i="noRuns">Open a project to see its runs.</p><pre id="runLog" class="hidden"></pre></div>
 <details class="card"><summary data-i="gpu">GPU status</summary><div class="metric" id="gpuName">—</div><p id="gpuDetail"></p><button class="btn" id="refreshGpu" data-i="refresh">Refresh</button></details>
 </section>
 <section id="labeling" class="hidden">
-<div class="label-top"><button class="btn" data-page="images" data-i="backImages">Back to images</button><button class="btn" id="labelToggleExplorer" aria-controls="labelExplorerPanel" aria-expanded="true" data-i="stepImages">Images</button><h1 data-i="labeling">Label images</h1><span id="labelProgress" class="small" role="status"></span><button class="btn" id="labelToTrain" data-i="stepTrain">Train</button><button class="btn" id="labelSave" data-i="labelSave">Save labels</button><button class="btn primary" id="labelSaveNext" data-i="labelSaveNext">Save &amp; next</button></div>
+<div class="label-top"><button class="btn icon-btn" data-page="images"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-back"/></svg><span data-i="backImages">Back to images</span></button><button class="btn icon-btn" id="labelToggleExplorer" aria-controls="labelExplorerPanel" aria-expanded="true"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-images"/></svg><span data-i="stepImages">Images</span></button><h1 data-i="labeling">Label images</h1><span id="labelProgress" class="small" role="status"></span><button class="btn icon-btn" id="labelToTrain"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-train"/></svg><span data-i="stepTrain">Train</span></button><button class="btn" id="labelSave" data-i="labelSave">Save labels</button><button class="btn primary" id="labelSaveNext" data-i="labelSaveNext">Save &amp; next</button></div>
 <div class="label-workspace">
 <div class="label-panel label-explorer" id="labelExplorerPanel"><h2 data-i="labelExplorer">Image explorer</h2><details><summary data-i="labelFolderOptions">Folder options</summary>
 <div class="row"><div><input id="labelFolder" aria-label="Image folder" readonly></div><button class="btn" id="labelBrowse" data-i="browse">Browse…</button></div>
@@ -66,6 +135,7 @@ aside .path,aside .project-list button small{white-space:nowrap;text-overflow:el
 <symbol id="label-icon-reference" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="1.5" stroke-dasharray="2.5 2.5"/><path d="M9 12h6m-3-3v6"/></symbol>
 <symbol id="label-icon-undo" viewBox="0 0 24 24"><path d="m8 6-4 4 4 4m-4-4h9a5 5 0 0 1 5 5v2"/></symbol>
 <symbol id="label-icon-redo" viewBox="0 0 24 24"><path d="m16 6 4 4-4 4m4-4h-9a5 5 0 0 0-5 5v2"/></symbol>
+<symbol id="label-icon-delete" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13m-8 3v7m4-7v7"/></symbol>
 <symbol id="label-icon-fit" viewBox="0 0 24 24"><path d="M9 4H4v5m11-5h5v5M4 15v5h5m11-5v5h-5"/><path d="M9 9h6v6H9z"/></symbol>
 <symbol id="label-icon-out" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M8 10.5h5"/></symbol>
 <symbol id="label-icon-in" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5M8 10.5h5m-2.5-2.5v5"/></symbol>
@@ -108,8 +178,8 @@ aside .path,aside .project-list button small{white-space:nowrap;text-overflow:el
 <details class="label-shortcuts"><summary data-i="labelShortcuts">Help &amp; shortcuts</summary><p class="label-legend" data-i="labelShortcutHelp">Ctrl+S: save · Ctrl+Enter: save &amp; next · A/D: previous/next · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest</p><p class="label-legend" data-i="labelInstructions">Drag to draw boxes or lines; click for points. For polygons or polylines, click vertices and press Enter to finish. Select and drag a shape or its handles to edit; use the mouse wheel to zoom.</p></details></div>
 <div class="label-panel label-properties"><label for="labelClass" data-i="labelClass">Label</label><input id="labelClass" value="item" list="labelRecentClasses"><datalist id="labelRecentClasses"></datalist><div id="labelState" class="label-info" role="status"></div>
 <div class="label-inspector-tabs"><button class="btn active" id="labelObjectsTab" aria-controls="labelObjectsPane" aria-pressed="true" data-i="labelObjects">Annotations</button><button class="btn" id="labelAssistTab" aria-controls="autoAssist" aria-pressed="false" data-i="labelAssistTab">Assist</button></div>
-<div id="labelObjectsPane" class="label-inspector-pane"><div class="label-inspector-scroll"><details><summary data-i="labelGroup">Group ID (optional)</summary><input id="labelGroup" aria-label="Group ID" placeholder="1"><p class="label-legend" data-i="labelGroupHelp">For multiple keypoints of one object, give its points the same group ID. For two lines, draw two independent line shapes.</p></details><div id="labelShapes" class="label-shape-list"></div></div>
-<div class="label-actions label-pinned-actions"><button class="btn" id="labelApply" data-i="labelApply">Apply to selected</button><button class="btn danger" id="labelDelete" data-i="labelDelete">Delete selected</button></div></div>
+<div id="labelObjectsPane" class="label-inspector-pane"><div class="label-inspector-scroll"><details><summary data-i="labelGroup">Group ID (optional)</summary><input id="labelGroup" aria-label="Group ID" placeholder="1"><p class="label-legend" data-i="labelGroupHelp">For multiple keypoints of one object, give its points the same group ID. For two lines, draw two independent line shapes.</p></details><ul id="labelShapes" class="label-shape-list" role="list"></ul></div>
+<div class="label-actions label-pinned-actions"><button class="btn" id="labelApply" data-i="labelApply">Apply to selected</button></div></div>
 <div id="autoAssist" class="label-inspector-pane hidden"><div class="label-inspector-scroll" id="autoAssistScroll"><details id="autoSettings" open><summary data-i="labelModelSetup">Model setup</summary><p id="autoHelp" class="label-legend" data-i="autoHelp">Predictions are suggestions for this image. Review, accept or discard them, then save. For SAM, click SAM point and select the object first.</p>
 <p id="samRefineHelp" class="hidden label-legend" data-i="samRefineHelp">Drag a rough box around one object. SAM adds a tighter box when you release.</p>
 <label for="autoMode" data-i="autoMode">Method</label><select id="autoMode"><option value="detect" data-i="autoDetect">YOLO detection</option><option value="pose" data-i="autoPose">YOLO pose</option><option value="yoloe-text" data-i="autoYOLOEText">YOLOE → text prompt</option><option value="visual" data-i="autoVisual">Visual prompt (YOLOE / SAM)</option><option value="sam-refine" data-i="autoSamRefine">SAM → refine rough box</option><option value="sam-box" data-i="autoSamBox">SAM → detection box</option><option value="sam-polygon" data-i="autoSamPolygon">SAM → polygon</option><option value="world" data-i="autoWorld">YOLO-World → text search</option></select>
@@ -199,11 +269,27 @@ Object.assign(text.en,{workflows:"Project workflows",workflowHelp:"Create separa
 Object.assign(text.ja,{workflows:"プロジェクトのワークフロー",workflowHelp:"検出、キーポイント、分類の作業領域を分けます。それぞれ画像・ラベル・学習履歴・切り出し結果を個別に保存します。従来のデータはプロジェクト直下に残ります。",activeWorkflow:"現在の作業領域",workflowName:"新しいワークフロー名",createWorkflow:"ワークフローを作成",legacyWorkflow:"プロジェクト直下（既存データ）",workflowClassifyHelp:"分類用の切り出しでは、別のワークフローの検出モデルも選択できます。",workflowImagesOnly:"名前付きワークフローでは取り込んだ画像のみラベル付けできます。先に画像を取り込んでください。",workflowSelectFirst:"先にプロジェクトを開いてください。",workflowMissing:"以前のワークフローが見つからないため、プロジェクト直下を開きました。",workflowExportElsewhere:"データを出力しました。分類ワークフローに切り替えて出力フォルダーを選択し、学習してください。"});
 Object.assign(text.en,{settings:"Settings",settingsLocations:"Default folders",settingsHelp:"Preferences are saved for your Windows user and apply when the app restarts.",settingsImport:"Default image import folder (optional)",settingsLanguage:"Language",settingsTheme:"Appearance",lightMode:"Light",darkMode:"Dark",saveSettings:"Save settings",noParent:"Set a project parent folder in Settings first.",newProjectHelp:"Projects are created in the location configured in Settings."});
 Object.assign(text.ja,{settings:"設定",settingsLocations:"既定のフォルダー",settingsHelp:"設定は Windows ユーザーごとに保存され、アプリの再起動後も適用されます。",settingsImport:"画像取り込み元の既定フォルダー（任意）",settingsLanguage:"言語",settingsTheme:"表示モード",lightMode:"ライト",darkMode:"ダーク",saveSettings:"設定を保存",noParent:"先に設定でプロジェクトの親フォルダーを指定してください。",newProjectHelp:"設定で指定した場所にプロジェクトを作成します。"});
+Object.assign(text.en, {
+  workflowNav: "Workflow", projectFolder: "Project folder", tileImages: "Tile images",
+  tileHelp: "Split an image or folder into tiles and open them for annotation in a new workspace.",
+  tileSource: "Source image or folder", tileBrowseImage: "Browse image…", tileBrowseFolder: "Browse folder…",
+  tileWidth: "Tile width (px)", tileHeight: "Tile height (px)",
+  tileOverlap: "Overlap (%)", tileCreate: "Create tiles and annotate", tileWorking: "Creating image tiles…",
+  tileDone: "Created {tiles} tiles from {sources} source images."
+});
+Object.assign(text.ja, {
+  workflowNav: "作業の流れ", projectFolder: "プロジェクトフォルダー", tileImages: "画像をタイル分割",
+  tileHelp: "画像またはフォルダー内の画像を分割し、新しい作業領域でラベル付けを開始します。",
+  tileSource: "元画像またはフォルダー", tileBrowseImage: "画像を参照…", tileBrowseFolder: "フォルダーを参照…",
+  tileWidth: "タイルの幅 (px)", tileHeight: "タイルの高さ (px)",
+  tileOverlap: "重なり (%)", tileCreate: "タイルを作成してラベル付け", tileWorking: "画像を分割中…",
+  tileDone: "元画像 {sources} 枚からタイル {tiles} 枚を作成しました。"
+});
 const $=id=>document.getElementById(id), token=location.hash.slice(1)||sessionStorage.getItem("aikensa-token")||"";if(token)sessionStorage.setItem("aikensa-token",token);history.replaceState(null,"",location.pathname);
 let lang=localStorage.getItem("aikensa-lang")||"en",project=localStorage.getItem("aikensa-project")||"",rootProject=localStorage.getItem("aikensa-project-root")||project,currentWorkflow=null,workflows=[],gpu=null,scopeReady=false;
 var preferences={}, preferenceWrites=Promise.resolve(), projectEntries=[];
 const t=key=>text[lang][key]||key;
-function translate(){document.documentElement.lang=lang;document.querySelectorAll("[data-i]").forEach(el=>el.textContent=t(el.dataset.i));["en","ja"].forEach(id=>{$(id).classList.toggle("active",lang===id);$(id).setAttribute("aria-pressed",String(lang===id))});$("settingsLanguage").value=lang;localStorage.setItem("aikensa-lang",lang);setTheme(localStorage.getItem("aikensa-theme")||"dark");updateRisk();renderProjectParent();renderProjectExplorer();renderWorkflows();if(window.labelEditor)window.labelEditor.translate();if(window.classificationReview)window.classificationReview.render();if(labelScanResult)renderLabelSummary()}
+function translate(){document.documentElement.lang=lang;document.querySelectorAll("[data-ui-aria]").forEach(el=>el.setAttribute("aria-label",t(el.dataset.uiAria)));document.querySelectorAll("[data-i]").forEach(el=>el.textContent=t(el.dataset.i));["en","ja"].forEach(id=>{$(id).classList.toggle("active",lang===id);$(id).setAttribute("aria-pressed",String(lang===id))});$("settingsLanguage").value=lang;localStorage.setItem("aikensa-lang",lang);setTheme(localStorage.getItem("aikensa-theme")||"dark");updateRisk();renderProjectParent();renderProjectExplorer();renderWorkflows();if(window.labelEditor)window.labelEditor.translate();if(window.classificationReview)window.classificationReview.render();if(labelScanResult)renderLabelSummary()}
 $("en").onclick=()=>{lang="en";translate();perform(()=>persistSettings({language:lang}))};$("ja").onclick=()=>{lang="ja";translate();perform(()=>persistSettings({language:lang}))};translate();$("project").value=rootProject;
 function setTheme(theme){document.body.classList.toggle("light",theme==="light");$("theme").textContent=theme==="light"?"☾":"☀";$("theme").setAttribute("aria-label",theme==="light"?(lang==="ja"?"ダークモード":"Dark mode"):(lang==="ja"?"ライトモード":"Light mode"));$("settingsTheme").value=theme;localStorage.setItem("aikensa-theme",theme)}$("theme").onclick=()=>{const theme=document.body.classList.contains("light")?"dark":"light";setTheme(theme);perform(()=>persistSettings({theme}))};setTheme(localStorage.getItem("aikensa-theme")||"dark");
 function toast(message){$("toast").textContent=message;$("toast").classList.remove("hidden");clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("toast").classList.add("hidden"),7000)}
@@ -219,7 +305,7 @@ function requireProject(){if(!project||!scopeReady)throw Error(t("needProject"))
 function navigateTo(page){return window.workflowUI.navigate(page)}
 document.querySelectorAll("[data-page]").forEach(button=>button.onclick=()=>perform(()=>navigateTo(button.dataset.page)));
 document.querySelectorAll(".browse").forEach(button=>button.onclick=()=>perform(async()=>{let kind=button.dataset.kind;let out=await api("/browse",{kind:kind==="parent"?"folder":kind});if(!out.path)return;if(kind==="parent"){let name=prompt(t("chooseName"));if(!name)return;if(!/^[A-Za-z0-9_-]+$/.test(name))throw Error("Use letters, numbers, underscores, or hyphens");out.path=out.path.replace(/[\\\/]+$/,"")+"\\"+name}$(button.dataset.target).value=out.path}));
-function renderWorkflows(){const select=$("workflowSelect");select.replaceChildren();const legacy=document.createElement("option");legacy.value="";legacy.textContent=scopeReady?t("legacyWorkflow"):t("workflowSelectFirst");select.append(legacy);for(const workflow of workflows){const option=document.createElement("option");option.value=workflow.path;option.textContent=`${workflow.name} · ${t(workflow.task)}`;select.append(option)}select.value=currentWorkflow?currentWorkflow.path:"";select.disabled=!scopeReady;$("createWorkflow").disabled=!scopeReady;$("workflowPath").textContent=scopeReady?project:"";$("activeScope").textContent=scopeReady?`${rootProject.replace(/[\\\/]+$/,"").split(/[\\\/]/).pop()} · ${currentWorkflow?currentWorkflow.name:t("legacyWorkflow")}`:"";$("activeScope").title=scopeReady?project:"";if(window.workflowUI)window.workflowUI.render()}
+function renderWorkflows(){const select=$("workflowSelect");select.replaceChildren();const legacy=document.createElement("option");legacy.value="";legacy.textContent=scopeReady?t("legacyWorkflow"):t("workflowSelectFirst");select.append(legacy);for(const workflow of workflows){const option=document.createElement("option");option.value=workflow.path;option.textContent=`${workflow.name} · ${t(workflow.task)}`;select.append(option)}select.value=currentWorkflow?currentWorkflow.path:"";select.disabled=!scopeReady;$("createWorkflow").disabled=!scopeReady;$("tileFields").disabled=!scopeReady;$("workflowPath").textContent=scopeReady?project:"";$("activeScope").textContent=scopeReady?`${rootProject.replace(/[\\\/]+$/,"").split(/[\\\/]/).pop()} · ${currentWorkflow?currentWorkflow.name:t("legacyWorkflow")}`:"";$("activeScope").title=scopeReady?project:"";if(window.workflowUI)window.workflowUI.render()}
 let scopeBusy=false;
 async function switchScope(parent,workflow,available,resetEditor=true){
   if(scopeBusy)return false;
@@ -237,6 +323,9 @@ async function switchScope(parent,workflow,available,resetEditor=true){
     $("labelSummary").textContent=t("directHelp");labelScanResult=null;
     $("trainSource").value=next.replace(/[\\\/]+$/,"")+"\\images";$("cropSource").value="";
     $("trainTask").value=workflow?workflow.task:localStorage.getItem(`aikensa-task:${next}`)||"detect";
+    $("tileSource").value=$("trainSource").value;
+    $("tileTask").value=$("trainTask").value==="pose"?"pose":"detect";
+    $("tileStatus").textContent="";
     $("trainSourceMode").value=$("trainTask").value==="classify"?"reviewed":"labeled";
     updateTask();
     $("autoMode").value=$("trainTask").value==="pose"?"pose":"detect";
@@ -250,6 +339,31 @@ async function switchScope(parent,workflow,available,resetEditor=true){
 async function openProject(value){if(scopeBusy)return false;if(scopeReady&&value.toLocaleLowerCase()===rootProject.toLocaleLowerCase())return navigateTo("images");const result=await api("/workflows/list",{project:value});return switchScope(value,null,result.workflows)}
 $("workflowSelect").onchange=()=>perform(async()=>{const selected=workflows.find(item=>item.path===$("workflowSelect").value)||null;try{await switchScope(rootProject,selected,workflows)}finally{renderWorkflows()}});
 $("createWorkflow").onclick=()=>perform(async()=>{requireProject();if(scopeBusy)return;if(window.labelEditor&&!window.labelEditor.canLeave())return;const created=await api("/workflows/create",{project:rootProject,name:$("workflowName").value,task:$("workflowTask").value});const result=await api("/workflows/list",{project:rootProject});await switchScope(rootProject,created,result.workflows,false);$("workflowName").value=""});
+$("tileForm").onsubmit=event=>{
+  event.preventDefault();
+  perform(async()=>{
+    requireProject();
+    if(scopeBusy||!window.labelEditor.canLeave())return;
+    const parent=rootProject;
+    const request={project:parent,source:$("tileSource").value,name:$("tileName").value.trim(),
+      task:$("tileTask").value,width:$("tileWidth").valueAsNumber,height:$("tileHeight").valueAsNumber,
+      overlap_percent:$("tileOverlap").valueAsNumber};
+    let created,available;
+    scopeBusy=true;$("tileSubmit").disabled=true;$("tileStatus").textContent=t("tileWorking");
+    try{
+      created=await api("/workflows/tile",request);
+      available=(await api("/workflows/list",{project:parent})).workflows;
+    }catch(error){
+      $("tileStatus").textContent=`${t("error")}: ${error.message}`;
+      throw error;
+    }finally{scopeBusy=false;$("tileSubmit").disabled=false}
+    if(await switchScope(parent,created,available,false)){
+      $("tileName").value="";
+      toast(t("tileDone").replace("{tiles}",created.tile_count).replace("{sources}",created.source_count));
+      await navigateTo("review");
+    }
+  });
+};
 $("refreshProjects").onclick=()=>perform(refreshProjectExplorer);
 $("openProject").onclick=()=>perform(()=>openProject($("project").value.trim()));
 $("projectSettings").onclick=()=>perform(()=>navigateTo("settings"));

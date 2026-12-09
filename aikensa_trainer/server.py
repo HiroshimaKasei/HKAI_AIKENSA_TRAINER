@@ -90,6 +90,9 @@ class Handler(BaseHTTPRequestHandler):
                 body = {"workflows": projects.list_workflows(data["project"])}
             elif self.path == "/workflows/create":
                 body = projects.create_workflow(data["project"], data["name"], data["task"])
+            elif self.path == "/workflows/tile":
+                body = projects.create_tiled_workflow(data["project"], data["source"], data["name"], data["task"],
+                                                      data["width"], data["height"], data["overlap_percent"])
             elif self.path == "/projects/import":
                 body = projects.import_images(data["project"], data["source"])
             elif self.path == "/settings/load":
