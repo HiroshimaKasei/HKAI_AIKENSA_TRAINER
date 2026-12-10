@@ -52,13 +52,42 @@ class AutoLabelTests(unittest.TestCase):
             self.assertEqual(output.parent, root / "exports")
             self.assertEqual(first["crops"], 3)
             self.assertEqual(len(list(output.glob("*/*.png"))), 3)
-            self.assertEqual(len(list(output.iterdir())), 3)
+            self.assertEqual(sum(path.is_dir() for path in output.iterdir()), 3)
+            manifest = json.loads((output / "aikensa-classification.json").read_text(encoding="utf-8"))
+            self.assertEqual(len(manifest["items"]), 3)
+            self.assertTrue(all(item["source"] == str(source) for item in manifest["items"]))
             self.assertNotEqual(first["destination"], second["destination"])
             with Image.open(next((output / "ORANGECLIP").glob("*.png"))) as crop:
                 self.assertEqual(crop.size, (10, 15))
                 self.assertEqual(crop.getpixel((0, 0)), (60, 130, 200))
             self.assertFalse(source.with_suffix(".json").exists())
             self.assertFalse((output.parent / "ORANGECLIP").exists())
+
+    def test_fixed_size_crops_keep_the_region_center_and_pad_at_the_edge(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "part.png"
+            with Image.new("RGB", (12, 10), (60, 130, 200)) as original:
+                original.putpixel((6, 5), (0, 255, 0))
+                original.putpixel((1, 1), (255, 0, 0))
+                original.save(source)
+            result = label_crops.export_image({
+                "image": str(source), "destination": str(root / "exports"), "crop_size": [7, 5],
+                "shapes": [shape("middle", "rectangle", [[4, 3], [9, 8]]),
+                           shape("edge", "rectangle", [[0, 0], [3, 3]])]})
+            self.assertEqual(result["crop_size"], (7, 5))
+            output = Path(result["destination"])
+            with Image.open(next((output / "middle").glob("*.png"))) as crop:
+                self.assertEqual(crop.size, (7, 5))
+                self.assertEqual(crop.getpixel((3, 2)), (0, 255, 0))
+            with Image.open(next((output / "edge").glob("*.png"))) as crop:
+                self.assertEqual(crop.size, (7, 5))
+                self.assertEqual(crop.getpixel((3, 2)), (255, 0, 0))
+                self.assertEqual(crop.getpixel((2, 1)), (60, 130, 200))
+                self.assertEqual(crop.getpixel((0, 0)), (0, 0, 0))
+        for invalid in ([0, 12], [12, -1], [True, 10], [4.5, 10], [12], [100_000, 100_000]):
+            with self.subTest(invalid=invalid), self.assertRaises(ValueError):
+                label_crops.export_size(invalid)
 
     def test_batch_inference_reuses_model_and_exports_explorer_folder(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -73,7 +102,7 @@ class AutoLabelTests(unittest.TestCase):
             weights.touch()
             data = {"project": str(root), "folder": str(folder), "model": str(weights),
                     "destination": str(root / "exports"), "mode": "detect", "device": "cpu",
-                    "confidence": ".5"}
+                    "confidence": ".5", "crop_size": [14, 10]}
             with patch.object(autolabel.processes, "start_process"), patch.object(autolabel.processes, "watch_job"):
                 job_id = autolabel.start_crop_export(data)["id"]
             directory = root / ".aikensa" / "autolabel" / job_id
@@ -86,12 +115,17 @@ class AutoLabelTests(unittest.TestCase):
             job = autolabel.read(data["project"], job_id)
             self.assertEqual(job["status"], "completed")
             self.assertEqual((job["processed"], job["total"], job["skipped"], job["crops"]), (3, 3, 1, 4))
+            self.assertEqual(job["crop_size"], [14, 10])
             self.assertEqual(detector.predict.call_count, 2)
             yolo.assert_called_once_with(str(weights), task="detect")
             self.assertEqual(detector.predict.call_args.kwargs["conf"], .5)
             output = Path(job["destination"])
             for label in ("brown", "white"):
-                self.assertEqual(len(list((output / label).glob("*.png"))), 2)
+                files = list((output / label).glob("*.png"))
+                self.assertEqual(len(files), 2)
+                for file in files:
+                    with Image.open(file) as crop:
+                        self.assertEqual(crop.size, (14, 10))
             self.assertFalse(list(folder.rglob("*.json")))
 
     def test_yolo_detection_clamps_box_and_preserves_class(self):

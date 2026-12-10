@@ -86,7 +86,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self.send_error(400, "Invalid request size")
             return
-        limit = 16 * 1024 * 1024 if self.path in {"/labels/save", "/labels/export-crops"} else 16384
+        limit = 16 * 1024 * 1024 if self.path in {"/labels/save", "/labels/export-crops", "/train"} else 16384
         if not 0 < length <= limit:
             self.send_error(400, "Invalid request size")
             return

@@ -42,6 +42,14 @@ def main(run_dir):
                 validation_fraction=settings["validation_fraction"], test_fraction=settings["test_fraction"],
                 tile_size=settings["tile_size"], overlap=settings["overlap"], excluded_dir=settings["excluded_dir"])
             write_job(path, job)
+        elif "class_folders" in job:
+            from aikensa_trainer.classification import prepare_folder_dataset
+
+            job["status"] = "preparing"
+            write_job(path, job)
+            result = prepare_folder_dataset(job["class_folders"], Path(job["dataset"]))
+            job["dataset_counts"] = result["counts"]
+            write_job(path, job)
         local_yolo_settings(directory)
         from ultralytics import YOLO
 
@@ -52,7 +60,7 @@ def main(run_dir):
         write_job(path, job)
         model.train(data=job["dataset"], epochs=job["epochs"], imgsz=job["imgsz"],
                     batch=job["batch"], device=job["device"], project=str(directory),
-                    name="output", exist_ok=False, workers=0, plots=True)
+                    name="output", exist_ok=False, workers=0, plots=True, **job.get("augmentation", {}))
         job["status"] = "completed"
     except Exception as exc:
         job["status"] = "failed"

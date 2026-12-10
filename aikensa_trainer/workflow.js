@@ -73,6 +73,7 @@ Object.assign(text.ja, {
     const classify = task === "classify";
     $("trainTask").disabled = !scopeReady || !!currentWorkflow;
     $("cropInputOption").classList.toggle("hidden", !classify);
+    $("classFolderOption").classList.toggle("hidden", !classify);
     $("detectionExport").classList.toggle("hidden", classify);
     $("classificationPrepare").classList.toggle("hidden", !classify);
     $("task").value = task === "pose" ? "pose" : "detect";

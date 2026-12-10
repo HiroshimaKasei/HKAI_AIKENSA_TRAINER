@@ -175,7 +175,7 @@ def predict_yolo(model, image, job):
 def export_folder(directory, path, job):
     sources = json.loads((directory / "images.json").read_text(encoding="utf-8"))
     model = load_yolo_model(job, directory)
-    export = CropExport(Path(job["export_parent"]))
+    export = CropExport(Path(job["export_parent"]), job.get("crop_size"))
     last_update = time.monotonic()
     for number, source in enumerate(sources, start=1):
         try:
@@ -199,6 +199,7 @@ def export_folder(directory, path, job):
         if now - last_update >= 1:
             write_job(path, job)
             last_update = now
+    export.write_manifest()
 
 
 def main(run_dir):

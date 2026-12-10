@@ -36,6 +36,21 @@ def project_root(project):
     return root
 
 
+def _classification_augmentation(data):
+    if not isinstance(data, dict) or data.get("policy") not in ("randaugment", "autoaugment", "augmix", "off"):
+        raise ValueError("Choose a classification augmentation policy")
+    values = {}
+    for key in ("horizontal", "vertical", "erasing", "crop", "color"):
+        value = data.get(key)
+        if type(value) not in (int, float) or not 0 <= value <= 100:
+            raise ValueError("Augmentation settings must be between 0 and 100%")
+        values[key] = value / 100
+    policy = data["policy"] if data["policy"] != "off" else None
+    return {"auto_augment": policy, "fliplr": values["horizontal"], "flipud": values["vertical"],
+            "erasing": values["erasing"], "scale": values["crop"],
+            "hsv_h": 0, "hsv_s": values["color"], "hsv_v": values["color"]}
+
+
 def start_training(data):
     root = project_root(data["project"])
     task = data["task"]
@@ -48,9 +63,14 @@ def start_training(data):
             raise ValueError("Invalid workflow metadata")
         if task != workflow["task"]:
             raise ValueError(f"This workflow is configured for {workflow['task']} training")
-    labeled = data.get("labeled")
+    labeled, class_folders = data.get("labeled"), data.get("class_folders")
+    augmentation = data.get("augmentation")
+    if augmentation is not None:
+        if task != "classify":
+            raise ValueError("These augmentation settings are for classification training")
+        augmentation = _classification_augmentation(augmentation)
     if labeled is not None:
-        if not isinstance(labeled, dict) or task not in {"detect", "pose"}:
+        if not isinstance(labeled, dict) or task not in {"detect", "pose"} or class_folders is not None:
             raise ValueError("Labeled images support detection and pose training")
         if not isinstance(labeled["source"], str) or not labeled["source"].strip():
             raise ValueError("Choose an existing labeled image folder")
@@ -75,6 +95,12 @@ def start_training(data):
         labeled = {"source": str(source), "classes": classes, "keypoints": keypoints,
                    "validation_fraction": val_percent / 100, "test_fraction": test_percent / 100,
                    "tile_size": tile_size, "overlap": overlap, "excluded_dir": str(excluded)}
+    elif class_folders is not None:
+        if task != "classify":
+            raise ValueError("Class folders support classification training")
+        from aikensa_trainer.classification import folder_config
+
+        class_folders = folder_config(class_folders, root)
     else:
         dataset = Path(data["dataset"]).expanduser().resolve()
         if task == "classify":
@@ -100,12 +126,18 @@ def start_training(data):
     run_dir = root / ".aikensa" / "runs" / run_id
     if labeled is not None:
         dataset = run_dir / "dataset" / "dataset.yaml"
+    elif class_folders is not None:
+        dataset = run_dir / "dataset"
     run_dir.mkdir(parents=True)
     job = {"id": run_id, "task": task, "dataset": str(dataset), "model": model,
            "epochs": epochs, "imgsz": imgsz, "batch": batch, "device": device,
            "status": "starting", "created": datetime.now(timezone.utc).isoformat()}
     if labeled is not None:
         job["labeled"] = labeled
+    if class_folders is not None:
+        job["class_folders"] = class_folders
+    if augmentation is not None:
+        job["augmentation"] = augmentation
     (run_dir / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
     log = (run_dir / "worker.log").open("w", encoding="utf-8")
     try:

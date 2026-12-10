@@ -111,6 +111,7 @@ def start_crop_export(data):
     if data["mode"] not in {"detect", "world", "yoloe-text"}:
         raise ValueError("Batch crop export requires a detection or text-prompt model")
     destination = label_crops.export_destination(data.get("destination"))
+    size = label_crops.export_size(data.get("crop_size"))
     entries = browse_folder(data["folder"])["entries"]
     images = [entry["path"] for entry in entries if not entry["directory"]]
     if not images:
@@ -118,7 +119,7 @@ def start_crop_export(data):
     job = _inference_options(data)
     presets = autolabel_models.YOLOE_MODELS if job["mode"] == "yoloe-text" else ()
     model = _checkpoint(data["model"], presets)
-    job.update(model=str(model), export_parent=str(destination),
+    job.update(model=str(model), export_parent=str(destination), crop_size=size,
                total=len(images), processed=0, skipped=0, failures=[], crops=0, destination=None)
     return _launch(root, job, images=images)
 

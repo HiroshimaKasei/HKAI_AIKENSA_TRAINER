@@ -91,6 +91,37 @@ class TrainingTests(unittest.TestCase):
             start_training(data)
         self.assertFalse((self.root / ".aikensa").exists())
 
+    def test_train_from_explicit_class_folders_passes_augmentation_to_classifier(self):
+        folders = []
+        for label in ("OK", "NG"):
+            folder = self.root / f"incoming-{label}"
+            folder.mkdir()
+            for i in range(2):
+                Image.new("RGB", (32, 32)).save(folder / f"{i}.png")
+            folders.append({"label": label, "folder": str(folder)})
+        data = {"project": str(self.root), "task": "classify", "model": "yolo.pt",
+                "epochs": 1, "imgsz": 32, "batch": 2, "device": "cpu",
+                "class_folders": {"folders": folders, "train_percent": 80, "val_percent": 20, "test_percent": 0},
+                "augmentation": {"policy": "off", "horizontal": 25, "vertical": 10,
+                                 "erasing": 5, "crop": 20, "color": 15}}
+        with patch("aikensa_trainer.training.gpu_status", return_value={"available": False}), \
+                patch("aikensa_trainer.training.subprocess.Popen", return_value=Mock(pid=123)):
+            result = start_training(data)
+        run_dir = self.root / ".aikensa" / "runs" / result["id"]
+        model = Mock(task="classify")
+        with patch.dict(sys.modules, {"ultralytics": types.SimpleNamespace(YOLO=Mock(return_value=model))}), \
+                patch.dict(os.environ):
+            run_worker(run_dir)
+        job = json.loads((run_dir / "job.json").read_text())
+        self.assertEqual(job["status"], "completed")
+        self.assertEqual(job["dataset_counts"], {"train": 2, "val": 2})
+        for split in ("train", "val"):
+            self.assertEqual({path.name for path in (run_dir / "dataset" / split).iterdir()}, {"OK", "NG"})
+        self.assertEqual(model.train.call_args.kwargs["data"], str(run_dir / "dataset"))
+        augmentation = {"auto_augment": None, "fliplr": .25, "flipud": .10, "erasing": .05,
+                        "scale": .20, "hsv_h": 0, "hsv_s": .15, "hsv_v": .15}
+        self.assertEqual({key: model.train.call_args.kwargs[key] for key in augmentation}, augmentation)
+
 
 if __name__ == "__main__":
     unittest.main()

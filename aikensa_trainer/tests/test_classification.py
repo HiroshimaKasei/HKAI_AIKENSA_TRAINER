@@ -65,6 +65,33 @@ class ClassificationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "outside"):
             classification.prepare_dataset(str(self.root), str(source), str(source / "nested"))
 
+    def test_mapped_class_folders_keep_crop_sources_together_after_relabeling(self):
+        export = self.root / "crops"
+        items, folders = [], []
+        for folder_name, label in (("ORANGECLIP", "OK"), ("BROWNCLIP", "NG")):
+            folder = export / folder_name
+            (folder / "nested").mkdir(parents=True)
+            folders.append({"folder": str(folder), "label": label})
+            for image_id in range(3):
+                file = folder / "nested" / f"{image_id}.png"
+                Image.new("RGB", (16, 16)).save(file)
+                items.append({"label": folder_name, "source": f"photo-{image_id}",
+                              "path": file.relative_to(export).as_posix()})
+        (export / "aikensa-classification.json").write_text(json.dumps({"version": 1, "items": items}))
+        options = {"folders": folders, "train_percent": 80, "val_percent": 10, "test_percent": 10}
+        config = classification.folder_config(options, self.root)
+        result = classification.prepare_folder_dataset(config, self.root / "dataset")
+        self.assertEqual(result["counts"], {"train": 2, "val": 2, "test": 2})
+        dataset = Path(result["destination"])
+        manifest = json.loads((dataset / "aikensa-manifest.json").read_text())["items"]
+        for i in range(3):
+            grouped = [item for item in manifest if item["source"] == f"photo-{i}"]
+            self.assertEqual({item["label"] for item in grouped}, {"OK", "NG"})
+            self.assertEqual(len({item["split"] for item in grouped}), 1)
+        with self.assertRaisesRegex(ValueError, "non-overlapping"):
+            classification.folder_config({**options, "folders": [folders[0], {"label": "NG", "folder": str(export)}]},
+                                         self.root)
+
     def test_reassign_discard_invalid_names_and_empty_export(self):
         batch = classification.import_images(str(self.root), str(self.source))["id"]
         with self.assertRaisesRegex(ValueError, "Assign at least"):

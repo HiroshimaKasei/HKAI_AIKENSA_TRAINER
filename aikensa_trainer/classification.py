@@ -5,12 +5,13 @@ import random
 import re
 import shutil
 import uuid
+from collections import Counter
 from pathlib import Path
 
 from PIL import Image
 
 from aikensa_trainer import crops
-from aikensa_trainer.dataset import IMAGE_SUFFIXES
+from aikensa_trainer.dataset import IMAGE_SUFFIXES, original_image
 from aikensa_trainer.projects import RESERVED_NAMES
 from aikensa_trainer.training import project_root
 
@@ -120,14 +121,19 @@ def export_organized(project, destination=""):
     return {"destination": str(target), "count": len(items), "unreviewed": unreviewed}
 
 
-def _organized_items(source):
+def _read_manifest(source):
     manifest = source / "aikensa-classification.json"
     if manifest.exists():
         data = json.loads(manifest.read_text(encoding="utf-8"))
         if not isinstance(data, dict) or data.get("version") != 1 or not isinstance(data.get("items"), list):
             raise ValueError("Invalid classification manifest")
-        items = data["items"]
-    else:
+        return data["items"]
+    return None
+
+
+def _organized_items(source):
+    items = _read_manifest(source)
+    if items is None:
         items = [{"label": folder.name, "path": str(path.relative_to(source)), "source": str(path.resolve())}
                  for folder in sorted(source.iterdir()) if folder.is_dir()
                  for path in sorted(folder.rglob("*"))
@@ -148,6 +154,128 @@ def _organized_items(source):
     return result, sorted(labels.values())
 
 
+def _split_percentages(train, val, test):
+    train, val, test = float(train), float(val), float(test)
+    if (not 0 < train < 100 or not 0 < val < 100 or not 0 <= test < 100
+            or abs(train + val + test - 100) > 1e-6):
+        raise ValueError("Train and validation percentages must be positive and all splits must total 100%")
+    return {"train": train, "val": val, **({"test": test} if test else {})}
+
+
+def folder_config(data, workspace):
+    if not isinstance(data, dict) or not isinstance(data.get("folders"), list) or len(data["folders"]) < 2:
+        raise ValueError("Choose image folders for at least two classes")
+    folders, paths, labels = [], [], set()
+    storage = (workspace / ".aikensa").resolve()
+    for row in data["folders"]:
+        if not isinstance(row, dict) or not isinstance(row.get("label"), str):
+            raise ValueError("Enter a label for every class folder")
+        label = _class_name(row["label"].strip())
+        if label.casefold() in labels:
+            raise ValueError("Each class label must be unique")
+        if not isinstance(row.get("folder"), str) or not row["folder"].strip():
+            raise ValueError(f"Choose an image folder for class {label}")
+        path = Path(row["folder"].strip()).expanduser().resolve()
+        if not path.is_dir():
+            raise ValueError(f"Image folder for class {label} does not exist: {path}")
+        if path == storage or path in storage.parents or storage in path.parents:
+            raise ValueError("Choose class folders outside the workspace's internal storage")
+        if any(path == other or path in other.parents or other in path.parents for other in paths):
+            raise ValueError("Choose separate, non-overlapping folders for each class")
+        paths.append(path)
+        labels.add(label.casefold())
+        folders.append({"label": label, "folder": str(path)})
+    percentages = _split_percentages(data["train_percent"], data["val_percent"], data["test_percent"])
+    return {"folders": folders, "percentages": percentages}
+
+
+def _folder_items(folders):
+    items, seen, manifests, tiles = [], set(), {}, {}
+    for row in folders:
+        folder = Path(row["folder"])
+        parent = folder.parent
+        if parent not in manifests:
+            manifests[parent] = {
+                (parent / item["path"]).resolve(): item["source"]
+                for item in _read_manifest(parent) or []
+                if isinstance(item, dict) and isinstance(item.get("path"), str)
+                and isinstance(item.get("source"), str) and item["source"]
+            }
+        sources = manifests[parent]
+        for path in sorted(folder.rglob("*")):
+            if not path.is_file() or path.suffix.lower() not in IMAGE_SUFFIXES:
+                continue
+            file = path.resolve()
+            if folder not in file.parents:
+                continue
+            if file in seen:
+                continue
+            seen.add(file)
+            try:
+                with Image.open(file) as image:
+                    image.verify()
+            except (OSError, Image.DecompressionBombError) as exc:
+                raise ValueError(f"Could not read image for class {row['label']}: {file}") from exc
+            source = sources.get(file) or str(original_image(file, tiles))
+            items.append({"label": row["label"], "source": source, "file": file})
+    return items
+
+
+def _folder_assignment(items, labels, percentages):
+    by_label = {label: set() for label in labels}
+    for item in items:
+        by_label[item["label"]].add(item["source"])
+    splits = list(percentages)
+    for label, sources in by_label.items():
+        if len(sources) < len(splits):
+            raise ValueError(f"Class {label} needs at least {len(splits)} distinct source images")
+    rng = random.Random(42)
+    groups = set().union(*by_label.values())
+    if len(groups) == sum(map(len, by_label.values())):
+        assignment = {}
+        for sources in by_label.values():
+            order = sorted(sources)
+            rng.shuffle(order)
+            val_count = min(len(order) - len(splits) + 1, max(1, round(len(order) * percentages["val"] / 100)))
+            test_count = (min(len(order) - val_count - 1, max(1, round(len(order) * percentages["test"] / 100)))
+                          if "test" in percentages else 0)
+            assignment.update((source, "val" if i < val_count else "test" if i < val_count + test_count else "train")
+                              for i, source in enumerate(order))
+        return assignment
+
+    # A source can supply crops for several classes. Seed every class in each split
+    # before filling the remaining capacity, while keeping all crops from a source together.
+    ordered = [sorted(sources) for sources in sorted(by_label.values(), key=len)]
+    for _ in range(100):
+        assignment = {}
+        for sources in ordered:
+            missing = set(splits) - {assignment.get(source) for source in sources}
+            unused = [source for source in sources if source not in assignment]
+            if len(unused) < len(missing):
+                break
+            rng.shuffle(unused)
+            assignment.update(zip(unused, (split for split in splits if split in missing)))
+        else:
+            counts = Counter(assignment.values())
+            remaining = sorted(groups - assignment.keys())
+            rng.shuffle(remaining)
+            for source in remaining:
+                split = max(splits, key=lambda name: len(groups) * percentages[name] / 100 - counts[name])
+                assignment[source] = split
+                counts[split] += 1
+            return assignment
+    raise ValueError("Could not place every class in each split while keeping crops from each source together")
+
+
+def prepare_folder_dataset(config, target):
+    folders = config["folders"]
+    labels = sorted(row["label"] for row in folders)
+    items = _folder_items(folders)
+    percentages = config["percentages"]
+    assignment = _folder_assignment(items, labels, percentages)
+    return _write_dataset(target, items, labels, percentages, assignment)
+
+
 def prepare_dataset(project, source, destination="", train_percent=80, val_percent=20, test_percent=0):
     if not isinstance(source, str) or not source.strip():
         raise ValueError("Choose a classified image folder")
@@ -157,15 +285,13 @@ def prepare_dataset(project, source, destination="", train_percent=80, val_perce
     target = _destination(project, "datasets", destination)
     if target.exists() or target == source or source in target.parents:
         raise ValueError("Choose a new dataset folder outside the classified image folder")
-    train, val, test = float(train_percent), float(val_percent), float(test_percent)
-    if (not 0 < train < 100 or not 0 < val < 100 or not 0 <= test < 100
-            or abs(train + val + test - 100) > 1e-6):
-        raise ValueError("Train and validation percentages must be positive and all splits must total 100%")
+    percentages = _split_percentages(train_percent, val_percent, test_percent)
+    val, test = percentages["val"], percentages.get("test", 0)
     items, labels = _organized_items(source)
     if len(labels) < 2:
         raise ValueError("Classification requires at least two classes")
     sources = sorted({item["source"] for item in items})
-    splits = ["train", "val"] + (["test"] if test else [])
+    splits = list(percentages)
     for label in labels:
         if len({item["source"] for item in items if item["label"] == label}) < len(splits):
             raise ValueError(f"Class {label} needs at least {len(splits)} distinct source images")
@@ -184,6 +310,10 @@ def prepare_dataset(project, source, destination="", train_percent=80, val_perce
             break
     else:
         raise ValueError("Could not produce a source-separated split with every class in each split")
+    return _write_dataset(target, items, labels, splits, assignment)
+
+
+def _write_dataset(target, items, labels, splits, assignment):
     target.mkdir(parents=True)
     try:
         counts = {split: 0 for split in splits}

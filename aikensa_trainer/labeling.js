@@ -120,6 +120,10 @@
     labelLastSaved: "Saved. This is the last image in this folder.", labelSavedFiles: "with saved labels",
     labelCropExport: "Export crops", cropExportFolder: "Export folder", cropExportLocation: "Export location",
     cropExportHelp: "Each export creates a new subfolder with PNG crops grouped by label.",
+    cropExportSize: "Crop size", cropExportFit: "Fit to region", cropExportFixed: "Fixed size",
+    cropExportWidth: "Width (px)", cropExportHeight: "Height (px)",
+    cropExportFixedHelp: "Crops are centered on each region. Black padding fills areas outside the image.",
+    cropExportOutputSize: "{width} × {height} px per crop",
     cropExportCurrent: "Export current image", cropExportBatch: "Run batch inference and export",
     cropExportAnnotations: "Current annotations ({count})",
     cropExportSuggestions: "Checked suggestions ({count})",
@@ -137,6 +141,10 @@
     labelLastSaved: "保存しました。このフォルダーの最後の画像です。", labelSavedFiles: "枚に保存済みラベル",
     labelCropExport: "切り出し出力", cropExportFolder: "出力先フォルダー", cropExportLocation: "出力先",
     cropExportHelp: "出力ごとに新しいサブフォルダーを作成し、ラベル別に PNG を保存します。",
+    cropExportSize: "切り出しサイズ", cropExportFit: "領域に合わせる", cropExportFixed: "固定サイズ",
+    cropExportWidth: "幅 (px)", cropExportHeight: "高さ (px)",
+    cropExportFixedHelp: "各領域の中心から切り出します。画像の外側は黒で埋めます。",
+    cropExportOutputSize: "切り出し画像のサイズは {width} × {height} px です。",
     cropExportCurrent: "表示中の画像から出力", cropExportBatch: "一括推論して出力",
     cropExportAnnotations: "現在のアノテーションの {count} 領域。",
     cropExportSuggestions: "チェック済みの候補の {count} 領域。",
@@ -948,7 +956,10 @@
       : t("cropExportBatchMode");
     $("cropExportCurrent").disabled = busy || state.loading || state.saving || !count;
     $("cropExportBatch").disabled = busy || state.loading || state.saving || !total || !batchEnabled;
-    $("cropExportFolder").disabled = $("cropExportBrowse").disabled = busy;
+    $("cropExportFolder").disabled = $("cropExportBrowse").disabled = $("cropExportSizeMode").disabled = busy;
+    const fixedSize = $("cropExportSizeMode").value === "fixed";
+    $("cropExportSizeFields").classList.toggle("hidden", !fixedSize);
+    $("cropExportWidth").disabled = $("cropExportHeight").disabled = busy || !fixedSize;
     const lines = [];
     if (error) {
       lines.push(`${t("error")}: ${error}`);
@@ -960,6 +971,10 @@
     } else if (result) {
       const key = result.crops === 1 ? "cropExportDoneOne" : result.crops ? "cropExportDone" : "cropExportEmpty";
       lines.push(t(key).replace("{crops}", result.crops));
+      if (result.crops && result.crop_size) {
+        const [width, height] = result.crop_size;
+        lines.push(t("cropExportOutputSize").replace("{width}", width).replace("{height}", height));
+      }
     }
     if (result?.skipped) {
       lines.push(t("cropExportSkipped").replace("{skipped}", result.skipped));
@@ -979,6 +994,12 @@
       field.reportValidity();
       return;
     }
+    let crop_size = null;
+    if ($("cropExportSizeMode").value === "fixed") {
+      const width = $("cropExportWidth"), height = $("cropExportHeight");
+      if (!width.reportValidity() || !height.reportValidity()) return;
+      crop_size = [width.valueAsNumber, height.valueAsNumber];
+    }
     Object.assign(cropExport, {busy: true, result: null, error: ""});
     renderCropExport();
     try {
@@ -986,7 +1007,7 @@
         const folder = state.folder;
         const request = predictionRequest();
         if (!await preparePrediction(request)) return;
-        const started = await api("/labels/infer-crops", {...request, folder, destination});
+        const started = await api("/labels/infer-crops", {...request, folder, destination, crop_size});
         while (true) {
           await new Promise(resolve => setTimeout(resolve, 1000));
           const result = await api("/labels/prediction", {project: request.project, id: started.id});
@@ -996,7 +1017,7 @@
           renderCropExport();
         }
       } else {
-        cropExport.result = await api("/labels/export-crops", {image: state.path, shapes: cropShapes(), destination});
+        cropExport.result = await api("/labels/export-crops", {image: state.path, shapes: cropShapes(), destination, crop_size});
       }
     } catch (error) {
       cropExport.error = error.message;
@@ -1014,6 +1035,7 @@
     $("cropExportDialog").showModal();
   };
   $("closeCropExport").onclick = () => $("cropExportDialog").close();
+  $("cropExportSizeMode").onchange = renderCropExport;
   $("cropExportBrowse").onclick = async () => {
     try {
       const selected = await api("/browse", {kind: "folder"});

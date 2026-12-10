@@ -14,6 +14,12 @@ aside .path,aside .project-list button small{white-space:nowrap;text-overflow:el
  .project-entry .project-open{flex:1;min-width:0;margin:0}
  .project-entry .project-delete{width:auto;align-self:center;margin:0;color:#efa59d}
  .project-entry .project-delete:hover{border-color:#a56a66;background:#503332}
+ .class-folder-row{display:grid;grid-template-columns:minmax(110px,1fr) minmax(160px,3fr) auto auto;gap:8px;align-items:end;margin:8px 0}
+ .class-folder-row label{margin:0;min-width:0}.class-folder-row input{display:block;margin-top:4px}
+ .class-training-group{margin:14px 0;padding:14px;border:1px solid var(--border);border-radius:6px;min-width:0}
+ .class-training-group legend{padding:0 6px;font-weight:600}
+ .class-training-group p{margin:0 0 8px}
+ @media(max-width:700px){.class-folder-row{grid-template-columns:1fr auto auto}.class-folder-label{grid-column:1/-1}}
  body.light .project-entry .project-delete{color:#9a3932}
  body.light .project-entry .project-delete:hover{background:#fbe1de}
  #projectDeleteDialog{width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:20px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px}
@@ -128,6 +134,7 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <button class="btn primary icon-btn" data-page="images"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-arrow"/></svg><span data-i="continueImages">Continue to images</span></button>
 </section>
 <section id="images" class="hidden"><h1 data-i="stepImages">Images</h1>
+<div id="classFolderOption" class="card hidden"><h2 data-i="classFolderTitle">Class folders</h2><button class="btn primary" id="openClassFolders" data-i="classFolderTrain">Train from class folders</button></div>
 <div class="card"><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-images"/></svg><span data-i="importImages">Import images</span></h2><p data-i="unifiedImportHelp">Copy source images into this workspace. Originals are unchanged. Classification imports are ready to assign immediately.</p><label for="importSource" data-i="importSource">Source image folder</label><div class="row"><div><input id="importSource"></div><button class="btn browse" data-target="importSource" data-kind="folder" data-i="browse">Browse…</button></div><div class="toolbar"><button class="btn primary" id="importImages" data-i="importImages">Import images</button><button class="btn" id="openProjectImages" data-i="continueReview">Open images / continue review</button></div></div>
 <div id="cropInputOption" class="card hidden"><h2 data-i="optionalCrops">Optional: classify detected parts</h2><p data-i="optionalCropsHelp">Use a detection checkpoint to crop parts instead of classifying whole images. Crops enter the same review explorer.</p><button class="btn" data-page="crops" data-i="generate">Generate crops</button></div>
 </section>
@@ -238,6 +245,18 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <label for="cropExportFolder" data-i="cropExportFolder">Export folder</label>
 <div class="row"><div><input id="cropExportFolder" required></div><button class="btn" id="cropExportBrowse" data-i="browse">Browse…</button></div>
 <p class="small" data-i="cropExportHelp">Each export creates a new subfolder with PNG crops grouped by label.</p>
+<label for="cropExportSizeMode" data-i="cropExportSize">Crop size</label>
+<select id="cropExportSizeMode">
+<option value="fit" data-i="cropExportFit">Fit to region</option>
+<option value="fixed" data-i="cropExportFixed">Fixed size</option>
+</select>
+<div id="cropExportSizeFields" class="hidden">
+<div class="crop-export-dimensions">
+<div><label for="cropExportWidth" data-i="cropExportWidth">Width (px)</label><input type="number" id="cropExportWidth" min="1" step="1" value="224" required></div>
+<div><label for="cropExportHeight" data-i="cropExportHeight">Height (px)</label><input type="number" id="cropExportHeight" min="1" step="1" value="224" required></div>
+</div>
+<p class="small" data-i="cropExportFixedHelp">Crops are centered on each region. Black padding fills areas outside the image.</p>
+</div>
 <div class="crop-export-option">
 <button class="btn" id="cropExportCurrent" aria-describedby="cropExportCurrentDetails" data-i="cropExportCurrent">Export current image</button>
 <p class="small" id="cropExportCurrentDetails"></p>
@@ -260,13 +279,37 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <div class="grid"><div><label for="classTrainPercent" data-i="trainPercent">Train %</label><input id="classTrainPercent" type="number" min=".01" max="99.99" step=".01" value="80" required></div><div><label for="classValPercent" data-i="valPercent">Validation %</label><input id="classValPercent" type="number" min=".01" max="99.99" step=".01" value="20" required></div><div><label for="classTestPercent" data-i="testPercent">Test %</label><input id="classTestPercent" type="number" min="0" max="99.99" step=".01" value="0" required></div></div><p class="small" data-i="classSplitHelp">Every class needs a distinct source image in each nonzero split. Percentages must total 100%.</p><button class="btn primary" data-i="createDataset">Create dataset</button></form></div></section>
 <section id="training" class="hidden"><h1 data-i="training">Train model</h1><div class="card"><p data-i="trainHelp">Choose a YOLO dataset YAML for detection/pose or a classification dataset folder containing train and val. The run is stored in the open project.</p><form id="trainForm">
 <label for="device" data-i="device">Device</label><select id="device"><option value="0">GPU 0 (CUDA)</option><option value="cpu">CPU</option></select>
-<label for="trainSourceMode" data-i="trainSourceMode">Training images</label><select id="trainSourceMode"><option value="labeled" data-i="sourceLabeled">Labeled image folder</option><option value="reviewed" data-i="sourceReviewed">Assigned images in this workspace</option><option value="prepared" data-i="sourcePrepared">Existing YOLO dataset</option></select>
+<label for="trainSourceMode" data-i="trainSourceMode">Training images</label><select id="trainSourceMode"><option value="labeled" data-i="sourceLabeled">Labeled image folder</option><option value="folders" data-i="sourceClassFolders" disabled>One folder per class</option><option value="reviewed" data-i="sourceReviewed">Assigned images in this workspace</option><option value="prepared" data-i="sourcePrepared">Existing YOLO dataset</option></select>
 <p id="reviewedInputs" class="hidden" data-i="reviewedTrainHelp">Assigned images from completed batches are prepared automatically. Unassigned and discarded images are excluded. Each source stays in one split.</p>
+<fieldset id="classFolderInputs" class="class-training-group hidden" disabled>
+<legend data-i="classFolderTitle">Class folders</legend>
+<p class="small" data-i="classFolderHelp">Give each class a label and choose its image folder. Images in subfolders are included.</p>
+<div id="classFolderRows"></div>
+<button type="button" class="btn" id="addClassFolder" data-i="addClassFolder">Add class</button>
+</fieldset>
+<template id="classFolderRow"><div class="class-folder-row">
+<label class="class-folder-label"><span data-i="className">Class label</span><input class="class-folder-name" required maxlength="60" pattern="[A-Za-z0-9_\-]+"></label>
+<label><span data-i="classImageFolder">Image folder</span><input class="class-folder-path" required></label>
+<button type="button" class="btn class-folder-browse" data-i="browse">Browse…</button>
+<button type="button" class="btn class-folder-remove" data-i="removeClassFolder">Remove</button>
+</div></template>
 <div id="preparedInputs" class="hidden"><label data-i="datasetPath">Dataset path</label><div class="row"><div><input id="trainDataset" disabled required></div><button type="button" class="btn browse" data-target="trainDataset" data-kind="file" id="datasetBrowse" data-i="browse">Browse…</button></div></div>
 <div id="labeledInputs"><label for="trainSource" data-i="trainSource">Labeled image folder</label><div class="row"><div><input id="trainSource" required></div><button type="button" class="btn browse" data-target="trainSource" data-kind="folder" data-i="browse">Browse…</button><button type="button" class="btn" id="scanLabels" data-i="scanLabels">Find classes</button></div><p class="small" id="labelSummary" data-i="directHelp">Saved annotations are prepared automatically. Unlabeled images are excluded.</p>
 <div class="grid"><div><label for="trainClasses" data-i="classes">Classes (comma separated)</label><input id="trainClasses" value="item" required></div><div id="trainKeypointField"><label for="trainKeypoints" data-i="keypoints">Keypoints per instance</label><input id="trainKeypoints" type="number" min="1" value="1" required></div></div>
 <details><summary data-i="advancedTiling">Advanced: image tiling</summary><div class="grid"><div><label for="trainTile" data-i="tile">Optional tile size in pixels</label><input id="trainTile" type="number" min="1" placeholder="1920"></div><div><label for="trainOverlap" data-i="overlap">Tile overlap fraction</label><input id="trainOverlap" type="number" min="0" max=".99" step=".01" value=".2" required></div></div></details></div>
-<div id="splitInputs"><div class="grid"><div><label for="trainPercent" data-i="trainPercent">Train %</label><input id="trainPercent" type="number" min="0.01" max="99.99" step="0.01" value="80" required></div><div><label for="valPercent" data-i="valPercent">Validation %</label><input id="valPercent" type="number" min="0.01" max="99.99" step="0.01" value="20" required></div><div><label for="testPercent" data-i="testPercent">Test %</label><input id="testPercent" type="number" min="0" max="99.99" step="0.01" value="0" required></div></div><p class="small" data-i="directSplitHelp">Splits must total 100%. Test is held out and not evaluated automatically. Splitting happens before slicing.</p></div>
+<div id="splitInputs"><div class="grid"><div><label for="trainPercent" data-i="trainPercent">Train %</label><input id="trainPercent" type="number" min="0.01" max="99.99" step="0.01" value="80" required></div><div><label for="valPercent" data-i="valPercent">Validation %</label><input id="valPercent" type="number" min="0.01" max="99.99" step="0.01" value="20" required></div><div><label for="testPercent" data-i="testPercent">Test %</label><input id="testPercent" type="number" min="0" max="99.99" step="0.01" value="0" required></div></div><p class="small" id="trainSplitHelp" data-i="directSplitHelp">Splits must total 100%. Test is held out and not evaluated automatically. Splitting happens before slicing.</p></div>
+<fieldset id="classAugmentation" class="class-training-group hidden" disabled>
+<legend data-i="classAugmentation">Data augmentation</legend>
+<label for="classAugPolicy" data-i="classAugPolicy">Automatic policy</label>
+<select id="classAugPolicy"><option value="randaugment">RandAugment</option><option value="autoaugment">AutoAugment</option><option value="augmix">AugMix</option><option value="off" data-i="classAugOff">Off</option></select>
+<div class="grid">
+<div><label for="classAugHorizontal" data-i="classAugHorizontal">Horizontal flip chance (%)</label><input id="classAugHorizontal" type="number" min="0" max="100" value="50" required></div>
+<div><label for="classAugVertical" data-i="classAugVertical">Vertical flip chance (%)</label><input id="classAugVertical" type="number" min="0" max="100" value="0" required></div>
+<div><label for="classAugErasing" data-i="classAugErasing">Random erasing chance (%)</label><input id="classAugErasing" type="number" min="0" max="100" value="40" required></div>
+<div><label for="classAugCrop" data-i="classAugCrop">Random crop strength (%)</label><input id="classAugCrop" type="number" min="0" max="100" value="50" required></div>
+<div id="classAugColorField" class="hidden"><label for="classAugColor" data-i="classAugColor">Color jitter strength (%)</label><input id="classAugColor" type="number" min="0" max="100" value="0" required disabled></div>
+</div>
+</fieldset>
 <div class="grid"><div><label for="modelVersion" data-i="modelVersion">YOLO version</label><select id="modelVersion"><option value="yolov8">YOLOv8</option><option value="yolo11">YOLO11</option><option value="yolo26" selected>YOLO26</option></select></div><div><label for="modelSize" data-i="modelSize">YOLO model size</label><select id="modelSize"><option value="n">n · Nano</option><option value="s">s · Small</option><option value="m">m · Medium</option><option value="l">l · Large</option><option value="x">x · Extra large</option></select></div></div>
 <label data-i="modelPath">Model name or local checkpoint (.pt)</label><div class="row"><div><input id="trainModel" value="yolo26n.pt" required></div><button type="button" class="btn browse" data-target="trainModel" data-kind="file" data-i="browse">Browse…</button></div><p class="small" data-i="weightsHelp">Pretrained names download weights if needed. Use trusted checkpoint files only.</p>
 <div class="grid"><div><label data-i="epochs">Epochs</label><input id="epochs" type="number" min="1" value="50"></div><div><label data-i="imageSize">Image size</label><input id="imgsz" type="number" min="32" max="4096" value="640"></div><div><label data-i="batch">Batch size</label><input id="batch" type="number" min="1" max="128" value="2"></div></div><p class="warning" data-i="vram">VRAM use depends on model, image size and batch size. Start small; a warning cannot guarantee that training will fit.</p><p id="risk" class="warning"></p><p id="trainingStatus" role="status"></p><button class="btn primary" id="startTraining" data-i="startTraining">Start training</button></form></div>
@@ -311,6 +354,22 @@ text.en.modelVersion="YOLO version";text.ja.modelVersion="YOLO バージョン";
 text.en.modelSize="YOLO model size";text.ja.modelSize="YOLO モデルサイズ";
 Object.assign(text.en,{labelToTrain:"Train labeled images",trainSourceMode:"Training images",sourceLabeled:"Labeled image folder",sourcePrepared:"Existing YOLO dataset",trainSource:"Labeled image folder",scanLabels:"Find classes",directHelp:"Saved annotations are prepared automatically. Unlabeled images are excluded.",directSplitHelp:"Splits must total 100%. Each nonzero split needs at least one source image. Test is held out and not evaluated automatically. Splitting happens before slicing.",trainPercent:"Train %",valPercent:"Validation %",testPercent:"Test %",summaryImages:"saved annotations",saveBeforeTrain:"Save or undo annotation changes before training.",trainHelp:"Choose labeled images or an existing dataset, then select a model. Runs are stored in the open project."});
 Object.assign(text.ja,{labelToTrain:"ラベル付き画像から学習",trainSourceMode:"学習データ",sourceLabeled:"ラベル付き画像フォルダー",sourcePrepared:"既存の YOLO データセット",trainSource:"ラベル付き画像フォルダー",scanLabels:"クラスを検出",directHelp:"保存済みラベルを自動で準備します。未ラベル画像は含まれません。",directSplitHelp:"分割割合の合計は 100% にし、0% 以外の各グループに元画像を 1 枚以上用意してください。テスト用画像は学習・検証から除外され、自動評価は行いません。スライス前に分割します。",trainPercent:"学習 %",valPercent:"検証 %",testPercent:"テスト %",summaryImages:"件の保存済みラベル",saveBeforeTrain:"学習前にラベル変更を保存または元に戻してください。",trainHelp:"ラベル付き画像または既存データセットとモデルを選択してください。学習履歴はプロジェクトに保存されます。"});
+Object.assign(text.en,{
+  classFolderTitle:"Class folders", classFolderTrain:"Train from class folders", sourceClassFolders:"One folder per class",
+  classFolderHelp:"Give each class a label and choose its image folder. Images in subfolders are included.",
+  classImageFolder:"Image folder", addClassFolder:"Add class", removeClassFolder:"Remove",
+  classAugmentation:"Data augmentation", classAugPolicy:"Automatic policy", classAugOff:"Off",
+  classAugHorizontal:"Horizontal flip chance (%)", classAugVertical:"Vertical flip chance (%)",
+  classAugErasing:"Random erasing chance (%)", classAugCrop:"Random crop strength (%)", classAugColor:"Color jitter strength (%)"
+});
+Object.assign(text.ja,{
+  classFolderTitle:"クラス別フォルダー", classFolderTrain:"クラス別フォルダーから学習", sourceClassFolders:"クラスごとにフォルダーを指定",
+  classFolderHelp:"クラス名を入力し、対応する画像フォルダーを選択してください。サブフォルダー内の画像も対象です。",
+  classImageFolder:"画像フォルダー", addClassFolder:"クラスを追加", removeClassFolder:"削除",
+  classAugmentation:"データ拡張", classAugPolicy:"自動拡張ポリシー", classAugOff:"オフ",
+  classAugHorizontal:"水平反転の確率 (%)", classAugVertical:"垂直反転の確率 (%)",
+  classAugErasing:"ランダム消去の確率 (%)", classAugCrop:"ランダム切り出しの強さ (%)", classAugColor:"色変化の強さ (%)"
+});
 Object.assign(text.en,{newProject:"Create a project",newProjectHelp:"Choose a parent folder and a project name. Images and training runs stay inside the project.",projectParent:"Parent folder",projectName:"Project name",createProject:"Create project",project:"Open project",importImages:"Import images",importHelp:"Copy images from a folder into the open project's images folder, preserving subfolders. Originals are unchanged.",importSource:"Source image folder",openProjectImages:"Open image explorer",importedImages:"images imported"});
 Object.assign(text.ja,{newProject:"新規プロジェクト",newProjectHelp:"保存先の親フォルダーとプロジェクト名を選択します。画像と学習履歴はプロジェクト内に保存されます。",projectParent:"保存先の親フォルダー",projectName:"プロジェクト名",createProject:"プロジェクトを作成",project:"プロジェクトを開く",importImages:"画像を取り込む",importHelp:"フォルダー内の画像をサブフォルダー構成のままプロジェクトにコピーします。元画像は変更されません。",importSource:"取り込み元画像フォルダー",openProjectImages:"画像エクスプローラーを開く",importedImages:"枚の画像を取り込みました"});
 Object.assign(text.en,{cropMethod:"Inference method",cropYolo:"YOLO (whole image)",cropSahi:"SAHI (sliced image + whole image)",cropSahiHelp:"SAHI merges overlapping detections before cropping. Larger slices can use more GPU memory.",sliceWidth:"Slice width (px)",sliceHeight:"Slice height (px)",overlapWidth:"Horizontal overlap",overlapHeight:"Vertical overlap"});
@@ -461,6 +520,7 @@ function setScope(parent,workflow,available,runs,entry){
   $("tileTask").value=$("trainTask").value==="pose"?"pose":"detect";
   $("tileStatus").textContent="";
   $("trainSourceMode").value=$("trainTask").value==="classify"?"reviewed":"labeled";
+  resetClassFolders();
   updateTask();
   $("autoMode").value=$("trainTask").value==="pose"?"pose":"detect";
   if($("autoMode").onchange)$("autoMode").onchange();
@@ -592,11 +652,58 @@ function renderRuns(runs){const body=$("runsBody");body.replaceChildren();$("emp
 async function refreshRuns(){requireProject();const requested=project;const result=await api("/runs",{project:requested});if(project===requested)renderRuns(result.runs)}$("refreshRuns").onclick=()=>perform(refreshRuns);
 $("importRun").onclick=()=>perform(async()=>{requireProject();const selected=await api("/browse",{kind:"folder"});if(!selected.path)return;const r=await api("/runs/import",{project,folder:selected.path});toast(`${t("saved")}: ${r.id}`);await refreshRuns()});
 $("exportForm").onsubmit=e=>{e.preventDefault();perform(async()=>{const requested=project;const data=Object.fromEntries(["source","destination","task","classes","keypoints","tile_size","overlap"].map(id=>[id,$(id).value]));const r=await api("/export",data);if(project!==requested)return;toast(`${t("done")}: ${JSON.stringify(r.counts)}`);$("trainTask").value=data.task;updateTask();$("trainSourceMode").value="prepared";updateSourceMode();$("trainDataset").value=data.destination+"\\dataset.yaml";await navigateTo("training")})};
+function updateClassFolderButtons(){
+  const buttons=$("classFolderRows").querySelectorAll(".class-folder-remove");
+  buttons.forEach(button=>button.disabled=buttons.length<=2);
+}
+function addClassFolder(focus=false){
+  const row=$("classFolderRow").content.firstElementChild.cloneNode(true);
+  const label=row.querySelector(".class-folder-name"), folder=row.querySelector(".class-folder-path");
+  row.querySelectorAll("[data-i]").forEach(node=>node.textContent=t(node.dataset.i));
+  row.querySelector(".class-folder-browse").onclick=()=>perform(async()=>{
+    const selected=await api("/browse",{kind:"folder"});
+    if(selected.path&&row.isConnected)folder.value=selected.path;
+  });
+  row.querySelector(".class-folder-remove").onclick=()=>{
+    row.remove();
+    updateClassFolderButtons();
+    $("addClassFolder").focus();
+  };
+  $("classFolderRows").append(row);
+  if(focus)label.focus();
+}
+function resetClassFolders(){
+  $("classFolderRows").replaceChildren();
+  addClassFolder();addClassFolder();updateClassFolderButtons();
+}
+function updateClassAugmentation(){
+  const enabled=$("trainTask").value==="classify";
+  const customColor=$("classAugPolicy").value==="off";
+  $("classAugmentation").classList.toggle("hidden",!enabled);
+  $("classAugmentation").disabled=!enabled;
+  $("classAugColorField").classList.toggle("hidden",!customColor);
+  $("classAugColor").disabled=!customColor;
+}
+$("addClassFolder").onclick=()=>{addClassFolder(true);updateClassFolderButtons()};
+$("classAugPolicy").onchange=updateClassAugmentation;
+$("openClassFolders").onclick=()=>perform(async()=>{
+  if(await navigateTo("training")){
+    $("trainSourceMode").value="folders";
+    updateSourceMode();
+    $("classFolderRows").querySelector(".class-folder-name").focus();
+  }
+});
+resetClassFolders();
 function updateSourceMode(){
   const mode=$("trainSourceMode").value;
   for(const [id,enabled] of [["labeledInputs",mode==="labeled"],["preparedInputs",mode==="prepared"],["reviewedInputs",mode==="reviewed"],["splitInputs",mode!=="prepared"]]){
     $(id).classList.toggle("hidden",!enabled);$(id).querySelectorAll("input").forEach(el=>el.disabled=!enabled);
   }
+  $("classFolderInputs").classList.toggle("hidden",mode!=="folders");
+  $("classFolderInputs").disabled=mode!=="folders";
+  const help=$("trainSplitHelp");
+  help.dataset.i=$("trainTask").value==="classify"?"classSplitHelp":"directSplitHelp";
+  help.textContent=t(help.dataset.i);
   $("trainKeypointField").classList.toggle("hidden",$("trainTask").value!=="pose");
 }
 $("trainSourceMode").onchange=updateSourceMode;
@@ -609,8 +716,9 @@ function updateTask(){
   const classify=$("trainTask").value==="classify",mode=$("trainSourceMode");
   mode.querySelector('[value="labeled"]').disabled=classify;
   mode.querySelector('[value="reviewed"]').disabled=!classify;
-  if(mode.value!=="prepared")mode.value=classify?"reviewed":"labeled";
-  updateSourceMode();updateModel();
+  mode.querySelector('[value="folders"]').disabled=!classify;
+  if(mode.value!=="prepared"&&(!classify||!["reviewed","folders"].includes(mode.value)))mode.value=classify?"reviewed":"labeled";
+  updateSourceMode();updateClassAugmentation();updateModel();
   if(window.workflowUI)window.workflowUI.render();
 }
 $("trainTask").onchange=()=>perform(async()=>{
@@ -632,6 +740,18 @@ $("trainForm").onsubmit=e=>{e.preventDefault();perform(async()=>{
   const split={train_percent:$("trainPercent").value,val_percent:$("valPercent").value,test_percent:$("testPercent").value};
   if(mode!=="prepared"&&Math.abs(Object.values(split).reduce((sum,value)=>sum+Number(value),0)-100)>.001)throw Error(t("classSplitHelp"));
   if(labeled)data.labeled={source:$("trainSource").value,classes:$("trainClasses").value,keypoints:$("trainKeypoints").value,...split,tile_size:$("trainTile").value,overlap:$("trainOverlap").value};
+  if(mode==="folders"){
+    const folders=Array.from($("classFolderRows").children,row=>({
+      label:row.querySelector(".class-folder-name").value.trim(),
+      folder:row.querySelector(".class-folder-path").value.trim()
+    }));
+    data.class_folders={folders,...split};
+  }
+  if(data.task==="classify"){
+    const policy=$("classAugPolicy").value;
+    data.augmentation={policy,horizontal:$("classAugHorizontal").valueAsNumber,vertical:$("classAugVertical").valueAsNumber,
+      erasing:$("classAugErasing").valueAsNumber,crop:$("classAugCrop").valueAsNumber,color:policy==="off"?$("classAugColor").valueAsNumber:0};
+  }
   if(!confirm(t("confirmTrain")))return;
   scopeBusy=true;$("startTraining").disabled=true;$("trainingStatus").textContent=t("working");
   try{

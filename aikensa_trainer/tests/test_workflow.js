@@ -17,7 +17,7 @@ function workspace(task = "detect") {
       click() {}
     };
   }
-  const ids = ["trainTask", "cropInputOption", "detectionExport", "classificationPrepare", "task",
+  const ids = ["trainTask", "cropInputOption", "classFolderOption", "detectionExport", "classificationPrepare", "task",
     "workflowPath", "workflowHint", "labelFolder", "trainSourceMode", "trainClasses"];
   const elements = Object.fromEntries(ids.map(id => [id, element(id)]));
   elements.trainTask.value = task;
