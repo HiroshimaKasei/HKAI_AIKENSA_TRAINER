@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 from PIL import Image
 
 from aikensa_trainer import processes
-from aikensa_trainer.dataset import export_labelme
+from aikensa_trainer.dataset import export_labelme, original_image
 from aikensa_trainer.labeling import open_image, save_image
 from aikensa_trainer.projects import (create_project, create_tiled_workflow, create_workflow, delete_project,
                                       import_images, list_projects, list_workflows)
@@ -149,6 +149,43 @@ class ProjectTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "metadata"):
             list_workflows(project)
 
+    def test_workflows_reuse_shared_images_with_independent_labels(self):
+        from aikensa_trainer import crops
+        project = create_project(str(self.root), "project")["project"]
+        import_images(project, str(self.source))
+        source = str(Path(project) / "images")
+        detection = create_workflow(project, "detector", "detect", source)
+        pose = create_workflow(project, "endpoints", "pose", source)
+        classifier = create_workflow(project, "whole images", "classify", source)
+        for workspace in (detection, pose, classifier):
+            self.assertEqual(workspace["image_count"], 2)
+        for workspace in (detection, pose):
+            self.assertTrue((Path(workspace["images"]) / "nested" / "two.jpg").is_file())
+            self.assertFalse(list(Path(workspace["images"]).rglob("*.json")))
+        shape = {"label": "part", "shape_type": "rectangle", "points": [[1, 1], [10, 10]]}
+        save_image(str(Path(detection["images"]) / "one.png"), [shape], None)
+        self.assertFalse((Path(pose["images"]) / "one.json").exists())
+        self.assertFalse((Path(source) / "one.json").exists())
+        batches = crops.list_batches(classifier["path"])
+        self.assertEqual(len(batches), 1)
+        self.assertEqual(batches[0]["status"], "completed")
+        self.assertEqual(len(batches[0]["items"]), 2)
+        for item in batches[0]["items"]:
+            self.assertIsNone(item["label"])
+            self.assertTrue(Path(item["source"]).is_file())
+            self.assertTrue((crops.batch_path(classifier["path"], batches[0]["id"]) / item["file"]).is_file())
+
+    def test_failed_shared_import_leaves_no_workspace(self):
+        project = create_project(str(self.root), "project")["project"]
+        for task in ("detect", "pose", "classify"):
+            with self.subTest(task=task), self.assertRaises(ValueError):
+                create_workflow(project, task, task, str(self.root / "missing"))
+        (self.source / "broken.png").write_bytes(b"invalid image")
+        with self.assertRaises(OSError):
+            create_workflow(project, "broken", "classify", str(self.source))
+        self.assertEqual(list_workflows(project), [])
+        self.assertFalse(list((Path(project) / "workflows").iterdir()))
+
     def test_tiled_workspace_preserves_sources_and_groups_labeled_tiles(self):
         project = create_project(str(self.root), "project")["project"]
         small = self.source / "nested" / "two.jpg"
@@ -200,6 +237,62 @@ class ProjectTests(unittest.TestCase):
             create_tiled_workflow(project, str(self.source), "tiles", "pose", 8, 10, 0)
         self.assertEqual(list_workflows(project), [])
         self.assertFalse(list((Path(project) / "workflows").iterdir()))
+
+    def test_import_tiling_stays_in_project_and_preserves_ancestry_in_tasks(self):
+        from aikensa_trainer import crops
+        project = create_project(str(self.root), "project")["project"]
+        before = (self.source / "one.png").read_bytes()
+        result = import_images(project, str(self.source), {"width": 10, "height": 10, "overlap_percent": 0})
+        self.assertEqual((result["count"], result["tile_count"], result["source_count"]), (8, 8, 2))
+        self.assertEqual(list_workflows(project), [])
+        self.assertEqual((self.source / "one.png").read_bytes(), before)
+        images = Path(result["images"])
+        expected = {self.source / "one.png", self.source / "nested" / "two.jpg"}
+        for image in images.iterdir():
+            with Image.open(image) as tile:
+                self.assertEqual(tile.size, (10, 10))
+        self.assertEqual({original_image(p, {}) for p in images.iterdir()}, expected)
+        copied = create_workflow(project, "detector", "detect", str(images))
+        self.assertEqual({original_image(p, {}) for p in Path(copied["images"]).iterdir()}, expected)
+        classifier = create_workflow(project, "classifier", "classify", str(images))
+        items = crops.list_batches(classifier["path"])[0]["items"]
+        self.assertEqual({Path(item["source"]) for item in items}, expected)
+        shape = {"label": "part", "shape_type": "rectangle", "points": [[1, 1], [3, 3]]}
+        for image in Path(copied["images"]).iterdir():
+            save_image(str(image), [shape], None)
+        counts = export_labelme(copied["images"], self.root / "split", "detect", ["part"])
+        self.assertEqual((counts["train"], counts["val"]), (4, 4))
+
+    def test_import_tiling_validation_and_failure_preserve_existing_images(self):
+        project = create_project(str(self.root), "project")["project"]
+        import_images(project, str(self.source))
+        images = Path(project) / "images"
+        before = {str(p.relative_to(images)): p.read_bytes() for p in images.rglob("*") if p.is_file()}
+        for options in ({}, {"width": 0, "height": 10, "overlap_percent": 0},
+                        {"width": 10, "height": 10, "overlap_percent": 100}):
+            with self.assertRaises(ValueError):
+                import_images(project, str(self.source), options)
+        (self.source / "broken.png").write_bytes(b"invalid image")
+        with self.assertRaises(OSError):
+            import_images(project, str(self.source), {"width": 10, "height": 10, "overlap_percent": 0})
+        after = {str(p.relative_to(images)): p.read_bytes() for p in images.rglob("*") if p.is_file()}
+        self.assertEqual(before, after)
+        self.assertFalse((Path(project) / ".aikensa" / "image-tiles.json").exists())
+
+    def test_classification_tiled_import_publishes_reviewable_tiles_with_original_sources(self):
+        from aikensa_trainer import classification, crops
+        project = create_project(str(self.root), "project")["project"]
+        result = classification.import_images(project, str(self.source), {"width": 10, "height": 10, "overlap_percent": 0})
+        self.assertEqual((result["count"], result["tile_count"], result["source_count"]), (8, 8, 2))
+        batch = crops.list_batches(project)[0]
+        self.assertEqual(batch["status"], "completed")
+        self.assertEqual({Path(item["source"]) for item in batch["items"]},
+                         {self.source / "one.png", self.source / "nested" / "two.jpg"})
+        for item in batch["items"]:
+            self.assertIsNone(item["label"])
+            with Image.open(crops.batch_path(project, result["id"]) / item["file"]) as tile:
+                self.assertEqual(tile.size, (10, 10))
+        self.assertEqual(list_workflows(project), [])
 
 
 if __name__ == "__main__":

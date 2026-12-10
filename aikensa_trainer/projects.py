@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -136,13 +137,32 @@ def list_workflows(project):
     return result
 
 
-def create_workflow(project, name, task):
+def create_workflow(project, name, task, source=None):
     root = project_root(project)
     if task not in {"detect", "pose", "classify"}:
         raise ValueError("Select detection, pose, or classification")
     list_workflows(str(root))
     directory = root / "workflows"
     directory.mkdir(exist_ok=True)
+    if source is not None and source != "":
+        # Stage image reuse before publishing the workspace. Failed imports must
+        # not leave a selectable, partially populated training task behind.
+        with tempfile.TemporaryDirectory(prefix=".aikensa-import-", dir=directory) as staging:
+            created = _create_workflow(Path(staging), name, task)
+            destination = directory / created["name"]
+            if destination.exists() or destination.is_symlink():
+                raise ValueError("A workspace with this name already exists")
+            if task == "classify":
+                from aikensa_trainer import classification
+                imported = classification.import_images(created["path"], source)
+            else:
+                imported = import_images(created["path"], source)
+            with IMPORT_LOCK:
+                if destination.exists() or destination.is_symlink():
+                    raise ValueError("A workspace with this name already exists")
+                Path(created["path"]).rename(destination)
+        return {"name": name, "task": task, "path": str(destination),
+                "images": str(destination / "images"), "image_count": imported["count"]}
     with IMPORT_LOCK:
         return _create_workflow(directory, name, task)
 
@@ -222,7 +242,31 @@ def create_tiled_workflow(project, source, name, task, width, height, overlap_pe
             "source_count": len(inputs), "tile_count": len(tiles)}
 
 
-def import_images(project, source):
+@contextmanager
+def tiled_import_source(source, tiling):
+    """Prepare tiles off-workspace; callers publish only a completed import."""
+    if not isinstance(tiling, dict) or set(tiling) != {"width", "height", "overlap_percent"}:
+        raise ValueError("Specify tile width, height and overlap percentage")
+    if not isinstance(source, str) or not source.strip() or not Path(source).expanduser().is_dir():
+        raise ValueError("Choose an existing source image folder")
+    with tempfile.TemporaryDirectory(prefix="aikensa-import-tiles-") as temporary:
+        staging = create_project(temporary, "staging")["project"]
+        result = create_tiled_workflow(staging, source, "tiles", "detect", **tiling)
+        yield result
+
+
+def import_images(project, source, tiling=None):
+    if tiling is not None:
+        root = project_root(project)
+        if isinstance(source, str) and source.strip():
+            source_path = Path(source).expanduser().resolve()
+            destination = (root / "images").resolve()
+            if source_path == destination or source_path in destination.parents or destination in source_path.parents:
+                raise ValueError("Source and project images folder must not overlap")
+        with tiled_import_source(source, tiling) as tiled:
+            result = import_images(project, tiled["images"])
+            result.update(source_count=tiled["source_count"], tile_count=tiled["tile_count"])
+            return result
     root = project_root(project)
     if not isinstance(source, str) or not source.strip():
         raise ValueError("Choose an existing source image folder")
@@ -266,15 +310,36 @@ def import_images(project, source):
                 inputs.append((path, target))
         if not inputs:
             raise ValueError("No supported images found in the selected folder")
-        copied = []
+        # Preserve tile ancestry when shared images are copied into another task.
+        # Otherwise sibling tiles could be assigned to different training splits.
+        manifests, additions = {}, {}
+        for path, target in inputs:
+            original = original_image(path, manifests)
+            if original != path.resolve():
+                additions[target.relative_to(destination).as_posix()] = {"original": str(original)}
+        manifest = root / ".aikensa" / "image-tiles.json"
+        metadata = json.loads(manifest.read_text(encoding="utf-8")) if additions and manifest.exists() else {"tiles": {}}
+        if additions and (not isinstance(metadata, dict) or not isinstance(metadata.get("tiles"), dict)):
+            raise ValueError("Invalid image tile manifest")
+        copied, staged_manifest = [], None
         try:
             for path, target in inputs:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with path.open("rb") as src, target.open("xb") as dst:
                     copied.append(target)
                     shutil.copyfileobj(src, dst)
-        except OSError:
+            if additions:
+                metadata["tiles"].update(additions)
+                manifest.parent.mkdir(exist_ok=True)
+                with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=manifest.parent, delete=False) as stream:
+                    staged_manifest = Path(stream.name)
+                    json.dump(metadata, stream, ensure_ascii=False, indent=2)
+                os.replace(staged_manifest, manifest)
+        except Exception:
             for target in reversed(copied):
                 target.unlink()
             raise
+        finally:
+            if staged_manifest is not None:
+                staged_manifest.unlink(missing_ok=True)
     return {"images": str(destination), "count": len(inputs)}

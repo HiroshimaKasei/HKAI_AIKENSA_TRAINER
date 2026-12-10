@@ -68,6 +68,12 @@ class Handler(BaseHTTPRequestHandler):
             content, content_type = CLASSIFICATION_JS, "text/javascript; charset=utf-8"
         elif self.path == "/workflow.js":
             content, content_type = WORKFLOW_JS, "text/javascript; charset=utf-8"
+        elif self.path == "/training-plan.js":
+            content = Path(__file__).with_name("training-plan.js").read_bytes()
+            content_type = "text/javascript; charset=utf-8"
+        elif self.path == "/ui.css":
+            content = Path(__file__).with_name("ui.css").read_bytes()
+            content_type = "text/css; charset=utf-8"
         elif self.path == "/":
             content, content_type = PAGE, "text/html; charset=utf-8"
         else:
@@ -144,12 +150,12 @@ class Handler(BaseHTTPRequestHandler):
                 project = projects.project_entry(data["project"])
                 body = {"project": project, "workflows": projects.list_workflows(project["path"])}
             elif self.path == "/workflows/create":
-                body = projects.create_workflow(data["project"], data["name"], data["task"])
+                body = projects.create_workflow(data["project"], data["name"], data["task"], data.get("source"))
             elif self.path == "/workflows/tile":
                 body = projects.create_tiled_workflow(data["project"], data["source"], data["name"], data["task"],
                                                       data["width"], data["height"], data["overlap_percent"])
             elif self.path == "/projects/import":
-                body = projects.import_images(data["project"], data["source"])
+                body = projects.import_images(data["project"], data["source"], data.get("tiling"))
             elif self.path == "/settings/load":
                 body = settings.load_settings()
             elif self.path == "/settings/save":
@@ -191,7 +197,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/crops/export":
                 body = crops.export_classification(data["project"], data["batch"], data["destination"])
             elif self.path == "/classification/import":
-                body = classification.import_images(data["project"], data["source"])
+                body = classification.import_images(data["project"], data["source"], data.get("tiling"))
             elif self.path == "/classification/assign":
                 classification.assign(data["project"], data["batch"], data["item"], data["label"])
                 body = {"ok": True}

@@ -1,0 +1,273 @@
+const assert = require("node:assert/strict");
+const {readFileSync} = require("node:fs");
+const {join} = require("node:path");
+const vm = require("node:vm");
+const {test} = require("node:test");
+
+function setup() {
+  const elements = {}, storage = new Map(), calls = {api: [], navigation: [], scopes: [], sourceModes: [], scans: 0, imports: 0, opened: [], toasts: [], batches: []};
+  const element = id => elements[id] ||= {
+    value: "", textContent: "", disabled: false, checked: false, attributes: {}, focused: false,
+    classList: {values: new Set(), contains(name) {return this.values.has(name);},
+      toggle(name, on) {if (on) this.values.add(name); else this.values.delete(name);}},
+    setAttribute(name, value) {this.attributes[name] = value;},
+    focus() {this.focused = true;}
+  };
+  const state = {navigateResult: true, canLeave: true, switchResult: true, failure: null};
+  element("trainSourceMode").value = "labeled";
+  element("workflowName").value = "  Inspection  ";
+  element("workflowTask").value = "detect";
+  element("importTileWidth").valueAsNumber = 1024;
+  element("importTileHeight").valueAsNumber = 1024;
+  element("importTileOverlap").valueAsNumber = 20;
+  element("importImages").onclick = async () => {calls.imports++;};
+  for (const id of ["openProject", "createProject"]) element(id).onclick = async () => {calls.opened.push(id);};
+  const context = {
+    text: {en: {}, ja: {}}, $: element, t: key => key,
+    rootProject: "C:\\project", currentWorkflow: null, workflows: [], scopeReady: true, scopeBusy: false,
+    project: "C:\\project", preferences: {project_parent: "C:\\projects"},
+    localStorage: {getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value)},
+    requireProject() {if (!context.scopeReady) throw Error("needProject");},
+    updateSourceMode() {calls.sourceModes.push(element("trainSourceMode").value);},
+    translate() {}, perform: async action => action(), toast: message => calls.toasts.push(message),
+    async api(path, data) {
+      calls.api.push({path, data});
+      if (state.failure) throw state.failure;
+      if (path === "/projects/import") return {count: 12};
+      if (path === "/classification/import") return {count: 12, id: "tile-batch"};
+      return path === "/workflows/list" ? {workflows: [{name: "Inspection"}]} : {name: "Inspection", task: data.task, path: "C:\\project\\workflows\\Inspection"};
+    },
+    async switchScope(...args) {calls.scopes.push(args); if (state.switchResult) context.currentWorkflow = args[1]; return state.switchResult;},
+    window: {
+      labelEditor: {canLeave: () => state.canLeave},
+      classificationReview: {async refresh(id) {calls.batches.push(id);}},
+      workflowUI: {
+        render() {},
+        async navigate(target) {
+          calls.navigation.push(target);
+          if (state.navigationError) throw state.navigationError;
+          if (target === "training" && element("trainSourceMode").value === "labeled") calls.scans++;
+          return state.navigateResult;
+        }
+      }
+    }
+  };
+  context.navigateTo = target => context.window.workflowUI.navigate(target);
+  vm.runInNewContext(readFileSync(join(__dirname, "..", "training-plan.js"), "utf8"), context);
+  return {element, storage, calls, context, state};
+}
+
+test("handoff goes straight to prepared training without scanning project annotations", async () => {
+  const s = setup();
+  await s.element("handoffButton").onclick();
+  assert.equal(s.element("trainSourceMode").value, "prepared");
+  assert.deepEqual(s.calls.navigation, ["training"]);
+  assert.equal(s.calls.scans, 0);
+  assert.equal(s.element("trainDataset").focused, true);
+});
+
+test("cancelled and failed handoff restore the prior dataset source", async () => {
+  for (const fail of [false, true]) {
+    const s = setup();
+    s.element("trainSourceMode").value = "reviewed";
+    s.state.navigateResult = false;
+    if (fail) s.state.navigationError = Error("unsaved labels");
+    if (fail) await assert.rejects(s.element("handoffButton").onclick(), /unsaved labels/);
+    else await s.element("handoffButton").onclick();
+    assert.equal(s.element("trainSourceMode").value, "reviewed");
+    assert.deepEqual(s.calls.sourceModes, ["prepared", "reviewed"]);
+    assert.equal(s.element("trainDataset").focused, false);
+  }
+});
+
+test("model tasks reuse project images and keypoints default to both ends", async () => {
+  for (const task of ["detect", "pose", "classify"]) {
+    const s = setup();
+    s.element("workflowTask").value = task;
+    await s.element("createWorkflow").onclick();
+    const request = s.calls.api[0];
+    assert.equal(request.path, "/workflows/create");
+    assert.equal(request.data.task, task);
+    assert.equal(request.data.source, "C:\\project\\images");
+    assert.equal(request.data.name, "Inspection");
+    assert.deepEqual(s.calls.navigation, ["review"]);
+    assert.equal(s.context.scopeBusy, false);
+    if (task === "pose") assert.equal(s.element("trainKeypoints").value, "2");
+  }
+});
+
+test("part classification starts with crops rather than importing whole images", async () => {
+  const s = setup();
+  s.element("workflowTask").value = "crops";
+  await s.element("createWorkflow").onclick();
+  assert.equal(s.calls.api[0].data.task, "classify");
+  assert.equal(s.calls.api[0].data.source, "");
+  assert.equal(s.element("cropSource").value, "C:\\project\\images");
+  assert.deepEqual(s.calls.navigation, ["crops"]);
+});
+
+test("failed task creation releases busy state and preserves the task name", async () => {
+  const s = setup();
+  s.state.failure = Error("No supported images");
+  await assert.rejects(s.element("createWorkflow").onclick(), /No supported images/);
+  assert.equal(s.context.scopeBusy, false);
+  assert.equal(s.element("createWorkflow").disabled, false);
+  assert.equal(s.element("workflowName").value, "  Inspection  ");
+  assert.equal(s.calls.scopes.length, 0);
+});
+
+test("source image action switches out of a task and respects cancelled scope changes", async () => {
+  for (const allow of [true, false]) {
+    const s = setup();
+    s.context.currentWorkflow = {task: "pose"};
+    s.state.switchResult = allow;
+    await s.element("sharedImagesButton").onclick();
+    assert.equal(s.calls.scopes[0][0], "C:\\project");
+    assert.equal(s.calls.scopes[0][1], null);
+    assert.deepEqual(s.calls.navigation, allow ? ["images"] : []);
+  }
+});
+
+test("workflow mode is saved per project and only exposes the relevant setup", () => {
+  const s = setup();
+  s.element("singleMode").onclick();
+  assert.equal(s.storage.get("aikensa-training-mode:C:\\project"), "single");
+  assert.equal(s.element("singleMode").attributes["aria-pressed"], "true");
+  assert.equal(s.element("multiTaskSetup").classList.contains("hidden"), true);
+  assert.equal(s.element("singleOverview").classList.contains("hidden"), false);
+  s.context.rootProject = "C:\\another";
+  s.context.window.workflowUI.render();
+  assert.equal(s.element("multiMode").attributes["aria-pressed"], "true");
+  s.context.rootProject = "C:\\project";
+  s.context.window.workflowUI.render();
+  assert.equal(s.element("singleMode").attributes["aria-pressed"], "true");
+});
+
+test("shared root import always imports source images even when the root task is classification", async () => {
+  const s = setup();
+  s.element("trainTask").value = "classify";
+  s.element("importSource").value = "C:\\incoming";
+  await s.element("importImages").onclick();
+  assert.equal(s.calls.imports, 0);
+  assert.equal(s.calls.api[0].path, "/projects/import");
+  assert.equal(s.calls.api[0].data.project, "C:\\project");
+  assert.equal(s.calls.api[0].data.source, "C:\\incoming");
+  assert.deepEqual(s.calls.navigation, ["dashboard"]);
+  assert.equal(s.context.scopeBusy, false);
+  assert.equal(s.element("importImages").disabled, false);
+});
+
+test("task imports and single-mode imports retain their existing import handler", async () => {
+  for (const single of [true, false]) {
+    const s = setup();
+    if (single) s.element("singleMode").onclick();
+    else s.context.currentWorkflow = {task: "classify"};
+    await s.element("importImages").onclick();
+    assert.equal(s.calls.imports, 1);
+    assert.equal(s.calls.api.length, 0);
+    assert.deepEqual(s.calls.navigation, []);
+  }
+});
+
+test("opening and creating a project return to training setup after the existing action", async () => {
+  for (const id of ["openProject", "createProject"]) {
+    const s = setup();
+    await s.element(id).onclick();
+    assert.deepEqual(s.calls.opened, [id]);
+    assert.deepEqual(s.calls.navigation, ["dashboard"]);
+  }
+});
+
+test("Single selected before opening a project stays selected through the new-project fallback", async () => {
+  const s = setup();
+  s.context.rootProject = "";
+  s.context.scopeReady = false;
+  s.element("singleMode").onclick();
+  assert.equal(s.storage.get("aikensa-training-mode:new"), "single");
+  s.context.rootProject = "C:\\newly-opened";
+  s.context.scopeReady = true;
+  await s.element("openProject").onclick();
+  assert.equal(s.element("singleMode").attributes["aria-pressed"], "true");
+  assert.equal(s.element("singleOverview").classList.contains("hidden"), false);
+  assert.equal(s.element("multiTaskSetup").classList.contains("hidden"), true);
+});
+
+test("project choices expose only the selected form and focus its input", () => {
+  const s = setup();
+  assert.equal(s.element("createProjectLocation").textContent, "C:\\projects");
+  for (const choice of ["Open", "Create"]) {
+    s.element(`choose${choice}Project`).onclick();
+    for (const other of ["Open", "Create"]) {
+      assert.equal(s.element(`choose${other}Project`).attributes["aria-pressed"], String(choice === other));
+      assert.equal(s.element(`${other.toLowerCase()}ProjectPanel`).classList.contains("hidden"), choice !== other);
+    }
+    assert.equal(s.element(choice === "Create" ? "projectName" : "project").focused, true);
+  }
+});
+
+test("tiling settings are optional and the import action reflects the selection", () => {
+  const s = setup();
+  for (const enabled of [false, true, false]) {
+    s.element("importTileEnabled").checked = enabled;
+    s.element("importTileEnabled").onchange();
+    assert.equal(s.element("importTileOptions").classList.contains("hidden"), !enabled);
+    assert.equal(s.element("importTileOptions").disabled, !enabled);
+    assert.equal(s.element("importTileEnabled").attributes["aria-expanded"], String(enabled));
+    assert.equal(s.element("importImages").textContent, enabled ? "importTiles" : "importImages");
+  }
+});
+
+test("invalid tile dimensions and overlap do not start an import", async () => {
+  for (const [field, value] of [["Width", 0], ["Width", 1.5], ["Height", -1], ["Height", NaN], ["Overlap", -1], ["Overlap", 100], ["Overlap", Infinity]]) {
+    const s = setup();
+    s.element("importTileEnabled").checked = true;
+    s.element(`importTile${field}`).valueAsNumber = value;
+    await assert.rejects(s.element("importImages").onclick(), /invalidImportTiles/);
+    assert.equal(s.calls.api.length, 0);
+    assert.equal(s.context.scopeBusy, false);
+    assert.equal(s.element("imageImportStatus").textContent, "invalidImportTiles");
+  }
+});
+
+test("shared tiled import sends settings to the current project then returns to setup", async () => {
+  const s = setup();
+  s.element("importTileEnabled").checked = true;
+  s.element("importSource").value = "C:\\large-images";
+  s.element("importTileWidth").valueAsNumber = 2048;
+  s.element("importTileOverlap").valueAsNumber = 0;
+  await s.element("importImages").onclick();
+  assert.equal(s.calls.api[0].path, "/projects/import");
+  assert.equal(s.calls.api[0].data.project, "C:\\project");
+  assert.equal(s.calls.api[0].data.source, "C:\\large-images");
+  assert.deepEqual(JSON.parse(JSON.stringify(s.calls.api[0].data.tiling)), {width: 2048, height: 1024, overlap_percent: 0});
+  assert.deepEqual(s.calls.navigation, ["dashboard"]);
+  assert.equal(s.element("imageImportStatus").textContent, "12 importedImages");
+});
+
+test("classification tiles import into the active task and open their review batch", async () => {
+  const s = setup();
+  s.context.currentWorkflow = {task: "classify"};
+  s.context.project = "C:\\project\\workflows\\classifier";
+  s.element("trainTask").value = "classify";
+  s.element("importTileEnabled").checked = true;
+  await s.element("importImages").onclick();
+  assert.equal(s.calls.api[0].path, "/classification/import");
+  assert.equal(s.calls.api[0].data.project, "C:\\project\\workflows\\classifier");
+  assert.equal(s.calls.api[0].data.tiling.width, 1024);
+  assert.deepEqual(s.calls.batches, ["tile-batch"]);
+  assert.deepEqual(s.calls.navigation, ["review"]);
+  assert.equal(s.calls.imports, 0);
+});
+
+test("failed tile imports leave settings available for retry and show an inline error", async () => {
+  const s = setup();
+  s.element("importTileEnabled").checked = true;
+  s.state.failure = Error("Unreadable image");
+  await assert.rejects(s.element("importImages").onclick(), /Unreadable image/);
+  assert.equal(s.context.scopeBusy, false);
+  assert.equal(s.element("importImages").disabled, false);
+  assert.equal(s.element("importTileEnabled").disabled, false);
+  assert.equal(s.element("importTileOptions").disabled, false);
+  assert.equal(s.element("imageImportStatus").textContent, "error: Unreadable image");
+  assert.deepEqual(s.calls.navigation, []);
+});

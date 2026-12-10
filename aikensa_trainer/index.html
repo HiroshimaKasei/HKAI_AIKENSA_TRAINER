@@ -73,7 +73,7 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
   #appClose{padding-inline:7px}
   #appClose span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
-</style></head>
+</style><link rel="stylesheet" href="/ui.css"></head>
 <body>
 <svg class="app-icon-library" aria-hidden="true">
 <symbol id="app-icon-project" viewBox="0 0 24 24"><path d="M3 7h7l2 2h9v10H3z"/><path d="M3 7V5h7l2 2h7v2"/></symbol>
@@ -105,37 +105,29 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <button type="button" data-page="training"><span class="step-icon"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-train"/></svg></span><span data-i="stepTrain">Train</span></button>
 <button type="button" data-page="results"><span class="step-icon"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-results"/></svg></span><span data-i="stepResults">Results</span></button>
 </nav><p id="workflowHint" class="muted" role="status"></p>
-<section id="dashboard"><h1 data-i="stepProject">Project &amp; task</h1>
-<div class="grid dashboard-grid"><div class="card"><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-create"/></svg><span data-i="newProject">Create a project</span></h2><p data-i="newProjectHelp">Projects are created in the location configured in Settings.</p><div class="row"><div><label for="projectName" data-i="projectName">Project name</label><input id="projectName"></div><button class="btn primary" id="createProject" data-i="createProject">Create project</button><button class="btn" id="projectSettings" data-i="settings">Settings</button></div></div>
-<div class="card"><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-project"/></svg><span data-i="project">Open project</span></h2><p data-i="projectHelp">Choose an existing folder. Runs and crop batches are stored inside it.</p><div class="row"><div><label for="project" data-i="projectFolder">Project folder</label><input id="project" placeholder="C:\Projects\MyProject"></div><button class="btn browse" data-target="project" data-kind="folder" data-i="browse">Browse…</button><button class="btn" id="openProject" data-i="open">Open</button></div><p class="path" id="projectStatus"></p></div>
+<section id="dashboard"><h1 data-i="stepProject">Project &amp; task</h1><p class="workflow-eyebrow" data-i="trainingApproach">TRAINING WORKFLOW</p>
+<div class="training-mode-grid" role="group" data-ui-aria="trainingApproach">
+<button type="button" class="training-mode-card" id="multiMode" aria-pressed="true"><span class="workflow-eyebrow">01</span><strong data-i="multiTitle">Multi AI training</strong><span data-i="multiDescription">One source dataset. Multiple models in one project.</span></button>
+<button type="button" class="training-mode-card" id="singleMode" aria-pressed="false"><span class="workflow-eyebrow">02</span><strong data-i="singleTitle">Single AI training</strong><span data-i="singleDescription">Receive a prepared dataset and train one model.</span></button>
 </div>
-<div class="card"><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-layers"/></svg><span data-i="workflows">Task workspaces</span></h2><p data-i="workflowHelp">Select a workspace in the explorer, or create one below. All tasks follow the same steps; their images, labels and runs stay separate.</p><div class="row"><div><label for="workflowName" data-i="workflowName">New workspace name</label><input id="workflowName"></div><div><label for="workflowTask" data-i="task">Task</label><select id="workflowTask"><option value="detect" data-i="detect">Detection</option><option value="pose" data-i="pose">Pose / keypoints</option><option value="classify" data-i="classify">Classification</option></select></div><button class="btn primary" id="createWorkflow" data-i="createWorkflow">Create workspace</button></div></div>
-<div class="card tile-card" id="tileSetup">
-<h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-tiles"/></svg><span data-i="tileImages">Tile images</span></h2>
-<p data-i="tileHelp">Split an image or folder into tiles and open them for annotation in a new workspace.</p>
-<form id="tileForm">
-<fieldset id="tileFields" disabled>
-<label for="tileSource" data-i="tileSource">Source image or folder</label>
-<div class="row"><div><input id="tileSource" required></div><button type="button" class="btn browse" data-target="tileSource" data-kind="file" data-i="tileBrowseImage">Browse image…</button><button type="button" class="btn browse" data-target="tileSource" data-kind="folder" data-i="tileBrowseFolder">Browse folder…</button></div>
-<div class="tile-dimensions">
-<div><label for="tileWidth" data-i="tileWidth">Tile width (px)</label><input type="number" id="tileWidth" value="1024" min="1" required></div>
-<div><label for="tileHeight" data-i="tileHeight">Tile height (px)</label><input type="number" id="tileHeight" value="1024" min="1" required></div>
-<div><label for="tileOverlap" data-i="tileOverlap">Overlap (%)</label><input type="number" id="tileOverlap" value="20" min="0" max="99.9" step="0.1" required></div>
+<div class="card project-access">
+<h2 data-i="chooseProject">Choose a project</h2><p data-i="chooseProjectHelp">Start a new project or continue an existing one.</p>
+<div class="project-choice" role="group" data-ui-aria="chooseProject">
+<button type="button" id="chooseCreateProject" aria-pressed="true" aria-controls="createProjectPanel"><strong data-i="newProject">Create a project</strong><span data-i="createChoiceHelp">Start with a new project name.</span></button>
+<button type="button" id="chooseOpenProject" aria-pressed="false" aria-controls="openProjectPanel"><strong data-i="openExistingProject">Open existing project</strong><span data-i="openChoiceHelp">Continue from a saved project folder.</span></button>
 </div>
-<div class="tile-workspace">
-<div><label for="tileName" data-i="workflowName">New workspace name</label><input id="tileName" required></div>
-<div><label for="tileTask" data-i="task">Task</label><select id="tileTask"><option value="detect" data-i="detect">Detection</option><option value="pose" data-i="pose">Pose / keypoints</option></select></div>
+<div id="createProjectPanel" class="project-action-panel"><h3 data-i="newProject">Create a project</h3><label for="projectName" data-i="projectName">Project name</label><input id="projectName" autocomplete="off"><div class="project-location"><span data-i="projectSaveLocation">Save location</span><span id="createProjectLocation" class="path"></span><button type="button" class="btn" id="projectSettings" data-i="changeLocation">Change location</button></div><button class="btn primary" id="createProject" data-i="createProject">Create project</button></div>
+<div id="openProjectPanel" class="project-action-panel hidden"><h3 data-i="openExistingProject">Open existing project</h3><p data-i="openProjectHelp">Select the project folder you previously created, or choose a project in the sidebar.</p><label for="project" data-i="projectFolder">Project folder</label><div class="row"><div><input id="project" placeholder="C:\Projects\MyProject"></div><button class="btn browse" data-target="project" data-kind="folder" data-i="browse">Browse…</button></div><div class="toolbar"><button class="btn primary" id="openProject" data-i="openExistingProject">Open existing project</button></div><p class="path" id="projectStatus"></p></div>
 </div>
-<div class="toolbar"><button type="submit" class="btn primary icon-btn" id="tileSubmit"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-tiles"/></svg><span data-i="tileCreate">Create tiles and annotate</span></button></div>
-</fieldset>
-<p id="tileStatus" role="status" class="small"></p>
-</form>
-</div>
-<button class="btn primary icon-btn" data-page="images"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-arrow"/></svg><span data-i="continueImages">Continue to images</span></button>
+<div class="card workflow-overview" id="multiOverview"><h2 data-i="multiPlan">One project, connected tasks</h2><p data-i="multiHelp">Import source images once into the project, then create a task below. Each task gets its own image copy, annotations and training runs.</p><div class="workflow-route"><span class="route-step" data-i="sharedImages">Source images</span><span aria-hidden="true">→</span><span class="route-step" data-i="keypointRoute">Both-end keypoints / detection / classification</span></div><p class="small" data-i="cropRoute">For part classification: train a detector → generate crops → assign classes → train a classifier. Cropping uses the detector; it is not a separate training job.</p><button class="btn" id="sharedImagesButton" data-i="manageShared">Open project source images</button></div>
+<div class="card workflow-overview hidden" id="singleOverview"><h2 data-i="handoffTitle">Prepared dataset → train → results</h2><p data-i="handoffHelp">Open or create a project to save your run. Choose the task in the sidebar, then select the dataset supplied for training: a YOLO YAML for detection/keypoints, or a train/val folder for classification.</p><button class="btn primary" id="handoffButton" data-i="openHandoff">Set up handoff training</button></div>
+
+<div class="card" id="multiTaskSetup"><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-layers"/></svg><span data-i="workflows">Task workspaces</span></h2><p data-i="workflowHelp">Select a workspace in the explorer, or create one below. All tasks follow the same steps; their images, labels and runs stay separate.</p><div class="row"><div><label for="workflowName" data-i="workflowName">New workspace name</label><input id="workflowName"></div><div><label for="workflowTask" data-i="task">Task</label><select id="workflowTask"><option value="detect" data-i="detect">Detection</option><option value="pose" data-i="endKeypoints">Both-end keypoints</option><option value="classify" data-i="wholeClassification">Whole-image classification</option><option value="crops" data-i="partClassification">Detection crops → classification</option></select></div><button class="btn primary" id="createWorkflow" data-i="createWorkflow">Create workspace</button></div></div>
+<button id="setupContinueImages" class="btn primary icon-btn" data-page="images"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-arrow"/></svg><span data-i="continueImages">Continue to images</span></button>
 </section>
 <section id="images" class="hidden"><h1 data-i="stepImages">Images</h1>
 <div id="classFolderOption" class="card hidden"><h2 data-i="classFolderTitle">Class folders</h2><button class="btn primary" id="openClassFolders" data-i="classFolderTrain">Train from class folders</button></div>
-<div class="card"><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-images"/></svg><span data-i="importImages">Import images</span></h2><p data-i="unifiedImportHelp">Copy source images into this workspace. Originals are unchanged. Classification imports are ready to assign immediately.</p><label for="importSource" data-i="importSource">Source image folder</label><div class="row"><div><input id="importSource"></div><button class="btn browse" data-target="importSource" data-kind="folder" data-i="browse">Browse…</button></div><div class="toolbar"><button class="btn primary" id="importImages" data-i="importImages">Import images</button><button class="btn" id="openProjectImages" data-i="continueReview">Open images / continue review</button></div></div>
+<div class="card"><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-images"/></svg><span data-i="importImages">Import images</span></h2><p data-i="unifiedImportHelp">Copy source images into this workspace. Originals are unchanged. Classification imports are ready to assign immediately.</p><label for="importSource" data-i="importSource">Source image folder</label><div class="row"><div><input id="importSource"></div><button class="btn browse" data-target="importSource" data-kind="folder" data-i="browse">Browse…</button></div><div class="import-tiling"><label class="tiling-toggle" for="importTileEnabled"><input type="checkbox" id="importTileEnabled" aria-controls="importTileOptions" aria-expanded="false"><span data-i="tileOnImport">Split large images into tiles</span><span class="optional-label" data-i="optional">Optional</span></label><p class="small" data-i="tileImportHelp">Import smaller tiles instead of full-size images. Original files stay unchanged.</p><fieldset id="importTileOptions" class="hidden" disabled><legend data-i="tileSettings">Tile settings</legend><div class="tile-dimensions"><div><label for="importTileWidth" data-i="tileWidth">Tile width (px)</label><input type="number" id="importTileWidth" min="1" step="1" value="1024" required></div><div><label for="importTileHeight" data-i="tileHeight">Tile height (px)</label><input type="number" id="importTileHeight" min="1" step="1" value="1024" required></div><div><label for="importTileOverlap" data-i="tileOverlap">Overlap (%)</label><input type="number" id="importTileOverlap" min="0" max="99.9" step="0.1" value="20" required></div></div><p class="small" data-i="tileImportDetail">Tiles are saved in this project or task. Tiles from the same original stay together when splitting training and validation data.</p></fieldset></div><div class="toolbar"><button class="btn primary" id="importImages" data-i="importImages">Import images</button><button class="btn" id="openProjectImages" data-i="continueReview">Open images / continue review</button></div><p id="imageImportStatus" class="small" role="status" aria-live="polite"></p></div>
 <div id="cropInputOption" class="card hidden"><h2 data-i="optionalCrops">Optional: classify detected parts</h2><p data-i="optionalCropsHelp">Use a detection checkpoint to crop parts instead of classifying whole images. Crops enter the same review explorer.</p><button class="btn" data-page="crops" data-i="generate">Generate crops</button></div>
 </section>
 <section id="results" class="hidden"><h1 data-i="stepResults">Results</h1>
@@ -499,7 +491,7 @@ function requireProject(){if(!project||!scopeReady)throw Error(t("needProject"))
 function navigateTo(page){return window.workflowUI.navigate(page)}
 document.querySelectorAll("[data-page]").forEach(button=>button.onclick=()=>perform(()=>navigateTo(button.dataset.page)));
 document.querySelectorAll(".browse").forEach(button=>button.onclick=()=>perform(async()=>{let kind=button.dataset.kind;let out=await api("/browse",{kind:kind==="parent"?"folder":kind});if(!out.path)return;if(kind==="parent"){let name=prompt(t("chooseName"));if(!name)return;if(!/^[A-Za-z0-9_-]+$/.test(name))throw Error("Use letters, numbers, underscores, or hyphens");out.path=out.path.replace(/[\\\/]+$/,"")+"\\"+name}$(button.dataset.target).value=out.path}));
-function renderWorkflows(){const select=$("workflowSelect");select.replaceChildren();const legacy=document.createElement("option");legacy.value="";legacy.textContent=scopeReady?t("legacyWorkflow"):t("workflowSelectFirst");select.append(legacy);for(const workflow of workflows){const option=document.createElement("option");option.value=workflow.path;option.textContent=`${workflow.name} · ${t(workflow.task)}`;select.append(option)}select.value=currentWorkflow?currentWorkflow.path:"";select.disabled=!scopeReady;$("createWorkflow").disabled=!scopeReady;$("tileFields").disabled=!scopeReady;$("workflowPath").textContent=scopeReady?project:"";$("activeScope").textContent=scopeReady?`${rootProject.replace(/[\\\/]+$/,"").split(/[\\\/]/).pop()} · ${currentWorkflow?currentWorkflow.name:t("legacyWorkflow")}`:"";$("activeScope").title=scopeReady?project:"";if(window.workflowUI)window.workflowUI.render()}
+function renderWorkflows(){const select=$("workflowSelect");select.replaceChildren();const legacy=document.createElement("option");legacy.value="";legacy.textContent=scopeReady?t("legacyWorkflow"):t("workflowSelectFirst");select.append(legacy);for(const workflow of workflows){const option=document.createElement("option");option.value=workflow.path;option.textContent=`${workflow.name} · ${t(workflow.task)}`;select.append(option)}select.value=currentWorkflow?currentWorkflow.path:"";select.disabled=!scopeReady;$("createWorkflow").disabled=!scopeReady;$("workflowPath").textContent=scopeReady?project:"";$("activeScope").textContent=scopeReady?`${rootProject.replace(/[\\\/]+$/,"").split(/[\\\/]/).pop()} · ${currentWorkflow?currentWorkflow.name:t("legacyWorkflow")}`:"";$("activeScope").title=scopeReady?project:"";if(window.workflowUI)window.workflowUI.render()}
 let scopeBusy=false;
 function setScope(parent,workflow,available,runs,entry){
   const next=workflow?workflow.path:parent;
@@ -516,9 +508,6 @@ function setScope(parent,workflow,available,runs,entry){
   $("labelSummary").textContent=t("directHelp");labelScanResult=null;
   $("trainSource").value=next?next.replace(/[\\\/]+$/,"")+"\\images":"";$("cropSource").value="";
   $("trainTask").value=workflow?workflow.task:localStorage.getItem(`aikensa-task:${next}`)||"detect";
-  $("tileSource").value=$("trainSource").value;
-  $("tileTask").value=$("trainTask").value==="pose"?"pose":"detect";
-  $("tileStatus").textContent="";
   $("trainSourceMode").value=$("trainTask").value==="classify"?"reviewed":"labeled";
   resetClassFolders();
   updateTask();
@@ -603,31 +592,6 @@ $("confirmProjectDelete").onclick=async()=>{
 };
 $("workflowSelect").onchange=()=>perform(async()=>{const selected=workflows.find(item=>item.path===$("workflowSelect").value)||null;try{await switchScope(rootProject,selected,workflows)}finally{renderWorkflows()}});
 $("createWorkflow").onclick=()=>perform(async()=>{requireProject();if(scopeBusy)return;if(window.labelEditor&&!window.labelEditor.canLeave())return;const created=await api("/workflows/create",{project:rootProject,name:$("workflowName").value,task:$("workflowTask").value});const result=await api("/workflows/list",{project:rootProject});await switchScope(rootProject,created,result.workflows,false);$("workflowName").value=""});
-$("tileForm").onsubmit=event=>{
-  event.preventDefault();
-  perform(async()=>{
-    requireProject();
-    if(scopeBusy||!window.labelEditor.canLeave())return;
-    const parent=rootProject;
-    const request={project:parent,source:$("tileSource").value,name:$("tileName").value.trim(),
-      task:$("tileTask").value,width:$("tileWidth").valueAsNumber,height:$("tileHeight").valueAsNumber,
-      overlap_percent:$("tileOverlap").valueAsNumber};
-    let created,available;
-    scopeBusy=true;$("tileSubmit").disabled=true;$("tileStatus").textContent=t("tileWorking");
-    try{
-      created=await api("/workflows/tile",request);
-      available=(await api("/workflows/list",{project:parent})).workflows;
-    }catch(error){
-      $("tileStatus").textContent=`${t("error")}: ${error.message}`;
-      throw error;
-    }finally{scopeBusy=false;$("tileSubmit").disabled=false}
-    if(await switchScope(parent,created,available,false)){
-      $("tileName").value="";
-      toast(t("tileDone").replace("{tiles}",created.tile_count).replace("{sources}",created.source_count));
-      await navigateTo("review");
-    }
-  });
-};
 $("refreshProjects").onclick=()=>perform(refreshProjectExplorer);
 $("openProject").onclick=()=>perform(()=>openProject($("project").value.trim()));
 $("projectSettings").onclick=()=>perform(()=>navigateTo("settings"));
@@ -784,4 +748,4 @@ window.addEventListener("DOMContentLoaded",()=>{
   if(rootProject)perform(async()=>{const result=await api("/workflows/list",{project:rootProject});const selected=result.workflows.find(item=>item.path.toLocaleLowerCase()===project.toLocaleLowerCase())||null;const missing=project.toLocaleLowerCase()!==rootProject.toLocaleLowerCase()&&!selected;await switchScope(result.project.path,selected,result.workflows,false,result.project);if(missing)toast(t("workflowMissing"))});
 });
 setInterval(()=>{if(scopeReady&&!scopeBusy&&!$("results").classList.contains("hidden"))perform(refreshRuns)},10000);
-</script><script src="/labeling.js"></script><script src="/classification.js"></script><script src="/workflow.js"></script></body></html>
+</script><script src="/labeling.js"></script><script src="/classification.js"></script><script src="/workflow.js"></script><script src="/training-plan.js"></script></body></html>

@@ -12,7 +12,7 @@ from PIL import Image
 
 from aikensa_trainer import crops
 from aikensa_trainer.dataset import IMAGE_SUFFIXES, original_image
-from aikensa_trainer.projects import RESERVED_NAMES
+from aikensa_trainer.projects import RESERVED_NAMES, tiled_import_source
 from aikensa_trainer.training import project_root
 
 
@@ -29,7 +29,18 @@ def assign(project, batch, item, label):
     crops.assign(project, batch, item, label)
 
 
-def import_images(project, source):
+def import_images(project, source, tiling=None, *, _source_label=None):
+    if tiling is not None:
+        root = project_root(project)
+        if isinstance(source, str) and source.strip():
+            source_path = Path(source).expanduser().resolve()
+            storage = (root / ".aikensa").resolve()
+            if source_path == storage or storage in source_path.parents:
+                raise ValueError("Choose a folder outside the workspace storage")
+        with tiled_import_source(source, tiling) as tiled:
+            result = import_images(project, tiled["images"], _source_label=str(Path(source).expanduser().resolve()))
+            result.update(source_count=tiled["source_count"], tile_count=tiled["tile_count"])
+            return result
     root = project_root(project)
     if not isinstance(source, str) or not source.strip():
         raise ValueError("Choose an image folder to import")
@@ -48,14 +59,14 @@ def import_images(project, source):
     directory = root / ".aikensa" / "crops" / batch
     directory.mkdir(parents=True)
     try:
-        items = []
+        items, manifests = [], {}
         for i, image in enumerate(images):
             with Image.open(image) as opened:
                 opened.verify()
             name = f"image_{i:08d}{image.suffix.lower()}"
             shutil.copy2(image, directory / name)
-            items.append({"file": name, "source": str(image.resolve()), "label": None})
-        data = {"id": batch, "source": str(source), "method": "import",
+            items.append({"file": name, "source": str(original_image(image, manifests)), "label": None})
+        data = {"id": batch, "source": _source_label or str(source), "method": "import",
                 "status": "completed", "items": items}
         (directory / "batch.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
     except Exception:

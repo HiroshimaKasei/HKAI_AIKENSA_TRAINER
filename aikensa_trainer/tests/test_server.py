@@ -180,6 +180,24 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(json.loads(body)["count"], 1)
                 self.assertTrue((Path(new_project) / "images" / "part.png").is_file())
+                status, body = post("/workflows/create", {"project": new_project, "name": "shared detector",
+                                                          "task": "detect", "source": str(Path(new_project) / "images")}, headers)
+                self.assertEqual(status, 200)
+                shared = json.loads(body)
+                self.assertEqual(shared["image_count"], 1)
+                self.assertTrue((Path(shared["images"]) / "part.png").is_file())
+                tiling = {"width": 10, "height": 10, "overlap_percent": 0}
+                status, body = post("/projects/import", {"project": workflow["path"], "source": str(incoming),
+                                                         "tiling": tiling}, headers)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body)["tile_count"], 4)
+                status, body = post("/classification/import", {"project": workflow["path"], "source": str(incoming),
+                                                               "tiling": tiling}, headers)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body)["count"], 4)
+                status, body = post("/projects/import", {"project": workflow["path"], "source": str(incoming),
+                                                         "tiling": {**tiling, "width": 0}}, headers)
+                self.assertEqual(status, 400)
                 status, body = post("/classification/import", {"project": new_project, "source": str(incoming)}, headers)
                 self.assertEqual(status, 200)
                 class_batch = json.loads(body)["id"]
