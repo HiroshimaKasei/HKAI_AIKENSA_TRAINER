@@ -5,3 +5,5 @@
 *.py[cod]
 **/.aikensa/
 /ref/
+# Pretrained YOLO weights downloaded by the training runtime.
+/yolo*.pt
