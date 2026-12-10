@@ -1,14 +1,16 @@
-"""Produce model suggestions without changing image annotations."""
+"""Run annotation inference and crop export without changing image annotations."""
 
 import json
 import math
 import os
 import sys
+import time
 import traceback
 from pathlib import Path
 
 from PIL import Image
 
+from aikensa_trainer.label_crops import CropExport, open_source
 from aikensa_trainer.labeling import _validate_shapes
 from aikensa_trainer.worker import local_yolo_settings, write_job
 
@@ -125,6 +127,80 @@ def load_promptable_yoloe(checkpoint):
     return model
 
 
+def load_yolo_model(job, directory):
+    mode = job["mode"]
+    if mode not in {"world", "yoloe-text"}:
+        from ultralytics import YOLO
+
+        model = YOLO(job["model"], task=mode)
+        if model.task != mode:
+            raise ValueError(f"Selected model task is {model.task}, not {mode}")
+        return model
+
+    from ultralytics import YOLOWorld, settings
+
+    cache = directory.parent.parent / "models"
+    settings.update({"weights_dir": str(cache)})
+    descriptions = [job["prompt"].strip()]
+    if mode == "world":
+        model = YOLOWorld(job["model"])
+        model.set_classes(descriptions)
+        return model
+
+    model = load_promptable_yoloe(job["model"])
+    model.to("cuda:0" if job["device"] == "0" else "cpu")
+    cache.mkdir(parents=True, exist_ok=True)
+    previous = Path.cwd()
+    try:
+        # MobileCLIP downloads into cwd; change it only inside this worker.
+        os.chdir(cache)
+        model.set_classes(descriptions)
+    finally:
+        os.chdir(previous)
+    return model
+
+
+def predict_yolo(model, image, job):
+    mode = job["mode"]
+    confidence = job["confidence"]
+    result = model.predict(image, conf=confidence, device=job["device"], verbose=False)[0]
+    kind = "pose" if mode == "pose" else "detect"
+    suggestions, warnings = yolo_suggestions(result, kind, *image.size, confidence)
+    if mode in {"world", "yoloe-text"}:
+        for candidate in suggestions:
+            candidate["label"] = job["label"].strip()
+    return suggestions, warnings
+
+
+def export_folder(directory, path, job):
+    sources = json.loads((directory / "images.json").read_text(encoding="utf-8"))
+    model = load_yolo_model(job, directory)
+    export = CropExport(Path(job["export_parent"]))
+    last_update = time.monotonic()
+    for number, source in enumerate(sources, start=1):
+        try:
+            image = open_source(source)
+        except (OSError, ValueError, Image.DecompressionBombError) as exc:
+            job["skipped"] += 1
+            print(f"Skipped {source}: {exc}", flush=True)
+            if len(job["failures"]) < 3:
+                job["failures"].append(f"{Path(source).name}: {exc}")
+        else:
+            with image:
+                suggestions, warnings = predict_yolo(model, image, job)
+                for warning in warnings:
+                    print(f"{source}: {warning}", flush=True)
+                try:
+                    export.write_image(source, image, suggestions)
+                finally:
+                    job.update(export.result())
+        job["processed"] = number
+        now = time.monotonic()
+        if now - last_update >= 1:
+            write_job(path, job)
+            last_update = now
+
+
 def main(run_dir):
     directory = Path(run_dir).resolve()
     path = directory / "job.json"
@@ -133,12 +209,28 @@ def main(run_dir):
         job["status"] = "running"
         write_job(path, job)
         local_yolo_settings(directory)
-        from ultralytics import SAM, YOLO
 
-        with Image.open(job["image"]) as source:
-            if source.getexif().get(274, 1) != 1:
-                raise ValueError("Normalize the image EXIF orientation before labeling")
-            image = source.convert("RGB")
+        if "export_parent" in job:
+            export_folder(directory, path, job)
+        else:
+            job["suggestions"], job["warnings"] = suggest(directory, job)
+        job["status"] = "completed"
+    except Exception as exc:
+        job["status"] = "failed"
+        if "out of memory" in str(exc).lower() and job.get("device") == "0":
+            job["error_code"] = "gpu_oom"
+            job["error"] = ("GPU out of memory. Close other GPU applications, use a smaller model "
+                            f"or select CPU. {type(exc).__name__}: {exc}")
+        else:
+            job["error"] = f"{type(exc).__name__}: {exc}"
+        traceback.print_exc()
+    write_job(path, job)
+
+
+def suggest(directory, job):
+    from ultralytics import SAM
+
+    with open_source(job["image"]) as image:
         width, height = image.size
         mode = job["mode"]
         if mode == "sam-refine":
@@ -156,29 +248,6 @@ def main(run_dir):
             result = model.predict(image, points=[points], labels=[labels],
                                    device=job["device"], verbose=False)[0]
             suggestions, warnings = sam_suggestions(result, mode, job["label"], width, height)
-        elif mode in {"world", "yoloe-text"}:
-            from ultralytics import YOLOWorld, settings
-
-            cache = directory.parent.parent / "models"
-            settings.update({"weights_dir": str(cache)})
-            if mode == "yoloe-text":
-                model = load_promptable_yoloe(job["model"])
-                model.to("cuda:0" if job["device"] == "0" else "cpu")
-                cache.mkdir(parents=True, exist_ok=True)
-                previous = Path.cwd()
-                try:
-                    # MobileCLIP downloads into cwd; change it only inside this worker.
-                    os.chdir(cache)
-                    model.set_classes([job["prompt"].strip()])
-                finally:
-                    os.chdir(previous)
-            else:
-                model = YOLOWorld(job["model"])
-                model.set_classes([job["prompt"].strip()])
-            result = model.predict(image, conf=job["confidence"], device=job["device"], verbose=False)[0]
-            suggestions, warnings = yolo_suggestions(result, "detect", width, height, job["confidence"])
-            for candidate in suggestions:
-                candidate["label"] = job["label"].strip()
         elif mode == "visual":
             import numpy as np
             backend = job.get("visual_backend") or "yoloe"
@@ -211,24 +280,8 @@ def main(run_dir):
                             warnings.append(f"Box {index + 1}: SAM returned no mask")
                         suggestions.extend(found)
         else:
-            model = YOLO(job["model"], task=mode)
-            if model.task != mode:
-                raise ValueError(f"Selected model task is {model.task}, not {mode}")
-            result = model.predict(image, conf=job["confidence"], device=job["device"], verbose=False)[0]
-            suggestions, warnings = yolo_suggestions(result, mode, width, height, job["confidence"])
-        job["suggestions"] = suggestions
-        job["warnings"] = warnings
-        job["status"] = "completed"
-    except Exception as exc:
-        job["status"] = "failed"
-        if "out of memory" in str(exc).lower() and job.get("device") == "0":
-            job["error_code"] = "gpu_oom"
-            job["error"] = ("GPU out of memory. Close other GPU applications, use a smaller model "
-                            f"or select CPU. {type(exc).__name__}: {exc}")
-        else:
-            job["error"] = f"{type(exc).__name__}: {exc}"
-        traceback.print_exc()
-    write_job(path, job)
+            return predict_yolo(load_yolo_model(job, directory), image, job)
+        return suggestions, warnings
 
 
 if __name__ == "__main__":

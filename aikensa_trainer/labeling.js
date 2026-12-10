@@ -117,13 +117,36 @@
     labelSaveNext: "Save & next", labelFolderOptions: "Folder options", labelAssistTab: "Assist",
     labelModelSetup: "Model setup", labelShortcuts: "Help & shortcuts",
     labelShortcutHelp: "Ctrl+S: save · Ctrl+Enter: save & next · A/D: previous/next · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest. Tool shortcuts do not run while typing.",
-    labelLastSaved: "Saved. This is the last image in this folder.", labelSavedFiles: "with saved labels"
+    labelLastSaved: "Saved. This is the last image in this folder.", labelSavedFiles: "with saved labels",
+    labelCropExport: "Export crops", cropExportFolder: "Export folder", cropExportLocation: "Export location",
+    cropExportHelp: "Each export creates a new subfolder with PNG crops grouped by label.",
+    cropExportCurrent: "Export current image", cropExportBatch: "Run batch inference and export",
+    cropExportAnnotations: "Current annotations ({count})",
+    cropExportSuggestions: "Checked suggestions ({count})",
+    cropExportNoRegions: "Draw an annotation or use Suggest labels to get regions to crop.",
+    cropExportBatchScope: "All {count} images in the open explorer folder · {method}",
+    cropExportBatchMode: "Select a detection or text-prompt method in Assist to run a batch.",
+    cropExportStarting: "Starting export…", cropExportWorking: "Processed {processed} / {total} images · {crops} crops",
+    cropExportDone: "Exported {crops} crops.", cropExportDoneOne: "Exported 1 crop.", cropExportEmpty: "No crop regions found.",
+    cropExportSkipped: "{skipped} images skipped.", cropExportClose: "Close"
   });
   Object.assign(text.ja, {
     labelSaveNext: "保存して次へ", labelFolderOptions: "フォルダー設定", labelAssistTab: "ラベル補助",
     labelModelSetup: "モデル設定", labelShortcuts: "ヘルプ・ショートカット",
     labelShortcutHelp: "Ctrl+S：保存 · Ctrl+Enter：保存して次へ · A/D：前へ/次へ · V：選択 · B：矩形 · R：SAM 矩形 · P：点 · L：直線 · E：見本の矩形 · F：全体表示 · G：候補生成。文字入力中はツールのキー操作を無効にします。",
-    labelLastSaved: "保存しました。このフォルダーの最後の画像です。", labelSavedFiles: "枚に保存済みラベル"
+    labelLastSaved: "保存しました。このフォルダーの最後の画像です。", labelSavedFiles: "枚に保存済みラベル",
+    labelCropExport: "切り出し出力", cropExportFolder: "出力先フォルダー", cropExportLocation: "出力先",
+    cropExportHelp: "出力ごとに新しいサブフォルダーを作成し、ラベル別に PNG を保存します。",
+    cropExportCurrent: "表示中の画像から出力", cropExportBatch: "一括推論して出力",
+    cropExportAnnotations: "現在のアノテーションの {count} 領域。",
+    cropExportSuggestions: "チェック済みの候補の {count} 領域。",
+    cropExportNoRegions: "アノテーションを描くか、ラベル候補を生成してください。",
+    cropExportBatchScope: "エクスプローラーで開いているフォルダーの {count} 枚 · {method}",
+    cropExportBatchMode: "一括推論するには、ラベル補助で物体検出かテキストプロンプトを選択してください。",
+    cropExportStarting: "出力を開始しています…", cropExportWorking: "{processed} / {total} 枚を処理済み · 切り出し {crops} 件",
+    cropExportDone: "{crops} 件の切り出し画像を出力しました。", cropExportDoneOne: "1 件の切り出し画像を出力しました。",
+    cropExportEmpty: "切り出し対象の領域がありません。",
+    cropExportSkipped: "{skipped} 枚をスキップしました。", cropExportClose: "閉じる"
   });
   translate();
 
@@ -153,6 +176,11 @@
   const dirty = () => JSON.stringify(state.shapes) !== state.saved || state.draft.length > 0 || state.suggestions.length > 0;
   const canLeave = () => !state.loading && !state.saving && (!dirty() || confirm(t("labelUnsaved")));
   const imageEntries = () => state.entries.filter(item => !item.directory);
+  const checkedSuggestions = () => state.suggestions.filter((_, index) => !state.excludedSuggestions.has(index));
+  const cropShapes = () => (state.suggestions.length ? checkedSuggestions() : state.shapes)
+    .filter(shape => ["rectangle", "polygon", "circle"].includes(shape.shape_type));
+  const batchCropModes = new Set(["detect", "world", "yoloe-text"]);
+  const cropExport = {busy: false, result: null, error: ""};
   const pointDistance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const samPointMode = mode => ["sam-box", "sam-polygon"].includes(mode);
   const boxTools = new Set(["rectangle", "reference", "sam-refine"]);
@@ -220,6 +248,7 @@
     $("labelPrevious").disabled = busy || current <= 0;
     $("labelNext").disabled = busy || current < 0 || current === entries.length - 1;
     $("autoAccept").disabled = $("autoDiscard").disabled = busy || !state.suggestions.length;
+    $("openCropExport").disabled = !cropExport.busy && (busy || !entries.length);
     $("labelApply").disabled = busy || state.selected < 0;
     $("labelShapes").inert = busy;
   }
@@ -826,12 +855,7 @@
     if (state.loading || state.saving) return;
     state.samPoints = []; draw(); status();
   };
-  async function predictLabels() {
-    showInspector(true);
-    if (state.loading || state.saving) return;
-    if (!state.image) throw Error(t("labelNeedImage"));
-    if (state.suggestions.length) throw Error(t("autoReview"));
-    if (state.draft.length || state.gesture) throw Error(t("labelDraft"));
+  function predictionRequest() {
     const mode = $("autoMode").value, backend = $("visualBackend").value;
     const refine = mode === "sam-refine";
     if (["world", "yoloe-text"].includes(mode) && !$("autoPrompt").value.trim()) throw Error(t("textPromptNeeded"));
@@ -839,39 +863,51 @@
     if (refine && !state.roughBox) throw Error(t("samRefineNeeded"));
     if (mode === "visual" && !state.referenceBox) throw Error(t("visualNeeded"));
     requireProject();
-    const imagePath = state.path, activeProject = project;
     const {sam, yoloe} = modelFamilies(mode, backend);
     const samModel = $("samModel").value || $("samLocalModel").value;
     const yoloeModel = $("yoloeModel").value || $("yoloeLocalModel").value;
     const model = yoloe ? yoloeModel : sam ? samModel : $("autoModel").value;
-    const request = {project: activeProject, image: imagePath, model,
+    return {project, image: state.path, model,
       mode, device: $("autoDevice").value, confidence: $("autoConfidence").value,
       points: state.samPoints.map(point => point.position), point_labels: state.samPoints.map(point => point.label),
       box: refine ? state.roughBox : state.referenceBox, prompt: $("autoPrompt").value.trim(),
       label: $("labelClass").value.trim(), visual_backend: backend,
       visual_output: $("visualOutput").value, sam_model: mode === "visual" && backend === "yoloe-sam" ? samModel : null};
-    const largeSam = /(?:_l|_b|_h)\.pt$/i.test(samModel);
+  }
+
+  async function preparePrediction(request) {
+    $("autoGpuWarning").textContent = "";
+    await prepareSelectedModels();
+    if (request.device !== "0") return true;
+    const gpuInfo = await api("/gpu", {});
+    if (!gpuInfo.available) throw Error(gpuInfo.message);
+    const {sam} = modelFamilies(request.mode, request.visual_backend);
+    const largeSam = /(?:_l|_b|_h)\.pt$/i.test(request.sam_model || request.model);
+    const threshold = sam ? (largeSam ? 5000 : 3000) : 2000;
+    if (gpuInfo.free_mib >= threshold) return true;
+    const warning = t("lowVram").replace("{free}", gpuInfo.free_mib);
+    $("autoGpuWarning").textContent = warning;
+    return confirm(warning);
+  }
+
+  async function predictLabels() {
+    showInspector(true);
+    if (state.loading || state.saving) return;
+    if (!state.image) throw Error(t("labelNeedImage"));
+    if (state.suggestions.length) throw Error(t("autoReview"));
+    if (state.draft.length || state.gesture) throw Error(t("labelDraft"));
+    const request = predictionRequest();
+    const refine = request.mode === "sam-refine";
     state.loading = true; state.refining = refine;
     status(); $("autoPredict").disabled = true;
     $("autoState").textContent = t(refine ? "samRefining" : "autoRunning");
     try {
-      $("autoGpuWarning").textContent = "";
-      await prepareSelectedModels();
-      if (request.device === "0") {
-        const gpuInfo = await api("/gpu", {});
-        if (!gpuInfo.available) throw Error(gpuInfo.message);
-        const threshold = sam ? (largeSam ? 5000 : 3000) : 2000;
-        if (gpuInfo.free_mib < threshold) {
-          const warning = t("lowVram").replace("{free}", gpuInfo.free_mib);
-          $("autoGpuWarning").textContent = warning;
-          if (!confirm(warning)) { $("autoState").textContent = ""; return; }
-        }
-      }
+      if (!await preparePrediction(request)) { $("autoState").textContent = ""; return; }
       const started = await api("/labels/predict", request);
       let result;
       for (let attempt = 0; attempt < 900; attempt++) {
         await new Promise(resolve => setTimeout(resolve, 1000));
-        result = await api("/labels/prediction", {project: activeProject, id: started.id});
+        result = await api("/labels/prediction", {project: request.project, id: started.id});
         if (result.status === "failed") throw Error(result.error_code === "gpu_oom" ? `${t("autoGpuOom")}\n${result.error}` : result.error);
         if (result.status === "completed") break;
       }
@@ -899,10 +935,100 @@
     } finally { state.loading = false; state.refining = false; status(); $("autoPredict").disabled = false; }
   }
   $("autoPredict").onclick = () => perform(predictLabels);
+  function renderCropExport() {
+    const {busy, result, error} = cropExport;
+    const count = cropShapes().length, total = imageEntries().length;
+    const mode = $("autoMode");
+    const batchEnabled = batchCropModes.has(mode.value);
+    $("cropExportCurrentDetails").textContent = count || state.suggestions.length
+      ? t(state.suggestions.length ? "cropExportSuggestions" : "cropExportAnnotations").replace("{count}", count)
+      : t("cropExportNoRegions");
+    $("cropExportBatchDetails").textContent = batchEnabled
+      ? t("cropExportBatchScope").replace("{count}", total).replace("{method}", mode.selectedOptions[0].textContent)
+      : t("cropExportBatchMode");
+    $("cropExportCurrent").disabled = busy || state.loading || state.saving || !count;
+    $("cropExportBatch").disabled = busy || state.loading || state.saving || !total || !batchEnabled;
+    $("cropExportFolder").disabled = $("cropExportBrowse").disabled = busy;
+    const lines = [];
+    if (error) {
+      lines.push(`${t("error")}: ${error}`);
+    } else if (busy) {
+      lines.push(result && result.status === "running"
+        ? t("cropExportWorking").replace("{processed}", result.processed)
+          .replace("{total}", result.total).replace("{crops}", result.crops)
+        : t("cropExportStarting"));
+    } else if (result) {
+      const key = result.crops === 1 ? "cropExportDoneOne" : result.crops ? "cropExportDone" : "cropExportEmpty";
+      lines.push(t(key).replace("{crops}", result.crops));
+    }
+    if (result?.skipped) {
+      lines.push(t("cropExportSkipped").replace("{skipped}", result.skipped));
+      lines.push(...result.failures);
+    }
+    $("cropExportStatus").textContent = lines.join("\n");
+    $("cropExportPath").textContent = result?.destination || "";
+    $("cropExportPath").classList.toggle("hidden", !result?.destination);
+  }
+
+  async function runCropExport(batch) {
+    if (cropExport.busy || state.loading || state.saving) return;
+    const field = $("cropExportFolder");
+    const destination = field.value.trim();
+    if (!destination) {
+      field.value = "";
+      field.reportValidity();
+      return;
+    }
+    Object.assign(cropExport, {busy: true, result: null, error: ""});
+    renderCropExport();
+    try {
+      if (batch) {
+        const folder = state.folder;
+        const request = predictionRequest();
+        if (!await preparePrediction(request)) return;
+        const started = await api("/labels/infer-crops", {...request, folder, destination});
+        while (true) {
+          await new Promise(resolve => setTimeout(resolve, 1000));
+          const result = await api("/labels/prediction", {project: request.project, id: started.id});
+          cropExport.result = result;
+          if (result.status === "failed") throw Error(result.error);
+          if (result.status === "completed") break;
+          renderCropExport();
+        }
+      } else {
+        cropExport.result = await api("/labels/export-crops", {image: state.path, shapes: cropShapes(), destination});
+      }
+    } catch (error) {
+      cropExport.error = error.message;
+    } finally {
+      cropExport.busy = false;
+      renderCropExport();
+      status();
+      if (!$("cropExportDialog").open && (cropExport.result || cropExport.error)) {
+        toast($("cropExportStatus").textContent);
+      }
+    }
+  }
+  $("openCropExport").onclick = () => {
+    renderCropExport();
+    $("cropExportDialog").showModal();
+  };
+  $("closeCropExport").onclick = () => $("cropExportDialog").close();
+  $("cropExportBrowse").onclick = async () => {
+    try {
+      const selected = await api("/browse", {kind: "folder"});
+      if (selected.path) $("cropExportFolder").value = selected.path;
+    } catch (error) {
+      $("cropExportStatus").textContent = `${t("error")}: ${error.message}`;
+    }
+  };
+  $("cropExportCurrent").onclick = () => runCropExport(false);
+  $("cropExportBatch").onclick = () => runCropExport(true);
+
   $("autoAccept").onclick = () => perform(async () => {
     if (state.loading || state.saving) return;
     if (!state.suggestions.length) throw Error(t("autoNone"));
-    const selected = state.suggestions.filter((_, index) => !state.excludedSuggestions.has(index));
+    const selected = checkedSuggestions();
     if (!selected.length) throw Error(t("autoSelectOne"));
     state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = [];
     renderSuggestions();
@@ -977,7 +1103,7 @@
     try { finishDraft(); } catch (error) { toast(`${t("error")}: ${error.message}`); }
   });
   window.addEventListener("keydown", event => {
-    if ($("labeling").classList.contains("hidden") || event.isComposing) return;
+    if ($("labeling").classList.contains("hidden") || $("cropExportDialog").open || event.isComposing) return;
     const modified = event.ctrlKey || event.metaKey, key = event.key.toLowerCase();
     if (modified && (key === "s" || key === "enter")) {
       event.preventDefault();
@@ -1001,7 +1127,7 @@
       }
     }
   });
-  window.addEventListener("beforeunload", event => { if (dirty() || state.saving) { event.preventDefault(); event.returnValue = ""; } });
+  window.addEventListener("beforeunload", event => { if (!window.appClosing && (dirty() || state.saving)) { event.preventDefault(); event.returnValue = ""; } });
   new ResizeObserver(resize).observe(canvas.parentElement);
   function translateEditor() {
     [["labelFolder", "labelFolderAria"], ["labelCanvas", "labelCanvasAria"],
@@ -1021,7 +1147,9 @@
     state.recentLabels.clear();
     cleanImage(); renderFiles(); return true;
   }
-  window.labelEditor = {canLeave, hasUnsaved: dirty, openFolder, reset: resetWorkspace, resize, translate: translateEditor};
+  window.labelEditor = {canLeave, hasUnsaved: dirty, isSaving: () => state.saving,
+    isBusy: () => state.loading || state.saving,
+    openFolder, reset: resetWorkspace, resize, translate: translateEditor};
   translateEditor();
   modelSelectionChanged();
   const help = document.createElement("p");

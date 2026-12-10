@@ -12,6 +12,8 @@ import threading
 import uuid
 from pathlib import Path
 
+from aikensa_trainer import processes
+
 from PIL import Image, ImageOps
 
 from aikensa_trainer.training import gpu_status, project_root
@@ -72,9 +74,10 @@ def start_crops(data):
     (directory / "batch.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
     try:
         with (directory / "worker.log").open("w", encoding="utf-8") as log:
-            subprocess.Popen([sys.executable, "-m", "aikensa_trainer.crop_worker", str(directory)],
-                             cwd=str(Path(__file__).resolve().parent.parent), stdout=log,
-                             stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            processes.start_process([sys.executable, "-m", "aikensa_trainer.crop_worker", str(directory)],
+                                    job_path=directory / "batch.json",
+                                    cwd=str(Path(__file__).resolve().parent.parent), stdout=log,
+                                    stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError as exc:
         job["status"] = "failed"
         job["error"] = str(exc)

@@ -1,24 +1,59 @@
 """Local, token-protected dataset preparation preview."""
 
 import json
+import os
 import secrets
 import subprocess
 import sys
+import tempfile
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from filelock import FileLock, Timeout
+
 from aikensa_trainer.dataset import export_labelme, label_summary
-from aikensa_trainer import autolabel, autolabel_models, classification, crops, labeling, projects, settings, training
+from aikensa_trainer import autolabel, autolabel_models, classification, crops, instance, label_crops, labeling, processes, projects, settings, training
 
 TOKEN = secrets.token_urlsafe(32)
+PROJECT_WRITES = {
+    "/export", "/runs/import", "/projects/create", "/projects/delete",
+    "/workflows/create", "/workflows/tile", "/projects/import",
+    "/labels/save", "/labels/predict", "/labels/export-crops", "/labels/infer-crops",
+    "/train", "/crops/start", "/crops/assign", "/crops/export",
+    "/classification/import", "/classification/assign", "/classification/export", "/classification/prepare",
+}
 PAGE = Path(__file__).with_name("index.html").read_bytes()
 FAVICON = Path(__file__).with_name("favicon.svg").read_bytes()
 LABEL_JS = Path(__file__).with_name("labeling.js").read_bytes()
 LABEL_CSS = Path(__file__).with_name("labeling.css").read_bytes()
 CLASSIFICATION_JS = Path(__file__).with_name("classification.js").read_bytes()
 WORKFLOW_JS = Path(__file__).with_name("workflow.js").read_bytes()
+
+
+class TrainerServer(ThreadingHTTPServer):
+    def __init__(self, address):
+        super().__init__(address, Handler)
+        self.close_requested = threading.Event()
+        self.views = threading.Condition()
+        self.view_count = 0
+        self.open_after = 0
+        self.project_writes = threading.Lock()
+
+    def open_view(self):
+        with self.views:
+            if self.view_count or self.close_requested.is_set() or time.monotonic() < self.open_after:
+                return
+            # Reserve a view while the browser loads and connects its watch request.
+            self.open_after = time.monotonic() + 8
+        url = f"http://127.0.0.1:{self.server_port}/#{TOKEN}"
+        threading.Thread(target=webbrowser.open, args=(url,), daemon=True).start()
+
+    def wait_for_views(self):
+        with self.views:
+            self.views.wait_for(lambda: self.view_count == 0, timeout=1)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -51,7 +86,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self.send_error(400, "Invalid request size")
             return
-        limit = 16 * 1024 * 1024 if self.path == "/labels/save" else 16384
+        limit = 16 * 1024 * 1024 if self.path in {"/labels/save", "/labels/export-crops"} else 16384
         if not 0 < length <= limit:
             self.send_error(400, "Invalid request size")
             return
@@ -61,9 +96,23 @@ class Handler(BaseHTTPRequestHandler):
                 not secrets.compare_digest(self.headers.get("X-Trainer-Token", ""), TOKEN)):
             self.send_error(403)
             return
+        if self.server.close_requested.is_set():
+            self.send_error(503, "AIKENSA Trainer is closing")
+            return
+        project_write = self.path in PROJECT_WRITES
+        if project_write:
+            self.server.project_writes.acquire()
         try:
             data = json.loads(request_body)
-            if self.path == "/export":
+            if self.path == "/app/watch":
+                self.watch_app()
+                return
+            if self.path == "/app/open":
+                self.server.open_view()
+                body = {"ok": True}
+            elif self.path == "/app/close":
+                body = {"ok": True}
+            elif self.path == "/export":
                 counts = export_labelme(
                     source=data["source"], destination=data["destination"], task=data["task"],
                     classes=[name.strip() for name in data["classes"].split(",")],
@@ -73,9 +122,12 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/browse":
                 if data["kind"] not in {"folder", "file"}:
                     raise ValueError("Invalid browser type")
-                result = subprocess.run([sys.executable, "-m", "aikensa_trainer.dialog", data["kind"]],
-                                        capture_output=True, text=True, check=True)
-                body = {"path": json.loads(result.stdout)}
+                with processes.start_process([sys.executable, "-m", "aikensa_trainer.dialog", data["kind"]],
+                                             stdout=subprocess.PIPE, text=True) as picker:
+                    output, _ = picker.communicate()
+                    if picker.returncode:
+                        raise subprocess.CalledProcessError(picker.returncode, picker.args)
+                    body = {"path": json.loads(output)}
             elif self.path == "/gpu":
                 body = training.gpu_status()
             elif self.path == "/runs":
@@ -86,8 +138,11 @@ class Handler(BaseHTTPRequestHandler):
                 body = projects.create_project(data["parent"], data["name"])
             elif self.path == "/projects/list":
                 body = {"projects": projects.list_projects(data["parent"])}
+            elif self.path == "/projects/delete":
+                body = projects.delete_project(data["project"])
             elif self.path == "/workflows/list":
-                body = {"workflows": projects.list_workflows(data["project"])}
+                project = projects.project_entry(data["project"])
+                body = {"project": project, "workflows": projects.list_workflows(project["path"])}
             elif self.path == "/workflows/create":
                 body = projects.create_workflow(data["project"], data["name"], data["task"])
             elif self.path == "/workflows/tile":
@@ -116,6 +171,10 @@ class Handler(BaseHTTPRequestHandler):
                 body = autolabel.start(data)
             elif self.path == "/labels/prediction":
                 body = autolabel.read(data["project"], data["id"])
+            elif self.path == "/labels/export-crops":
+                body = label_crops.export_image(data)
+            elif self.path == "/labels/infer-crops":
+                body = autolabel.start_crop_export(data)
             elif self.path == "/train":
                 body = training.start_training(data)
             elif self.path == "/crops/start":
@@ -149,26 +208,82 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, KeyError, TypeError, OSError, ImportError, RuntimeError,
                 subprocess.SubprocessError) as exc:
             status, body = 400, {"error": str(exc)}
+        finally:
+            if project_write:
+                self.server.project_writes.release()
         payload = json.dumps(body).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(payload)))
-        self.end_headers()
-        self.wfile.write(payload)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+        finally:
+            if self.path == "/app/close" and status == 200:
+                self.server.close_requested.set()
+                self.server.shutdown()
+
+    def watch_app(self):
+        with self.server.views:
+            self.server.view_count += 1
+            self.server.open_after = 0
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/plain; charset=utf-8")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            # A small heartbeat lets the server notice when the tab has been closed.
+            while not self.server.close_requested.is_set():
+                self.wfile.write(b"\n")
+                self.server.close_requested.wait(2)
+            self.wfile.write(b"closed\n")
+        except OSError:
+            pass
+        finally:
+            with self.server.views:
+                self.server.view_count -= 1
+                self.server.views.notify_all()
 
 
 def main():
-    server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    url = f"http://127.0.0.1:{server.server_port}/#{TOKEN}"
-    print(f"AIKENSA Trainer is running on 127.0.0.1:{server.server_port}. "
-          "Close this window to stop it.", flush=True)
-    threading.Timer(0.5, lambda: webbrowser.open(url)).start()
+    path = settings.SETTINGS_PATH.with_name("instance.json")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    lock = FileLock(path.with_suffix(".lock"))
     try:
-        server.serve_forever()
-    except KeyboardInterrupt:
-        pass
+        lock.acquire(timeout=0)
+    except Timeout:
+        for _ in range(30):
+            if instance.reopen_running_instance():
+                return
+            time.sleep(0.1)
+        print("AIKENSA Trainer is already starting or closing.", flush=True)
+        return
+
+    temporary = None
+    try:
+        processes.initialize()
+        with TrainerServer(("127.0.0.1", 0)) as server:
+            with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
+                temporary = Path(stream.name)
+                json.dump({"port": server.server_port, "token": TOKEN}, stream)
+            os.replace(temporary, path)
+            print(f"AIKENSA Trainer is running on 127.0.0.1:{server.server_port}.", flush=True)
+            server.open_view()
+            try:
+                server.serve_forever()
+            except KeyboardInterrupt:
+                pass
+            finally:
+                server.close_requested.set()
+                server.wait_for_views()
     finally:
-        server.server_close()
+        try:
+            processes.stop_all()
+            path.unlink(missing_ok=True)
+            if temporary is not None:
+                temporary.unlink(missing_ok=True)
+        finally:
+            lock.release()
 
 
 if __name__ == "__main__":

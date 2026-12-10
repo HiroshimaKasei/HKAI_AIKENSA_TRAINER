@@ -8,8 +8,8 @@ from unittest.mock import Mock, patch
 import numpy as np
 from PIL import Image
 
-from aikensa_trainer import autolabel
-from aikensa_trainer.autolabel_worker import main, refined_sam_box, sam_suggestions, yolo_suggestions
+from aikensa_trainer import autolabel, label_crops
+from aikensa_trainer.autolabel_worker import main, refined_sam_box, sam_suggestions, shape, yolo_suggestions
 
 
 class Tensor:
@@ -36,6 +36,64 @@ class Masks:
 
 
 class AutoLabelTests(unittest.TestCase):
+    def test_current_image_crops_are_grouped_without_collisions_or_overwrites(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "part.png"
+            Image.new("RGB", (40, 30), (60, 130, 200)).save(source)
+            data = {"image": str(source), "destination": str(root / "exports"),
+                    "shapes": [shape("ORANGECLIP", "rectangle", [[12.1, 19.2], [3.2, 5.2]]),
+                               shape("../ORANGECLIP", "rectangle", [[2, 2], [4, 4]]),
+                               shape("orangeclip", "rectangle", [[3, 4], [6, 7]]),
+                               shape("point", "point", [[1, 1]])]}
+            first = label_crops.export_image(data)
+            second = label_crops.export_image(data)
+            output = Path(first["destination"])
+            self.assertEqual(output.parent, root / "exports")
+            self.assertEqual(first["crops"], 3)
+            self.assertEqual(len(list(output.glob("*/*.png"))), 3)
+            self.assertEqual(len(list(output.iterdir())), 3)
+            self.assertNotEqual(first["destination"], second["destination"])
+            with Image.open(next((output / "ORANGECLIP").glob("*.png"))) as crop:
+                self.assertEqual(crop.size, (10, 15))
+                self.assertEqual(crop.getpixel((0, 0)), (60, 130, 200))
+            self.assertFalse(source.with_suffix(".json").exists())
+            self.assertFalse((output.parent / "ORANGECLIP").exists())
+
+    def test_batch_inference_reuses_model_and_exports_explorer_folder(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            folder = root / "images"
+            nested = folder / "nested"
+            nested.mkdir(parents=True)
+            for source in (folder / "same.png", folder / "same.jpg", nested / "nested.png"):
+                Image.new("RGB", (40, 30)).save(source)
+            (folder / "unreadable.png").touch()
+            weights = root / "detector.pt"
+            weights.touch()
+            data = {"project": str(root), "folder": str(folder), "model": str(weights),
+                    "destination": str(root / "exports"), "mode": "detect", "device": "cpu",
+                    "confidence": ".5"}
+            with patch.object(autolabel.processes, "start_process"), patch.object(autolabel.processes, "watch_job"):
+                job_id = autolabel.start_crop_export(data)["id"]
+            directory = root / ".aikensa" / "autolabel" / job_id
+            detector = Mock(task="detect")
+            boxes = types.SimpleNamespace(xyxy=Tensor([[2, 3, 20, 15], [4, 3, 15, 14]]), cls=Tensor([0, 1]))
+            detector.predict.return_value = [types.SimpleNamespace(boxes=boxes, names={0: "brown", 1: "white"})]
+            yolo = Mock(return_value=detector)
+            with patch.dict("sys.modules", {"ultralytics": types.SimpleNamespace(YOLO=yolo)}):
+                main(directory)
+            job = autolabel.read(data["project"], job_id)
+            self.assertEqual(job["status"], "completed")
+            self.assertEqual((job["processed"], job["total"], job["skipped"], job["crops"]), (3, 3, 1, 4))
+            self.assertEqual(detector.predict.call_count, 2)
+            yolo.assert_called_once_with(str(weights), task="detect")
+            self.assertEqual(detector.predict.call_args.kwargs["conf"], .5)
+            output = Path(job["destination"])
+            for label in ("brown", "white"):
+                self.assertEqual(len(list((output / label).glob("*.png"))), 2)
+            self.assertFalse(list(folder.rglob("*.json")))
+
     def test_yolo_detection_clamps_box_and_preserves_class(self):
         boxes = types.SimpleNamespace(xyxy=Tensor([[-2, 4, 80, 20]]), cls=Tensor([0]))
         result = types.SimpleNamespace(boxes=boxes, names={0: "part"})

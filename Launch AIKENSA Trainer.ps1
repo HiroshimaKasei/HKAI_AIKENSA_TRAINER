@@ -1,6 +1,14 @@
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
 
+$python = Join-Path $PSScriptRoot '.aikensa-venv-cpython\Scripts\python.exe'
+if (Test-Path -LiteralPath $python -PathType Leaf) {
+    & $python -m aikensa_trainer.instance
+    if ($LASTEXITCODE -eq 0) {
+        exit 0
+    }
+}
+
 function Warn-Update([string]$message) {
     Write-Warning $message
     Read-Host 'Press Enter to continue with the local version, or Ctrl+C to stop' | Out-Null

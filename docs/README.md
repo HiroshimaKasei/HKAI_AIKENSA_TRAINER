@@ -17,8 +17,13 @@ continuing with the local version. It never resets or overwrites local edits.
 
 Use `Create AIKENSA Shortcut.bat` to create a desktop shortcut with the
 AIKENSA icon, or update the icon on an existing shortcut to this installation.
-It will not replace a shortcut pointing elsewhere. Keep the
-launcher window open while working; closing it stops the web server.
+It will not replace a shortcut pointing elsewhere. AIKENSA Trainer runs one
+server per Windows user. Running the shortcut again uses the active server and
+opens a tab only when no Trainer tab is connected.
+
+Use **Close** in the app header to exit. Save labels first. Confirming Close
+stops training, predictions, crop jobs, and the local server. Connected tabs
+close where the browser allows it, or show the closed screen.
 
 In **Settings**, choose a project parent folder and optionally a default image
 import folder, language and appearance, then save. Preferences are stored per

@@ -1,13 +1,17 @@
 import json
+import os
+import subprocess
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import Mock, patch
 
 from PIL import Image
 
+from aikensa_trainer import processes
 from aikensa_trainer.dataset import export_labelme
 from aikensa_trainer.labeling import open_image, save_image
-from aikensa_trainer.projects import (create_project, create_tiled_workflow, create_workflow,
+from aikensa_trainer.projects import (create_project, create_tiled_workflow, create_workflow, delete_project,
                                       import_images, list_projects, list_workflows)
 from aikensa_trainer.training import start_training
 
@@ -48,8 +52,48 @@ class ProjectTests(unittest.TestCase):
         entries = list_projects(str(self.root))
         self.assertEqual([entry["name"] for entry in entries], ["Existing", "Project 1"])
         self.assertEqual(entries[1]["path"], project)
+        self.assertEqual([entry["deletable"] for entry in entries], [False, True])
         with self.assertRaisesRegex(ValueError, "parent"):
             list_projects(str(self.root / "missing"))
+
+    def test_delete_rejects_unregistered_paths_workflows_and_running_jobs(self):
+        project = Path(create_project(str(self.root), "Project 1")["project"])
+        workflow = Path(create_workflow(str(project), "pose", "pose")["path"])
+        for path in (self.source, workflow, project.relative_to(self.root)):
+            with self.subTest(path=path), self.assertRaises(ValueError):
+                delete_project(str(path))
+        job = workflow / ".aikensa" / "runs" / "example" / "job.json"
+        with patch.object(processes, "_workers", {Mock(**{"poll.return_value": None}): job}):
+            with self.assertRaisesRegex(ValueError, "job is still running"):
+                delete_project(str(project))
+        self.assertTrue(project.is_dir())
+        self.assertTrue(workflow.is_dir())
+
+    def test_delete_does_not_follow_project_or_child_links(self):
+        project = Path(create_project(str(self.root), "Project 1")["project"])
+        project_alias = self.root / "Project alias"
+        source_link = project / "linked source"
+        for link, target in ((project_alias, project), (source_link, self.source)):
+            if os.name == "nt":
+                subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(link), str(target)],
+                               check=True, capture_output=True)
+            else:
+                link.symlink_to(target, target_is_directory=True)
+        with self.assertRaises(ValueError):
+            delete_project(str(project_alias))
+        self.assertTrue((project / ".aikensa" / "project.json").is_file())
+        delete_project(str(project))
+        self.assertFalse(project.exists())
+        self.assertTrue((self.source / "one.png").is_file())
+
+    def test_interrupted_delete_keeps_project_available_for_retry(self):
+        project = create_project(str(self.root), "Project 1")["project"]
+        with patch("aikensa_trainer.projects.shutil.rmtree", side_effect=PermissionError("locked file")):
+            with self.assertRaisesRegex(OSError, "Could not finish deleting"):
+                delete_project(project)
+        self.assertTrue(list_projects(str(self.root))[0]["deletable"])
+        delete_project(project)
+        self.assertFalse(Path(project).exists())
 
     def test_rejects_unsafe_names_and_overlapping_source(self):
         for name in ("..", "CON", "a\\b", "bad.", " leading"):

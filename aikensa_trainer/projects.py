@@ -1,4 +1,4 @@
-"""Project creation and non-destructive image import."""
+"""Local project management and image import."""
 
 import json
 import os
@@ -9,6 +9,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from aikensa_trainer import processes
 from aikensa_trainer.dataset import IMAGE_SUFFIXES, original_image, tile_starts
 from aikensa_trainer.training import project_root
 
@@ -23,9 +24,69 @@ def list_projects(parent):
     root = Path(parent).expanduser().resolve()
     if not root.is_dir():
         raise ValueError("Choose an existing parent folder")
-    return [{"name": folder.name, "path": str(folder.resolve())}
+    return [project_entry(folder)
             for folder in sorted(root.iterdir(), key=lambda p: p.name.casefold())
             if folder.is_dir() and (folder / ".aikensa").is_dir()]
+
+
+def _deletable_project(path):
+    if not path.is_absolute() or path == path.parent or not path.is_dir() or path.resolve() != path:
+        raise ValueError("Select the full path of an AIKENSA project folder")
+    metadata = path / ".aikensa"
+    marker = metadata / "project.json"
+    workflow = metadata / "workflow.json"
+    if (not marker.is_file() or marker.resolve() != marker or
+            workflow.exists() or workflow.is_symlink()):
+        raise ValueError("Only a project created by AIKENSA Trainer can be deleted here")
+    record = json.loads(marker.read_text(encoding="utf-8"))
+    if not isinstance(record, dict) or record.get("version") != 1 or not isinstance(record.get("name"), str):
+        raise ValueError("Invalid AIKENSA project metadata")
+
+
+def project_entry(value):
+    path = Path(value).expanduser().absolute()
+    root = project_root(path)
+    try:
+        _deletable_project(path)
+        deletable = True
+    except (OSError, ValueError):
+        deletable = False
+    return {"name": path.name or str(path), "path": str(root), "deletable": deletable}
+
+
+def _remove_contents(directory, keep):
+    for child in directory.iterdir():
+        if child == keep:
+            continue
+        if child.is_symlink() or not child.is_dir():
+            child.unlink()
+        elif child.resolve() == child:
+            shutil.rmtree(child)
+        else:
+            # Windows directory junctions can point outside the project.
+            child.rmdir()
+
+
+def delete_project(value):
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Select an AIKENSA project to delete")
+    path = Path(value)
+    with IMPORT_LOCK:
+        _deletable_project(path)
+        if processes.has_active_job(path):
+            raise ValueError("A job is still running in this project. Wait for it to finish before deleting.")
+        metadata = path / ".aikensa"
+        marker = metadata / "project.json"
+        try:
+            # Keep the project recognizable if a locked file interrupts deletion.
+            _remove_contents(path, metadata)
+            _remove_contents(metadata, marker)
+            marker.unlink()
+            metadata.rmdir()
+            path.rmdir()
+        except OSError as exc:
+            raise OSError(f"Could not finish deleting {path}: {exc}") from exc
+    return {"deleted": str(path)}
 
 
 def create_project(parent, name):

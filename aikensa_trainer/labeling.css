@@ -68,6 +68,13 @@ body.light .label-canvas-panel{--tool-surface:#f0f4f7;--tool-assist:#e1ebf1;--to
   .label-tool span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 #labelProgress{white-space:nowrap}
+#cropExportDialog{width:min(480px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:20px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px}
+#cropExportDialog::backdrop{background:#0009}
+.crop-export-option{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
+.crop-export-option p{margin:5px 0 0}
+#cropExportStatus{white-space:pre-wrap}
+#cropExportPath{margin:4px 0 8px;user-select:all}
+#closeCropExport{margin-top:8px}
 #labeling.explorer-collapsed .label-explorer{display:none}
 #labeling.explorer-collapsed .label-workspace{grid-template-columns:minmax(0,1fr) 300px}
 body.annotating{height:100vh;height:100dvh;overflow:hidden}

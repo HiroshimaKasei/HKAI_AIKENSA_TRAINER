@@ -78,7 +78,6 @@ Object.assign(text.ja, {
     $("task").value = task === "pose" ? "pose" : "detect";
     $("task").disabled = !!currentWorkflow;
     $("workflowPath").title = project;
-    document.querySelectorAll("#projectList button").forEach(button => button.title = button.textContent);
     for (const tool of ["rectangle", "point", "line", "linestrip"]) {
       const button = document.querySelector(`#labelTools [data-tool="${tool}"]`);
       const hidden = tool === "rectangle" ? task === "pose" : task !== "pose";

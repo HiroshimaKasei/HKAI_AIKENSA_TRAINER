@@ -8,6 +8,8 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from aikensa_trainer import processes
+
 
 def gpu_status():
     import torch
@@ -107,10 +109,11 @@ def start_training(data):
     (run_dir / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
     log = (run_dir / "worker.log").open("w", encoding="utf-8")
     try:
-        process = subprocess.Popen([sys.executable, "-m", "aikensa_trainer.worker", str(run_dir)],
-                                   cwd=str(Path(__file__).resolve().parent.parent),
-                                   stdout=log, stderr=subprocess.STDOUT,
-                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        process = processes.start_process([sys.executable, "-m", "aikensa_trainer.worker", str(run_dir)],
+                                          job_path=run_dir / "job.json",
+                                          cwd=str(Path(__file__).resolve().parent.parent),
+                                          stdout=log, stderr=subprocess.STDOUT,
+                                          creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     except OSError:
         job["status"] = "failed"
         (run_dir / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")

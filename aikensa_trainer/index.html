@@ -10,9 +10,26 @@ body.light{color-scheme:light;--bg:#fff;--panel:#fff;--border:#d9dfe5;--text:#11
 .class-panels{display:grid;grid-template-columns:1fr 1fr;gap:12px}.class-panel{min-width:0}.class-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;max-height:520px;overflow:auto;padding:3px}.class-item{min-width:0;border:1px solid var(--border);background:var(--bg);color:var(--text);border-radius:5px;padding:5px;cursor:pointer;text-align:left}.class-item[aria-pressed="true"]{border:2px solid var(--blue)}.class-item img{width:100%;height:90px;object-fit:contain;display:block;background:#191919}.class-item small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:4px}.class-group{margin:12px 0;border:1px solid var(--border);border-radius:5px;padding:8px}.class-group h3{margin:0 0 8px;font-size:14px}.class-group .class-gallery{max-height:260px}
 .layout{grid-template-columns:260px minmax(0,1fr)}aside{padding:18px 14px;min-width:0}aside h2{margin:0;font-size:14px}aside .btn{padding:6px 8px}aside .project-list{max-height:32vh}aside .path{font-size:11px;max-height:65px;overflow:auto}main{max-width:none;min-width:0}button:disabled{opacity:.45;cursor:not-allowed}summary{cursor:pointer;font-weight:600;padding:5px 0}details[open]>summary{margin-bottom:12px}#activeScope{max-width:45vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#workflowHint{margin:0 0 18px}.label-top{flex-wrap:wrap}#classBatchInfo{overflow-wrap:anywhere}
 aside .path,aside .project-list button small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+ .project-entry{display:flex;align-items:stretch;gap:5px;margin-top:5px}
+ .project-entry .project-open{flex:1;min-width:0;margin:0}
+ .project-entry .project-delete{width:auto;align-self:center;margin:0;color:#efa59d}
+ .project-entry .project-delete:hover{border-color:#a56a66;background:#503332}
+ body.light .project-entry .project-delete{color:#9a3932}
+ body.light .project-entry .project-delete:hover{background:#fbe1de}
+ #projectDeleteDialog{width:min(460px,calc(100vw - 32px));max-height:calc(100vh - 32px);padding:20px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px}
+ #projectDeleteDialog::backdrop{background:#0009}
+ #projectDeleteName{display:block;overflow-wrap:anywhere}
+ #projectDeletePath{margin:4px 0 12px;user-select:all}
+ #projectDeleteDialog .toolbar{justify-content:flex-end}
+ #confirmProjectDelete{background:#843c36;border-color:#ba7d75;color:#fff}
+ #confirmProjectDelete:hover{background:#70312b}
 @media(max-width:1100px){.layout{grid-template-columns:220px minmax(0,1fr)}.dashboard-grid{grid-template-columns:1fr}}
 @media(max-width:800px){.layout{grid-template-columns:1fr}aside{border-right:0;border-bottom:1px solid var(--border)}aside .project-list{max-height:120px}.grid,.class-panels{grid-template-columns:1fr}main{padding:16px}header{gap:7px}.pill{display:none}.row{flex-wrap:wrap}.row>div{flex-basis:180px}}
 .app-icon-library{position:absolute;width:0;height:0;pointer-events:none}
+#appClose{flex:none;min-height:34px;background:transparent;color:var(--text);border-color:var(--border)}
+#appClose:hover{background:var(--panel);border-color:var(--blue)}
+.app-closed>header,.app-closed>.layout{display:none}
+#appClosedNotice{max-width:420px;margin:15vh auto 0}
 header .lang-switch,header .theme{flex:none}
 header .lang,header [data-i="brand"]{white-space:nowrap}
 #activeScope{min-width:0;white-space:nowrap}
@@ -46,6 +63,10 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
   .step-icon .app-icon{width:16px;height:16px}
   .tile-workspace{grid-template-columns:minmax(0,1fr)}
 }
+@media(max-width:420px){
+  #appClose{padding-inline:7px}
+  #appClose span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+}
 </style></head>
 <body>
 <svg class="app-icon-library" aria-hidden="true">
@@ -60,8 +81,10 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <symbol id="app-icon-create" viewBox="0 0 24 24"><path d="M3 6h7l2 2h9v11H3zM12 11v5m-2.5-2.5h5"/></symbol>
 <symbol id="app-icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
 <symbol id="app-icon-back" viewBox="0 0 24 24"><path d="M20 12H5m6-6-6 6 6 6"/></symbol>
+<symbol id="app-icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
 </svg>
-<header><strong>AIKENSA</strong><span data-i="brand">Training Studio</span><span class="spacer"></span><span id="activeScope" class="small"></span><span class="pill" data-i="local">LOCAL SERVER</span><div class="lang-switch" aria-label="Language"><button class="lang" id="ja">日本語</button><button class="lang" id="en">EN</button></div><button class="theme" id="theme" aria-label="Toggle light and dark mode" title="Toggle light and dark mode">☀</button></header>
+<header><strong>AIKENSA</strong><span data-i="brand">Training Studio</span><span class="spacer"></span><span id="activeScope" class="small"></span><span class="pill" data-i="local">LOCAL SERVER</span><div class="lang-switch" aria-label="Language"><button class="lang" id="ja">日本語</button><button class="lang" id="en">EN</button></div><button class="theme" id="theme" aria-label="Toggle light and dark mode" title="Toggle light and dark mode">☀</button><button type="button" class="btn icon-btn" id="appClose"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-close"/></svg><span data-i="closeApp">Close</span></button></header>
+<section id="appClosedNotice" class="card hidden" role="status"><h1 data-i="appClosed">AIKENSA Trainer is closed</h1><p data-i="appClosedHelp">You can close this tab.</p></section>
 <div class="layout"><aside>
 <div class="row"><div><h2 data-i="projectExplorer">Project explorer</h2></div><button class="btn" id="refreshProjects" data-i="refresh">Refresh</button></div>
 <p id="projectParentDisplay" class="path"></p><div id="projectList" class="project-list"></div>
@@ -113,7 +136,7 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <details class="card"><summary data-i="gpu">GPU status</summary><div class="metric" id="gpuName">—</div><p id="gpuDetail"></p><button class="btn" id="refreshGpu" data-i="refresh">Refresh</button></details>
 </section>
 <section id="labeling" class="hidden">
-<div class="label-top"><button class="btn icon-btn" data-page="images"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-back"/></svg><span data-i="backImages">Back to images</span></button><button class="btn icon-btn" id="labelToggleExplorer" aria-controls="labelExplorerPanel" aria-expanded="true"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-images"/></svg><span data-i="stepImages">Images</span></button><h1 data-i="labeling">Label images</h1><span id="labelProgress" class="small" role="status"></span><button class="btn icon-btn" id="labelToTrain"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-train"/></svg><span data-i="stepTrain">Train</span></button><button class="btn" id="labelSave" data-i="labelSave">Save labels</button><button class="btn primary" id="labelSaveNext" data-i="labelSaveNext">Save &amp; next</button></div>
+<div class="label-top"><button class="btn icon-btn" data-page="images"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-back"/></svg><span data-i="backImages">Back to images</span></button><button class="btn icon-btn" id="labelToggleExplorer" aria-controls="labelExplorerPanel" aria-expanded="true"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-images"/></svg><span data-i="stepImages">Images</span></button><h1 data-i="labeling">Label images</h1><span id="labelProgress" class="small" role="status"></span><button class="btn" id="openCropExport" data-i="labelCropExport">Export crops</button><button class="btn icon-btn" id="labelToTrain"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-train"/></svg><span data-i="stepTrain">Train</span></button><button class="btn" id="labelSave" data-i="labelSave">Save labels</button><button class="btn primary" id="labelSaveNext" data-i="labelSaveNext">Save &amp; next</button></div>
 <div class="label-workspace">
 <div class="label-panel label-explorer" id="labelExplorerPanel"><h2 data-i="labelExplorer">Image explorer</h2><details><summary data-i="labelFolderOptions">Folder options</summary>
 <div class="row"><div><input id="labelFolder" aria-label="Image folder" readonly></div><button class="btn" id="labelBrowse" data-i="browse">Browse…</button></div>
@@ -209,7 +232,24 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <label for="autoConfidence" data-i="confidence">Confidence</label><input id="autoConfidence" type="number" min=".01" max="1" step=".01" value=".25">
 </details><div id="autoState" class="label-info" role="status"></div><div id="autoSuggestions" class="label-suggestions"></div><p id="autoWarning" class="label-legend" data-i="autoWarning">SAM polygons cannot be exported to YOLO. Large models may exceed VRAM.</p></div>
 <div id="autoActions" class="label-actions label-pinned-actions"><button class="btn primary" id="autoPredict" data-i="autoPredict">Suggest labels</button><button class="btn" id="autoAccept" data-i="autoAccept">Accept suggestions</button><button class="btn danger" id="autoDiscard" data-i="autoDiscard">Discard suggestions</button></div></div></div>
-</div></section>
+</div>
+<dialog id="cropExportDialog" aria-labelledby="cropExportTitle">
+<h2 id="cropExportTitle" data-i="labelCropExport">Export crops</h2>
+<label for="cropExportFolder" data-i="cropExportFolder">Export folder</label>
+<div class="row"><div><input id="cropExportFolder" required></div><button class="btn" id="cropExportBrowse" data-i="browse">Browse…</button></div>
+<p class="small" data-i="cropExportHelp">Each export creates a new subfolder with PNG crops grouped by label.</p>
+<div class="crop-export-option">
+<button class="btn" id="cropExportCurrent" aria-describedby="cropExportCurrentDetails" data-i="cropExportCurrent">Export current image</button>
+<p class="small" id="cropExportCurrentDetails"></p>
+</div>
+<div class="crop-export-option">
+<button class="btn primary" id="cropExportBatch" aria-describedby="cropExportBatchDetails" data-i="cropExportBatch">Run batch inference and export</button>
+<p class="small" id="cropExportBatchDetails"></p>
+</div>
+<div class="label-info" id="cropExportStatus" role="status"></div>
+<p id="cropExportPath" class="path hidden" aria-label="Export location" data-ui-aria="cropExportLocation"></p>
+<button class="btn" id="closeCropExport" data-i="cropExportClose">Close</button>
+</dialog></section>
 <section id="dataset" class="hidden"><div class="label-top"><h1 data-i="advancedDatasets">Advanced: dataset tools</h1><button class="btn" data-page="training" data-i="backTrain">Back to training</button></div><div class="card" id="detectionExport"><h2 data-i="convert">LabelMe → YOLO</h2><p data-i="convertHelp">Image and JSON files must share a name. The output must be a new folder. Splitting happens before slicing.</p><form id="exportForm">
 <label data-i="inputFolder">Input image / LabelMe folder</label><div class="row"><div><input id="source" required></div><button type="button" class="btn browse" data-target="source" data-kind="folder" data-i="browse">Browse…</button></div>
 <label data-i="outputFolder">New output folder</label><div class="row"><div><input id="destination" required></div><button type="button" class="btn browse" data-target="destination" data-kind="parent" data-i="chooseParent">Choose parent…</button></div>
@@ -249,7 +289,19 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <p id="classBatchInfo" class="small" role="status"></p><div id="classImages" class="class-gallery"></div></div>
 <div class="card class-panel"><h2 data-i="classResults">Classified results</h2><p data-i="classResultsHelp">Select an image on either side, enter a class such as OK, NG or CLIPHANIRE, and assign it. Select a result to reassign or remove it.</p><p id="classSelection" class="small"></p><label for="classAssignName" data-i="className">Class name</label><input id="classAssignName" placeholder="OK"><div class="toolbar"><button class="btn primary" id="classAssign" data-i="classAssign">Assign</button><button class="btn" id="classUnassign" data-i="classUnassign">Unassign</button><button class="btn danger" id="classDiscard" data-i="classDiscard">Discard</button></div><div id="classGroups"></div></div></div>
 <details class="card"><summary data-i="advancedClassExport">Advanced: export class folders</summary><p data-i="classOrganizeHelp">Exports assigned images from all completed batches into class folders. Unassigned and discarded images are excluded; originals stay unchanged.</p><label for="classOrganizedDestination" data-i="classOrganizedDestination">Class folder output (optional)</label><div class="row"><div><input id="classOrganizedDestination"></div><button class="btn browse" data-target="classOrganizedDestination" data-kind="parent" data-i="chooseParent">Choose parent…</button><button class="btn primary" id="classExportOrganized" data-i="export">Export</button></div><p class="small" data-i="classDefaultOrganized">Leave blank to create a new folder under the active workspace's classification\organized.</p><p id="classExportStatus" class="path"></p></details></section>
-</main></div><div id="toast" class="hidden" role="status"></div>
+</main></div>
+<dialog id="projectDeleteDialog" role="alertdialog" aria-labelledby="projectDeleteTitle" aria-describedby="projectDeleteWarning projectDeleteName projectDeletePath">
+<h2 id="projectDeleteTitle" data-i="projectDeleteTitle">Permanently delete project?</h2>
+<strong id="projectDeleteName"></strong>
+<p class="path" id="projectDeletePath"></p>
+<p class="warning" id="projectDeleteWarning" data-i="projectDeleteWarning">This permanently deletes the project folder and everything inside it, including images, labels, workspaces, and training runs. This cannot be undone.</p>
+<p class="warning hidden" id="projectDeleteStatus" role="status"></p>
+<div class="toolbar">
+<button class="btn" id="cancelProjectDelete" data-i="projectDeleteCancel" autofocus>Cancel</button>
+<button class="btn danger" id="confirmProjectDelete" data-i="projectDeleteConfirm">Delete permanently</button>
+</div>
+</dialog>
+<div id="toast" class="hidden" role="status"></div>
 <script>
 const text={
 en:{brand:"Training Studio",local:"LOCAL SERVER",workspace:"WORKSPACE",dashboard:"Dashboard",dataset:"Dataset preparation",training:"Train model",crops:"Detection → classification",project:"Project folder",projectHelp:"Choose an existing folder. Runs and crop batches are stored inside it.",browse:"Browse…",chooseParent:"Choose parent…",open:"Open",gpu:"GPU status",vram:"VRAM use depends on model, image size and batch size. Start small; a warning cannot guarantee that training will fit.",refresh:"Refresh",workflow:"Workflow",flowHelp:"Prepare labeled data → train a detector → crop detections → review classes → export classification data → train a classifier.",limitations:"Preview: browser annotation, auto-label review and SAHI inference are not yet available.",runs:"Training runs & model comparison",runsHelp:"Latest validation metrics are shown side by side. Compare runs using the same dataset and split.",run:"Run",task:"Task",model:"Model",status:"Status",metrics:"Final metrics",weights:"Weights",noRuns:"No runs yet. Open a project to see its runs.",convert:"LabelMe → YOLO",convertHelp:"Image and JSON files must share a name. The output must be a new folder. Splitting happens before slicing.",inputFolder:"Input image / LabelMe folder",outputFolder:"New output folder",detect:"Detection",pose:"Pose / keypoints",classify:"Classification",classes:"Classes (comma separated)",keypoints:"Keypoints per instance",tile:"Optional tile size in pixels",overlap:"Tile overlap fraction",skeletonHelp:"For two independent lines, set 2 keypoints and label each line as a separate LabelMe line.",createDataset:"Create dataset",trainHelp:"Choose a YOLO dataset YAML for detection/pose or a classification dataset folder containing train and val. The run is stored in the open project.",device:"Device",datasetPath:"Dataset path",modelPath:"Model name or local checkpoint (.pt)",weightsHelp:"Pretrained names download weights if needed. Use trusted checkpoint files only.",epochs:"Epochs",imageSize:"Image size",batch:"Batch size",startTraining:"Start training",generate:"Generate crops",cropHelp:"Run a trained detection model on a folder. Originals are never modified.",inputImages:"Image folder",detector:"Detector checkpoint (.pt)",confidence:"Confidence",review:"Review and assign",reviewHelp:"Select a batch, assign a class to each crop, or discard it. Use simple English class names.",cropBatch:"Crop batch",className:"Class name",previous:"Previous",assign:"Assign & next",discard:"Discard & next",next:"Next",exportClassification:"Export classification dataset",splitHelp:"All crops must be reviewed. Each class must have at least two source images; train and validation never share a source image.",export:"Export",needProject:"Choose and open a project first.",saved:"Saved",working:"Working…",done:"Completed",gpuUnavailable:"GPU unavailable",selectBatch:"Select a completed crop batch.",chooseName:"Enter a new folder name",confirmTrain:"Training may exhaust VRAM, especially at large image or batch sizes. Continue?",log:"Log",use:"Use",error:"Error"},
@@ -265,6 +317,20 @@ Object.assign(text.en,{cropMethod:"Inference method",cropYolo:"YOLO (whole image
 Object.assign(text.ja,{cropMethod:"推論方法",cropYolo:"YOLO（画像全体）",cropSahi:"SAHI（スライス画像＋画像全体）",cropSahiHelp:"SAHI は切り出し前に重複する検出を統合します。大きなスライスでは GPU メモリを多く使用する場合があります。",sliceWidth:"スライス幅（px）",sliceHeight:"スライス高さ（px）",overlapWidth:"横方向の重複率",overlapHeight:"縦方向の重複率"});
 Object.assign(text.en,{projectExplorer:"Project explorer",projectExplorerHelp:"Projects in the parent folder from Settings.",noProjects:"No projects found. Create one or browse to another folder.",projectActive:"Open project"});
 Object.assign(text.ja,{projectExplorer:"プロジェクト一覧",projectExplorerHelp:"設定した親フォルダー内のプロジェクトです。",noProjects:"プロジェクトがありません。新規作成するか別のフォルダーを選択してください。",projectActive:"開いているプロジェクト"});
+Object.assign(text.en, {
+  projectDelete: "Delete", projectDeleteLabel: "Delete project {name}", projectDeleteTitle: "Permanently delete project?",
+  projectDeleteWarning: "This permanently deletes the project folder and everything inside it, including images, labels, workspaces, and training runs. This cannot be undone.",
+  projectDeleteCancel: "Cancel", projectDeleteConfirm: "Delete permanently", projectDeleted: "Deleted {name}.",
+  projectDeleteBusy: "Wait for the current operation to finish before deleting the project.",
+  projectDeleteUnsaved: "Any unsaved edits in this project will also be lost."
+});
+Object.assign(text.ja, {
+  projectDelete: "削除", projectDeleteLabel: "プロジェクト「{name}」を削除", projectDeleteTitle: "プロジェクトを完全に削除しますか？",
+  projectDeleteWarning: "プロジェクトフォルダーと、画像、ラベル、作業領域、学習履歴を含むすべての内容が完全に削除されます。この操作は取り消せません。",
+  projectDeleteCancel: "キャンセル", projectDeleteConfirm: "完全に削除", projectDeleted: "「{name}」を削除しました。",
+  projectDeleteBusy: "現在の処理が完了してから、プロジェクトを削除してください。",
+  projectDeleteUnsaved: "このプロジェクトの保存していない変更も失われます。"
+});
 Object.assign(text.en,{workflows:"Project workflows",workflowHelp:"Create separate detection, keypoint, or classification workspaces. Each has its own images, labels, runs, and crops. Project-level data remains in the legacy workspace.",activeWorkflow:"Active workspace",workflowName:"New workflow name",createWorkflow:"Create workflow",legacyWorkflow:"Project-level workspace (existing data)",workflowClassifyHelp:"For classification, choose a detector checkpoint from any workflow when generating crops.",workflowImagesOnly:"Named workflows can label only their own imported images. Import images first.",workflowSelectFirst:"Open a project first.",workflowMissing:"The previous workflow is unavailable; the project-level workspace is open.",workflowExportElsewhere:"Dataset exported. Switch to a classification workflow and browse to the exported folder to train."});
 Object.assign(text.ja,{workflows:"プロジェクトのワークフロー",workflowHelp:"検出、キーポイント、分類の作業領域を分けます。それぞれ画像・ラベル・学習履歴・切り出し結果を個別に保存します。従来のデータはプロジェクト直下に残ります。",activeWorkflow:"現在の作業領域",workflowName:"新しいワークフロー名",createWorkflow:"ワークフローを作成",legacyWorkflow:"プロジェクト直下（既存データ）",workflowClassifyHelp:"分類用の切り出しでは、別のワークフローの検出モデルも選択できます。",workflowImagesOnly:"名前付きワークフローでは取り込んだ画像のみラベル付けできます。先に画像を取り込んでください。",workflowSelectFirst:"先にプロジェクトを開いてください。",workflowMissing:"以前のワークフローが見つからないため、プロジェクト直下を開きました。",workflowExportElsewhere:"データを出力しました。分類ワークフローに切り替えて出力フォルダーを選択し、学習してください。"});
 Object.assign(text.en,{settings:"Settings",settingsLocations:"Default folders",settingsHelp:"Preferences are saved for your Windows user and apply when the app restarts.",settingsImport:"Default image import folder (optional)",settingsLanguage:"Language",settingsTheme:"Appearance",lightMode:"Light",darkMode:"Dark",saveSettings:"Save settings",noParent:"Set a project parent folder in Settings first.",newProjectHelp:"Projects are created in the location configured in Settings."});
@@ -275,7 +341,10 @@ Object.assign(text.en, {
   tileSource: "Source image or folder", tileBrowseImage: "Browse image…", tileBrowseFolder: "Browse folder…",
   tileWidth: "Tile width (px)", tileHeight: "Tile height (px)",
   tileOverlap: "Overlap (%)", tileCreate: "Create tiles and annotate", tileWorking: "Creating image tiles…",
-  tileDone: "Created {tiles} tiles from {sources} source images."
+  tileDone: "Created {tiles} tiles from {sources} source images.",
+  closeApp: "Close", appClosed: "AIKENSA Trainer is closed", appClosedHelp: "You can close this tab.",
+  appCloseConfirm: "Close AIKENSA Trainer? Running jobs will stop and unsaved edits will be discarded.",
+  appCloseSaving: "Wait for the current save or import to finish before closing."
 });
 Object.assign(text.ja, {
   workflowNav: "作業の流れ", projectFolder: "プロジェクトフォルダー", tileImages: "画像をタイル分割",
@@ -283,11 +352,15 @@ Object.assign(text.ja, {
   tileSource: "元画像またはフォルダー", tileBrowseImage: "画像を参照…", tileBrowseFolder: "フォルダーを参照…",
   tileWidth: "タイルの幅 (px)", tileHeight: "タイルの高さ (px)",
   tileOverlap: "重なり (%)", tileCreate: "タイルを作成してラベル付け", tileWorking: "画像を分割中…",
-  tileDone: "元画像 {sources} 枚からタイル {tiles} 枚を作成しました。"
+  tileDone: "元画像 {sources} 枚からタイル {tiles} 枚を作成しました。",
+  closeApp: "閉じる", appClosed: "AIKENSA Trainer を終了しました", appClosedHelp: "このタブを閉じてください。",
+  appCloseConfirm: "AIKENSA Trainer を終了しますか？ 実行中の処理は停止し、未保存の変更は破棄されます。",
+  appCloseSaving: "保存または取り込みが完了してから閉じてください。"
 });
 const $=id=>document.getElementById(id), token=location.hash.slice(1)||sessionStorage.getItem("aikensa-token")||"";if(token)sessionStorage.setItem("aikensa-token",token);history.replaceState(null,"",location.pathname);
 let lang=localStorage.getItem("aikensa-lang")||"en",project=localStorage.getItem("aikensa-project")||"",rootProject=localStorage.getItem("aikensa-project-root")||project,currentWorkflow=null,workflows=[],gpu=null,scopeReady=false;
 var preferences={}, preferenceWrites=Promise.resolve(), projectEntries=[];
+let activeProjectEntry=null, pendingProjectDelete=null;
 const t=key=>text[lang][key]||key;
 function translate(){document.documentElement.lang=lang;document.querySelectorAll("[data-ui-aria]").forEach(el=>el.setAttribute("aria-label",t(el.dataset.uiAria)));document.querySelectorAll("[data-i]").forEach(el=>el.textContent=t(el.dataset.i));["en","ja"].forEach(id=>{$(id).classList.toggle("active",lang===id);$(id).setAttribute("aria-pressed",String(lang===id))});$("settingsLanguage").value=lang;localStorage.setItem("aikensa-lang",lang);setTheme(localStorage.getItem("aikensa-theme")||"dark");updateRisk();renderProjectParent();renderProjectExplorer();renderWorkflows();if(window.labelEditor)window.labelEditor.translate();if(window.classificationReview)window.classificationReview.render();if(labelScanResult)renderLabelSummary()}
 $("en").onclick=()=>{lang="en";translate();perform(()=>persistSettings({language:lang}))};$("ja").onclick=()=>{lang="ja";translate();perform(()=>persistSettings({language:lang}))};translate();$("project").value=rootProject;
@@ -295,9 +368,71 @@ function setTheme(theme){document.body.classList.toggle("light",theme==="light")
 function toast(message){$("toast").textContent=message;$("toast").classList.remove("hidden");clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("toast").classList.add("hidden"),7000)}
 async function api(path,data={}){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-Trainer-Token":token},body:JSON.stringify(data)});const out=await r.json();if(!r.ok)throw Error(out.error||r.statusText);return out}
 async function perform(fn){try{await fn()}catch(e){toast(`${t("error")}: ${e.message}`)}}
+function finishAppClose(){
+  if(window.appClosing)return;
+  window.appClosing=true;
+  document.body.classList.add("app-closed");
+  $("appClosedNotice").classList.remove("hidden");
+  window.close();
+}
+async function watchApp(){
+  if(!token)return;
+  try{
+    const response=await fetch("/app/watch",{method:"POST",
+      headers:{"Content-Type":"application/json","X-Trainer-Token":token},body:"{}"});
+    if(response.status===503||(response.ok&&(await response.text()).trim()==="closed"))finishAppClose();
+  }catch(error){
+    // Browser navigation can interrupt the watch. Only an explicit close ends the view.
+  }
+}
+$("appClose").onclick=()=>perform(async()=>{
+  if(scopeBusy||window.labelEditor?.isSaving())throw Error(t("appCloseSaving"));
+  if(!confirm(t("appCloseConfirm")))return;
+  $("appClose").disabled=true;
+  try{
+    await preferenceWrites;
+    await api("/app/close");
+    finishAppClose();
+  }finally{$("appClose").disabled=false}
+});
 function persistSettings(changes){const pending=preferenceWrites.then(()=>api("/settings/save",changes));preferenceWrites=pending.catch(()=>{});return pending}
 function renderProjectParent(){$("projectParentDisplay").textContent=preferences.project_parent||t("noParent");$("projectParentDisplay").title=$("projectParentDisplay").textContent}
-function renderProjectExplorer(){const list=$("projectList");list.replaceChildren();const entries=[...projectEntries];if(scopeReady&&!entries.some(entry=>entry.path.toLocaleLowerCase()===rootProject.toLocaleLowerCase()))entries.unshift({name:rootProject.split(/[\\\/]/).pop(),path:rootProject});if(!entries.length){list.textContent=preferences.project_parent?t("noProjects"):t("noParent");return}for(const entry of entries){const button=document.createElement("button"),name=document.createElement("strong"),path=document.createElement("small");const active=scopeReady&&entry.path.toLocaleLowerCase()===rootProject.toLocaleLowerCase();button.setAttribute("aria-pressed",String(active));name.textContent=entry.name+(active?` · ${t("projectActive")}`:"");path.textContent=entry.path;button.append(name,path);button.onclick=()=>perform(()=>openProject(entry.path));list.append(button)}}
+function renderProjectExplorer(){
+  const list=$("projectList");
+  list.replaceChildren();
+  const entries=[...projectEntries];
+  if(scopeReady&&activeProjectEntry&&!entries.some(entry=>entry.path.toLocaleLowerCase()===rootProject.toLocaleLowerCase())){
+    entries.unshift(activeProjectEntry);
+  }
+  if(!entries.length){
+    list.textContent=preferences.project_parent?t("noProjects"):t("noParent");
+    return;
+  }
+  for(const entry of entries){
+    const row=document.createElement("div"), open=document.createElement("button");
+    const name=document.createElement("strong"), path=document.createElement("small");
+    const active=scopeReady&&entry.path.toLocaleLowerCase()===rootProject.toLocaleLowerCase();
+    row.className="project-entry";
+    open.className="project-open";
+    open.setAttribute("aria-pressed",String(active));
+    open.title=entry.path;
+    name.textContent=entry.name+(active?` · ${t("projectActive")}`:"");
+    path.textContent=entry.path;
+    open.append(name,path);
+    open.onclick=()=>perform(()=>openProject(entry.path));
+    row.append(open);
+    if(entry.deletable){
+      const remove=document.createElement("button");
+      remove.className="project-delete";
+      remove.textContent=t("projectDelete");
+      remove.title=t("projectDeleteLabel").replace("{name}",entry.name);
+      remove.setAttribute("aria-label",remove.title);
+      remove.onclick=()=>showProjectDelete(entry);
+      row.append(remove);
+    }
+    list.append(row);
+  }
+}
 async function refreshProjectExplorer(){const parent=preferences.project_parent;if(!parent){projectEntries=[];renderProjectExplorer();return}try{const result=await api("/projects/list",{parent});if(parent===preferences.project_parent){projectEntries=result.projects;renderProjectExplorer()}}catch(error){projectEntries=[];$("projectList").textContent=`${t("error")}: ${error.message}`;throw error}}
 async function loadSettings(){const data=await api("/settings/load");preferences=data;$("settingsParent").value=data.project_parent||"";$("settingsImport").value=data.import_folder||"";if(!$("importSource").value)$("importSource").value=data.import_folder||"";if(data.language)lang=data.language;if(data.theme)localStorage.setItem("aikensa-theme",data.theme);translate();await refreshProjectExplorer()}
 $("settingsForm").onsubmit=e=>{e.preventDefault();perform(async()=>{const previous=preferences.import_folder||"";const data=await persistSettings({project_parent:$("settingsParent").value,import_folder:$("settingsImport").value,language:$("settingsLanguage").value,theme:$("settingsTheme").value});preferences=data;if(!$("importSource").value||$("importSource").value===previous)$("importSource").value=data.import_folder||"";$("settingsParent").value=data.project_parent||"";$("settingsImport").value=data.import_folder||"";lang=data.language;localStorage.setItem("aikensa-theme",data.theme);translate();await refreshProjectExplorer();toast(t("saved"))})};
@@ -307,7 +442,32 @@ document.querySelectorAll("[data-page]").forEach(button=>button.onclick=()=>perf
 document.querySelectorAll(".browse").forEach(button=>button.onclick=()=>perform(async()=>{let kind=button.dataset.kind;let out=await api("/browse",{kind:kind==="parent"?"folder":kind});if(!out.path)return;if(kind==="parent"){let name=prompt(t("chooseName"));if(!name)return;if(!/^[A-Za-z0-9_-]+$/.test(name))throw Error("Use letters, numbers, underscores, or hyphens");out.path=out.path.replace(/[\\\/]+$/,"")+"\\"+name}$(button.dataset.target).value=out.path}));
 function renderWorkflows(){const select=$("workflowSelect");select.replaceChildren();const legacy=document.createElement("option");legacy.value="";legacy.textContent=scopeReady?t("legacyWorkflow"):t("workflowSelectFirst");select.append(legacy);for(const workflow of workflows){const option=document.createElement("option");option.value=workflow.path;option.textContent=`${workflow.name} · ${t(workflow.task)}`;select.append(option)}select.value=currentWorkflow?currentWorkflow.path:"";select.disabled=!scopeReady;$("createWorkflow").disabled=!scopeReady;$("tileFields").disabled=!scopeReady;$("workflowPath").textContent=scopeReady?project:"";$("activeScope").textContent=scopeReady?`${rootProject.replace(/[\\\/]+$/,"").split(/[\\\/]/).pop()} · ${currentWorkflow?currentWorkflow.name:t("legacyWorkflow")}`:"";$("activeScope").title=scopeReady?project:"";if(window.workflowUI)window.workflowUI.render()}
 let scopeBusy=false;
-async function switchScope(parent,workflow,available,resetEditor=true){
+function setScope(parent,workflow,available,runs,entry){
+  const next=workflow?workflow.path:parent;
+  rootProject=parent;project=next;currentWorkflow=workflow;workflows=available;scopeReady=!!next;
+  activeProjectEntry=entry;
+  $("project").value=parent;$("projectStatus").textContent=parent;
+  if(next){
+    localStorage.setItem("aikensa-project-root",parent);localStorage.setItem("aikensa-project",next);
+  }else{
+    localStorage.removeItem("aikensa-project-root");localStorage.removeItem("aikensa-project");
+  }
+  for(const id of ["trainDataset","trainClasses","classPrepareSource","classPrepareDestination","classOrganizedDestination","source","destination","autoModel","cropModel","samLocalModel","yoloeLocalModel"])$(id).value="";
+  $("classExportStatus").textContent="";$("trainingStatus").textContent="";$("runLog").classList.add("hidden");$("runLog").textContent="";
+  $("labelSummary").textContent=t("directHelp");labelScanResult=null;
+  $("trainSource").value=next?next.replace(/[\\\/]+$/,"")+"\\images":"";$("cropSource").value="";
+  $("trainTask").value=workflow?workflow.task:localStorage.getItem(`aikensa-task:${next}`)||"detect";
+  $("tileSource").value=$("trainSource").value;
+  $("tileTask").value=$("trainTask").value==="pose"?"pose":"detect";
+  $("tileStatus").textContent="";
+  $("trainSourceMode").value=$("trainTask").value==="classify"?"reviewed":"labeled";
+  updateTask();
+  $("autoMode").value=$("trainTask").value==="pose"?"pose":"detect";
+  if($("autoMode").onchange)$("autoMode").onchange();
+  renderWorkflows();renderProjectExplorer();renderRuns(runs);
+  if(window.classificationReview)window.classificationReview.reset();
+}
+async function switchScope(parent,workflow,available,resetEditor=true,entry=activeProjectEntry){
   if(scopeBusy)return false;
   scopeBusy=true;
   try{
@@ -315,28 +475,72 @@ async function switchScope(parent,workflow,available,resetEditor=true){
     if(resetEditor&&window.labelEditor&&!window.labelEditor.canLeave())return false;
     const result=await api("/runs",{project:next});
     if(window.labelEditor&&!window.labelEditor.reset(true))return false;
-    rootProject=parent;project=next;currentWorkflow=workflow;workflows=available;scopeReady=true;
-    $("project").value=parent;$("projectStatus").textContent=parent;
-    localStorage.setItem("aikensa-project-root",parent);localStorage.setItem("aikensa-project",next);
-    for(const id of ["trainDataset","trainClasses","classPrepareSource","classPrepareDestination","classOrganizedDestination","source","destination","autoModel","cropModel","samLocalModel","yoloeLocalModel"])$(id).value="";
-    $("classExportStatus").textContent="";$("trainingStatus").textContent="";$("runLog").classList.add("hidden");$("runLog").textContent="";
-    $("labelSummary").textContent=t("directHelp");labelScanResult=null;
-    $("trainSource").value=next.replace(/[\\\/]+$/,"")+"\\images";$("cropSource").value="";
-    $("trainTask").value=workflow?workflow.task:localStorage.getItem(`aikensa-task:${next}`)||"detect";
-    $("tileSource").value=$("trainSource").value;
-    $("tileTask").value=$("trainTask").value==="pose"?"pose":"detect";
-    $("tileStatus").textContent="";
-    $("trainSourceMode").value=$("trainTask").value==="classify"?"reviewed":"labeled";
-    updateTask();
-    $("autoMode").value=$("trainTask").value==="pose"?"pose":"detect";
-    if($("autoMode").onchange)$("autoMode").onchange();
-    renderWorkflows();renderProjectExplorer();renderRuns(result.runs);
-    if(window.classificationReview)window.classificationReview.reset();
+    setScope(parent,workflow,available,result.runs,entry);
   }finally{scopeBusy=false}
   await navigateTo("images");
   return true;
 }
-async function openProject(value){if(scopeBusy)return false;if(scopeReady&&value.toLocaleLowerCase()===rootProject.toLocaleLowerCase())return navigateTo("images");const result=await api("/workflows/list",{project:value});return switchScope(value,null,result.workflows)}
+async function openProject(value){
+  if(scopeBusy)return false;
+  if(scopeReady&&value.toLocaleLowerCase()===rootProject.toLocaleLowerCase())return navigateTo("images");
+  const result=await api("/workflows/list",{project:value});
+  return switchScope(result.project.path,null,result.workflows,true,result.project);
+}
+
+function pathWithinProject(value,root){
+  const key=path=>path.replace(/\//g,"\\").replace(/\\+$/,"").toLocaleLowerCase();
+  const path=key(value), parent=key(root);
+  return path===parent||path.startsWith(parent+"\\");
+}
+function projectDeleteStatus(message){
+  $("projectDeleteStatus").textContent=message;
+  $("projectDeleteStatus").classList.toggle("hidden",!message);
+}
+function showProjectDelete(entry){
+  pendingProjectDelete=entry;
+  $("projectDeleteName").textContent=entry.name;
+  $("projectDeletePath").textContent=entry.path;
+  const unsaved=pathWithinProject(rootProject,entry.path)&&window.labelEditor?.hasUnsaved();
+  $("projectDeleteWarning").textContent=t("projectDeleteWarning")+(unsaved?` ${t("projectDeleteUnsaved")}`:"");
+  projectDeleteStatus("");
+  $("projectDeleteDialog").showModal();
+}
+$("cancelProjectDelete").onclick=()=>$("projectDeleteDialog").close();
+$("projectDeleteDialog").oncancel=event=>{
+  if($("confirmProjectDelete").disabled)event.preventDefault();
+};
+$("confirmProjectDelete").onclick=async()=>{
+  const entry=pendingProjectDelete;
+  if(!entry)return;
+  const active=pathWithinProject(rootProject,entry.path);
+  if(scopeBusy||(active&&window.labelEditor?.isBusy())){
+    projectDeleteStatus(t("projectDeleteBusy"));
+    return;
+  }
+  scopeBusy=true;
+  $("confirmProjectDelete").disabled=$("cancelProjectDelete").disabled=true;
+  projectDeleteStatus(t("working"));
+  try{
+    await api("/projects/delete",{project:entry.path});
+    projectEntries=projectEntries.filter(item=>!pathWithinProject(item.path,entry.path));
+    localStorage.removeItem(`aikensa-task:${entry.path}`);
+    if(active){
+      window.labelEditor?.reset(true);
+      setScope("",null,[],[],null);
+    }else{
+      renderProjectExplorer();
+    }
+    $("projectDeleteDialog").close();
+    toast(t("projectDeleted").replace("{name}",entry.name));
+  }catch(error){
+    projectDeleteStatus(`${t("error")}: ${error.message}`);
+    return;
+  }finally{
+    scopeBusy=false;
+    $("confirmProjectDelete").disabled=$("cancelProjectDelete").disabled=false;
+  }
+  if(active)await navigateTo("dashboard");
+};
 $("workflowSelect").onchange=()=>perform(async()=>{const selected=workflows.find(item=>item.path===$("workflowSelect").value)||null;try{await switchScope(rootProject,selected,workflows)}finally{renderWorkflows()}});
 $("createWorkflow").onclick=()=>perform(async()=>{requireProject();if(scopeBusy)return;if(window.labelEditor&&!window.labelEditor.canLeave())return;const created=await api("/workflows/create",{project:rootProject,name:$("workflowName").value,task:$("workflowTask").value});const result=await api("/workflows/list",{project:rootProject});await switchScope(rootProject,created,result.workflows,false);$("workflowName").value=""});
 $("tileForm").onsubmit=event=>{
@@ -454,9 +658,10 @@ $("cropForm").onsubmit=e=>{e.preventDefault();perform(async()=>{
 const settingsControls=[$("en"),$("ja"),$("theme"),$("createProject"),...$("settingsForm").querySelectorAll("input,select,button")];
 settingsControls.forEach(control=>control.disabled=true);
 window.addEventListener("DOMContentLoaded",()=>{
+  watchApp();
   (async()=>{try{await loadSettings()}catch(error){toast(`${t("error")}: ${error.message}`)}finally{settingsControls.forEach(control=>control.disabled=false)}})();
   perform(refreshGpu);
-  if(rootProject)perform(async()=>{const result=await api("/workflows/list",{project:rootProject});const selected=result.workflows.find(item=>item.path.toLocaleLowerCase()===project.toLocaleLowerCase())||null;const missing=project.toLocaleLowerCase()!==rootProject.toLocaleLowerCase()&&!selected;await switchScope(rootProject,selected,result.workflows,false);if(missing)toast(t("workflowMissing"))});
+  if(rootProject)perform(async()=>{const result=await api("/workflows/list",{project:rootProject});const selected=result.workflows.find(item=>item.path.toLocaleLowerCase()===project.toLocaleLowerCase())||null;const missing=project.toLocaleLowerCase()!==rootProject.toLocaleLowerCase()&&!selected;await switchScope(result.project.path,selected,result.workflows,false,result.project);if(missing)toast(t("workflowMissing"))});
 });
 setInterval(()=>{if(scopeReady&&!scopeBusy&&!$("results").classList.contains("hidden"))perform(refreshRuns)},10000);
 </script><script src="/labeling.js"></script><script src="/classification.js"></script><script src="/workflow.js"></script></body></html>

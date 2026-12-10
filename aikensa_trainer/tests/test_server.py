@@ -1,24 +1,98 @@
 import http.client
 import json
+import os
+import sys
 import tempfile
 import threading
+import time
 import unittest
-from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from aikensa_trainer.server import Handler, TOKEN
-from aikensa_trainer import settings
+from aikensa_trainer.server import TrainerServer, TOKEN
+from aikensa_trainer import instance, processes, settings
 
 
 class ServerTests(unittest.TestCase):
+    @unittest.skipUnless(os.name == "nt", "Windows Job Object test")
+    def test_app_shutdown_stops_worker_tree_and_updates_job(self):
+        import psutil
+
+        with (tempfile.TemporaryDirectory() as temp,
+              patch.multiple(processes, _job=None, _workers={}, _closing=False)):
+            root = Path(temp)
+            job = root / "job.json"
+            job.write_text('{"status": "preparing"}', encoding="utf-8")
+            ready = root / "child.pid"
+            worker = (
+                "import pathlib, subprocess, sys, time\n"
+                "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(30)'])\n"
+                "ready = pathlib.Path(sys.argv[1])\n"
+                "ready.with_suffix('.tmp').write_text(str(child.pid))\n"
+                "ready.with_suffix('.tmp').replace(ready)\n"
+                "time.sleep(30)\n"
+            )
+            processes.initialize()
+            try:
+                process = processes.start_process([sys.executable, "-c", worker, str(ready)], job_path=job)
+                deadline = time.monotonic() + 5
+                while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.025)
+                child = psutil.Process(int(ready.read_text(encoding="utf-8")))
+                self.assertIsNone(process.poll())
+                self.assertTrue(child.is_running())
+            finally:
+                processes.stop_all()
+            self.assertIsNotNone(process.poll())
+            child.wait(timeout=5)
+            self.assertFalse(child.is_running())
+            self.assertEqual(json.loads(job.read_text(encoding="utf-8"))["status"], "failed")
+
+    def test_relaunch_reuses_view_and_close_notifies_connected_windows(self):
+        with TrainerServer(("127.0.0.1", 0)) as server, tempfile.TemporaryDirectory() as temp:
+            runner = threading.Thread(target=server.serve_forever)
+            runner.start()
+            port = server.server_port
+            headers = {"Origin": f"http://127.0.0.1:{port}", "X-Trainer-Token": TOKEN}
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+            watcher = http.client.HTTPConnection("127.0.0.1", port, timeout=2)
+            try:
+                watcher.request("POST", "/app/watch", "{}", headers)
+                stream = watcher.getresponse()
+                self.assertEqual(stream.status, 200)
+                self.assertEqual(stream.readline(), b"\n")
+                settings_path = Path(temp) / "settings.json"
+                settings_path.with_name("instance.json").write_text(
+                    json.dumps({"port": port, "token": TOKEN}), encoding="utf-8")
+                with (patch.object(settings, "SETTINGS_PATH", settings_path),
+                      patch("aikensa_trainer.server.webbrowser.open") as open_browser):
+                    self.assertTrue(instance.reopen_running_instance())
+                    open_browser.assert_not_called()
+                conn.request("POST", "/app/close", "{}", {"Origin": headers["Origin"]})
+                response = conn.getresponse()
+                self.assertEqual(response.status, 403)
+                response.read()
+                conn.request("POST", "/app/close", "{}", headers)
+                response = conn.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertEqual(json.loads(response.read()), {"ok": True})
+                self.assertEqual(stream.read().strip(), b"closed")
+                runner.join(timeout=2)
+                self.assertFalse(runner.is_alive())
+            finally:
+                conn.close()
+                watcher.close()
+                server.close_requested.set()
+                server.shutdown()
+                runner.join()
+
     def test_labeling_endpoints_require_auth_and_round_trip(self):
         with tempfile.TemporaryDirectory() as temp:
             image = Path(temp) / "image.png"
             Image.new("RGB", (40, 30)).save(image)
-            server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            server = TrainerServer(("127.0.0.1", 0))
             thread = threading.Thread(target=server.serve_forever)
             thread.start()
             conn = http.client.HTTPConnection("127.0.0.1", server.server_port)
@@ -92,7 +166,8 @@ class ServerTests(unittest.TestCase):
                 new_project = json.loads(body)["project"]
                 status, body = post("/projects/list", {"parent": temp}, headers)
                 self.assertEqual(status, 200)
-                self.assertEqual(json.loads(body)["projects"], [{"name": "new-project", "path": new_project}])
+                self.assertEqual(json.loads(body)["projects"], [
+                    {"name": "new-project", "path": new_project, "deletable": True}])
                 status, body = post("/workflows/create", {"project": new_project, "name": "pose", "task": "pose"}, headers)
                 self.assertEqual(status, 200)
                 workflow = json.loads(body)
@@ -122,6 +197,14 @@ class ServerTests(unittest.TestCase):
                 self.assertIn("changed on disk", json.loads(body)["error"])
                 status, body = post("/labels/open", {"path": str(image)}, headers)
                 self.assertEqual(json.loads(body)["revision"], revision)
+                status, _ = post("/projects/delete", {"project": new_project}, {"Origin": origin})
+                self.assertEqual(status, 403)
+                self.assertTrue(Path(new_project).is_dir())
+                status, body = post("/projects/delete", {"project": new_project}, headers)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body), {"deleted": new_project})
+                self.assertFalse(Path(new_project).exists())
+                self.assertTrue((incoming / "part.png").is_file())
             finally:
                 conn.close()
                 server.shutdown()
@@ -140,7 +223,7 @@ class ServerTests(unittest.TestCase):
                     "shapes": [{"label": "item", "shape_type": "rectangle",
                                 "points": [[10, 10], [20, 20]]}]
                 }))
-            server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+            server = TrainerServer(("127.0.0.1", 0))
             thread = threading.Thread(target=server.serve_forever)
             thread.start()
             try:
