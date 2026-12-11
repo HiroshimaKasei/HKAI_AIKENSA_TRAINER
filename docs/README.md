@@ -212,8 +212,11 @@ and live updates stop.
   images show ground truth as dashed outlines (toggle **Show ground truth**);
   classification shows the top-5 classes with the folder label and a
   correct/wrong verdict. Filter the list to images with or without
-  predictions, ones that differ from ground truth, or unreadable files, and use
-  ← → to step through. Earlier inference results stay available under
+  predictions, ones that differ from ground truth, or unreadable files. Click an
+  image name to show it; use ← → (or ↑ ↓ in the list) to step through. Zoom the
+  image with the mouse wheel, **+** / **−** or the zoom buttons, drag to move
+  around, double-click to zoom in or back to **Fit**, and press 0 to fit. Images
+  are sent at up to 3200 px so zoomed details stay sharp. Earlier inference results stay available under
   **Previous results**. Source images and labels are never modified; results
   are stored under the run's `inference` folder.
 - **Export…:** copies best.pt (and optionally last.pt), args.yaml, the

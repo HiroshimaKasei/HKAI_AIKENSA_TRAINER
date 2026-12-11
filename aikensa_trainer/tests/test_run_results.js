@@ -85,3 +85,16 @@ test("live refresh runs only for active runs and reports epoch progress", () => 
   assert.deepEqual(L.progress(null, undefined), {epoch: 0, epochs: null});
   assert.deepEqual(L.progress({columns: ["x"], rows: [[1], [2]]}, 5), {epoch: 2, epochs: 5});
 });
+
+test("zoom keeps the point under the cursor and the image covering the view", () => {
+  const start = {zoom: 1, x: 0, y: 0};
+  const zoomed = L.zoomAt(start, 2, 100, 50, 400, 200);
+  assert.deepEqual(zoomed, {zoom: 2, x: -100, y: -50});
+  // Image point under the cursor stays put: (100 - x) / zoom is unchanged.
+  assert.equal((100 - zoomed.x) / zoomed.zoom, 100);
+  assert.deepEqual(L.zoomAt(zoomed, 0.1, 0, 0, 400, 200), {zoom: 1, x: 0, y: 0});
+  assert.equal(L.zoomAt(start, 100, 0, 0, 400, 200).zoom, L.ZOOM_MAX);
+  // Panning is clamped so no empty space shows past the image edges.
+  assert.deepEqual(L.clampPan(2, 50, -500, 400, 200), {zoom: 2, x: 0, y: -200});
+  assert.deepEqual(L.clampPan(1, -30, 20, 400, 200), {zoom: 1, x: 0, y: 0});
+});

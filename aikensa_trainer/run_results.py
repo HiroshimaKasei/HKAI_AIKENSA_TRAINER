@@ -29,6 +29,7 @@ PLOT_ORDER = ["results.png", "confusion_matrix_normalized.png", "confusion_matri
 SPLITS = ("val", "test", "train")
 MAX_IMAGES = 2000
 VIEW_SIZE = 1600
+ZOOM_VIEW_SIZE = 3200  # inference images: enough detail to zoom in
 CONFIDENCE_FLOOR = 0.05
 
 
@@ -295,7 +296,7 @@ def inference_image(project, run_id, job_id, index):
     with Image.open(sources[index]["path"]) as raw:
         image = ImageOps.exif_transpose(raw).convert("RGB")
     width, height = image.size
-    image.thumbnail((VIEW_SIZE, VIEW_SIZE))
+    image.thumbnail((ZOOM_VIEW_SIZE, ZOOM_VIEW_SIZE))
     return {"image": _data_url(image), "width": width, "height": height}
 
 

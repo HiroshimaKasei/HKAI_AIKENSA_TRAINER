@@ -101,6 +101,12 @@ The user asked that View results update about every 30 seconds while a run is tr
 
 Verification: Node 51 passed (new isLive/progress test); Python 94 passed. Browser check on an isolated server: a 40-epoch CPU detection run opened from Results before the first epoch; updates arrived at 30 s intervals (epoch 14, then 35 of 40) with the chosen loss chart kept; on completion the details updated once, showed "Training finished", and no /runs/detail requests were made in the following 33 s. Updates pause while the browser pane/tab is hidden, by design.
 
+## Session 2026-12-11 (later): Try-the-model list selection and zoom
+
+The user reported the Try-the-model image list could not be selected and asked for zoom in the preview. Cause: in updateViewer a local `const select` (the filter dropdown) shadowed the `select()` function used by the list items, so every click threw. Fixed by renaming; the list also supports ↑/↓ (focus stays in the list, roving tabindex). The preview now has zoom (wheel around the cursor, + / − buttons and keys, double-click to zoom 3× or back to fit, 0 or Fit to reset, 1×–16×) and drag-to-pan, clamped to the image; zoom resets when another image is chosen and is kept across threshold/filter changes. Drawing was split into drawImage (load, caption) and paint (canvas at the current zoom); the caption is now cleared only after the image loads, fixing possible duplicate captions during fast slider moves. inference_image now sends images up to 3200 px (was 1600) so zoomed detail is real.
+
+Verification: Node 52 passed (new zoom/pan test); Python 94 passed. Browser check on an isolated server with earlier Demo/Parts weights: a real mouse click on a list item selected it with no console errors; ↓ moved to the next image; wheel zoom to 212% around the cursor without scrolling the page; drag panned; double-click returned to 100%; + key 150%, 0 key 100%; choosing another image reset 225% to 100%. Not checked: touch/trackpad pinch gestures and a very large real image.
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.

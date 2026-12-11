@@ -33,7 +33,9 @@ var runResultsText = {
     tryImageDetect: "{count} detections · {ms} ms", tryImageClassify: "{label} {conf} · {ms} ms",
     tryTruthLabel: "Ground truth: {label}", tryCorrect: "Correct", tryWrong: "Wrong",
     tryImageError: "Could not read this image: {error}", tryPrev: "Previous", tryNext: "Next",
-    tryKeys: "Use ← and → to move between images.", tryEmptyList: "No images match this filter.",
+    tryKeys: "Use ← and → (or ↑ and ↓ in the list) to move between images.", tryEmptyList: "No images match this filter.",
+    tryZoomIn: "Zoom in", tryZoomOut: "Zoom out", tryZoomFit: "Fit",
+    tryZoomHelp: "Scroll or use + / − to zoom, drag to move, double-click to zoom in or back to fit, 0 to fit.",
     tryLegendPred: "Prediction", tryLegendTruth: "Ground truth",
     runFinishedToast: "Training finished: {id}{metric}. Open Results to see the metrics and try the model.",
     deviceGpu: "GPU 0", deviceCpu: "CPU",
@@ -77,7 +79,9 @@ var runResultsText = {
     tryImageDetect: "検出 {count} 件 · {ms} ms", tryImageClassify: "{label} {conf} · {ms} ms",
     tryTruthLabel: "正解: {label}", tryCorrect: "正解", tryWrong: "不正解",
     tryImageError: "この画像を読み込めません: {error}", tryPrev: "前へ", tryNext: "次へ",
-    tryKeys: "← → キーで画像を移動できます。", tryEmptyList: "条件に合う画像はありません。",
+    tryKeys: "← → キー（一覧では ↑ ↓ キー）で画像を移動できます。", tryEmptyList: "条件に合う画像はありません。",
+    tryZoomIn: "拡大", tryZoomOut: "縮小", tryZoomFit: "全体表示",
+    tryZoomHelp: "ホイールまたは + / − で拡大・縮小、ドラッグで移動、ダブルクリックで拡大／全体表示、0 で全体表示。",
     tryLegendPred: "予測", tryLegendTruth: "正解",
     runFinishedToast: "学習が完了しました: {id}{metric}。「結果」で指標を確認し、モデルを試せます。",
     deviceGpu: "GPU 0", deviceCpu: "CPU",
@@ -212,6 +216,17 @@ var runResultsLogic = (() => {
     });
   }
 
+  /** Keep a zoomed image covering the w×h view: offsets are in view pixels, zoom 1 = fit. */
+  function clampPan(zoom, x, y, w, h) {
+    return {zoom, x: Math.min(0, Math.max(w - w * zoom, x)), y: Math.min(0, Math.max(h - h * zoom, y))};
+  }
+  /** Zoom by factor around view point (px, py), keeping that point under the cursor. */
+  function zoomAt(state, factor, px, py, w, h) {
+    const zoom = Math.min(16, Math.max(1, state.zoom * factor));
+    const ratio = zoom / state.zoom;
+    return clampPan(zoom, px - (px - state.x) * ratio, py - (py - state.y) * ratio, w, h);
+  }
+
   const LIVE_STATUSES = new Set(["starting", "preparing", "running"]);
   /** Whether an open run detail should keep refreshing. */
   const isLive = status => LIVE_STATUSES.has(status);
@@ -226,7 +241,7 @@ var runResultsLogic = (() => {
   }
 
   return {fill, headline, chartColumns, series, visibleBoxes, iou, match, itemStatus, summarize, filterItems, HEADLINE,
-    isLive, progress, LIVE_SECONDS: 30};
+    isLive, progress, LIVE_SECONDS: 30, zoomAt, clampPan, ZOOM_MIN: 1, ZOOM_MAX: 16};
 })();
 
 if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
@@ -239,7 +254,8 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     source: "val", path: "", job: null, items: [], classes: [], index: 0, threshold: 0.25, truth: true,
     filter: "all", poll: null, images: new Map(), statuses: new Map(), message: "", messageError: false,
     exportOpen: false, exportPath: "", exportLast: false, exportPlots: true, exportMessage: "",
-    live: null, liveUpdated: null, liveBusy: false, liveFinished: false};
+    live: null, liveUpdated: null, liveBusy: false, liveFinished: false,
+    zoom: {zoom: 1, x: 0, y: 0}, canvas: null};
 
   function el(tag, props = {}, ...children) {
     const node = document.createElement(tag);
@@ -604,13 +620,69 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
           el("button", {class: "btn", type: "button", text: t("tryPrev"), onclick: () => step(-1)}),
           el("button", {class: "btn", type: "button", text: t("tryNext"), onclick: () => step(1)}))),
       el("div", {class: "try-body"},
-        el("div", {class: "try-list", id: "tryList", role: "listbox", "aria-label": t("trySource")}),
-        el("div", {class: "try-stage", tabindex: "0", "aria-label": t("tryKeys"), onkeydown: event => {
-          if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); step(event.key === "ArrowLeft" ? -1 : 1); }
-        }},
-          el("canvas", {id: "tryCanvas"}),
+        el("div", {class: "try-list", id: "tryList", role: "listbox", "aria-label": t("trySource"), onkeydown: event => {
+          if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.key)) {
+            event.preventDefault();
+            step(event.key === "ArrowUp" || event.key === "ArrowLeft" ? -1 : 1, true);
+          }
+        }}),
+        el("div", {class: "try-stage", tabindex: "0", "aria-label": `${t("tryKeys")} ${t("tryZoomHelp")}`, onkeydown: stageKey},
+          el("div", {class: "try-zoom", role: "group", "aria-label": t("tryZoomHelp")},
+            el("button", {class: "btn", type: "button", title: t("tryZoomOut"), "aria-label": t("tryZoomOut"), text: "−", onclick: () => zoomBy(1 / 1.5)}),
+            el("span", {class: "try-zoom-value", id: "tryZoomValue", text: "100%"}),
+            el("button", {class: "btn", type: "button", title: t("tryZoomIn"), "aria-label": t("tryZoomIn"), text: "+", onclick: () => zoomBy(1.5)}),
+            el("button", {class: "btn", type: "button", text: t("tryZoomFit"), onclick: () => { view.zoom = {zoom: 1, x: 0, y: 0}; paint(); }})),
+          el("div", {class: "try-canvas-wrap", id: "tryCanvasWrap"}, el("canvas", {id: "tryCanvas"})),
           el("div", {class: "try-caption", id: "tryCaption"}),
-          el("p", {class: "small muted", text: t("tryKeys")})))));
+          el("p", {class: "small muted", text: `${t("tryKeys")} ${t("tryZoomHelp")}`})))));
+    attachZoom($("tryCanvas"));
+  }
+
+  function stageKey(event) {
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); step(event.key === "ArrowLeft" ? -1 : 1); }
+    else if (event.key === "+" || event.key === "=") { event.preventDefault(); zoomBy(1.5); }
+    else if (event.key === "-" || event.key === "_") { event.preventDefault(); zoomBy(1 / 1.5); }
+    else if (event.key === "0") { event.preventDefault(); view.zoom = {zoom: 1, x: 0, y: 0}; paint(); }
+  }
+
+  function zoomBy(factor, px, py) {
+    const c = view.canvas;
+    if (!c) return;
+    view.zoom = L.zoomAt(view.zoom, factor, px ?? c.w / 2, py ?? c.h / 2, c.w, c.h);
+    paint();
+  }
+
+  // Wheel zooms around the cursor; drag pans while zoomed; double-click zooms in or back to fit.
+  function attachZoom(canvas) {
+    const point = event => { const rect = canvas.getBoundingClientRect(); return [event.clientX - rect.left, event.clientY - rect.top]; };
+    canvas.addEventListener("wheel", event => {
+      if (!view.canvas) return;
+      event.preventDefault();
+      const [x, y] = point(event);
+      zoomBy(Math.exp(-event.deltaY * 0.0015), x, y);
+    }, {passive: false});
+    let drag = null;
+    canvas.addEventListener("pointerdown", event => {
+      if (!view.canvas || view.zoom.zoom <= 1 || event.button !== 0) return;
+      drag = {x: event.clientX, y: event.clientY, start: {...view.zoom}};
+      canvas.setPointerCapture(event.pointerId);
+      canvas.classList.add("dragging");
+    });
+    canvas.addEventListener("pointermove", event => {
+      if (!drag || !view.canvas) return;
+      const c = view.canvas;
+      view.zoom = L.clampPan(drag.start.zoom, drag.start.x + event.clientX - drag.x, drag.start.y + event.clientY - drag.y, c.w, c.h);
+      paint();
+    });
+    const end = event => { if (drag) { drag = null; canvas.classList.remove("dragging"); if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId); } };
+    canvas.addEventListener("pointerup", end);
+    canvas.addEventListener("pointercancel", end);
+    canvas.addEventListener("dblclick", event => {
+      if (!view.canvas) return;
+      if (view.zoom.zoom > 1) { view.zoom = {zoom: 1, x: 0, y: 0}; paint(); return; }
+      const [x, y] = point(event);
+      zoomBy(3, x, y);
+    });
   }
 
   const FILTER_TEXT = {all: "tryFilterAll", hits: "tryFilterHits", empty: "tryFilterEmpty", mismatch: "tryFilterMismatch", errors: "tryFilterErrors"};
@@ -621,10 +693,10 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     const anyTruth = view.items.some(item => item.truth);
     const filters = ["all", "hits", "empty"].concat(anyTruth ? ["mismatch"] : [], summary.errors ? ["errors"] : []);
     if (!filters.includes(view.filter)) view.filter = "all";
-    const select = $("tryFilter");
-    if ([...select.options].map(option => option.value).join() !== filters.join())
-      select.replaceChildren(...filters.map(key => el("option", {value: key, text: t(FILTER_TEXT[key])})));
-    select.value = view.filter;
+    const filterSelect = $("tryFilter");
+    if ([...filterSelect.options].map(option => option.value).join() !== filters.join())
+      filterSelect.replaceChildren(...filters.map(key => el("option", {value: key, text: t(FILTER_TEXT[key])})));
+    filterSelect.value = view.filter;
     $("tryTruthToggle").classList.toggle("hidden", !anyTruth || task === "classify");
     $("tryThresholdText").textContent = fill(t("tryConfidence"), {value: view.threshold.toFixed(2)});
     const summaryText = task === "classify"
@@ -641,7 +713,8 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
       const status = L.itemStatus(item, task, view.threshold, names);
       const badge = status.error ? "!" : task === "classify" ? `${status.label ?? "—"}` : String(status.count);
       return el("button", {type: "button", role: "option", class: "try-item" + (item.index === view.index ? " active" : ""),
-        "aria-selected": String(item.index === view.index), title: item.path, onclick: () => select(item.index)},
+        "aria-selected": String(item.index === view.index), tabindex: item.index === view.index ? "0" : "-1",
+        title: item.path, onclick: () => select(item.index, true)},
         el("span", {class: "try-item-name", text: item.name}),
         el("span", {class: "try-item-badge" + (status.mismatch ? " bad" : status.mismatch === false ? " good" : ""), text: badge}));
     }) : [el("p", {class: "small", text: t("tryEmptyList")})]));
@@ -650,13 +723,21 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     drawImage();
   }
 
-  function select(index) { view.index = index; updateViewer(); const stage = document.querySelector(".try-stage"); if (stage) stage.focus({preventScroll: true}); }
+  /** Show an image; keepListFocus leaves keyboard focus on the list so ↑/↓ keep working. */
+  function select(index, keepListFocus = false) {
+    const changed = view.index !== index;
+    view.index = index;
+    if (changed) view.zoom = {zoom: 1, x: 0, y: 0};
+    updateViewer();
+    const target = keepListFocus ? document.querySelector("#tryList .try-item.active") : document.querySelector(".try-stage");
+    if (target) target.focus({preventScroll: true});
+  }
 
-  function step(offset) {
+  function step(offset, keepListFocus = false) {
     const filtered = L.filterItems(view.items, view.filter, view.job.task, view.threshold, classes());
     const position = filtered.findIndex(item => item.index === view.index);
     const next = filtered[Math.max(0, Math.min(filtered.length - 1, position + offset))];
-    if (next) select(next.index);
+    if (next) select(next.index, keepListFocus);
   }
 
   function loadImage(index) {
@@ -678,24 +759,65 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     const item = view.items[view.index];
     if (!canvas || !item) return;
     const task = view.job.task, names = classes(), job = view.job;
-    caption.replaceChildren();
     if (item.error) {
       canvas.width = canvas.height = 0;
-      caption.append(el("p", {class: "warning", text: fill(t("tryImageError"), {error: item.error})}));
+      view.canvas = null;
+      caption.replaceChildren(el("p", {class: "warning", text: fill(t("tryImageError"), {error: item.error})}));
       return;
     }
     let loaded;
     try { loaded = await loadImage(item.index); } catch (error) {
-      caption.append(el("p", {class: "warning", text: fill(t("tryImageError"), {error: error.message})})); return;
+      if (view.items[view.index] === item) caption.replaceChildren(el("p", {class: "warning", text: fill(t("tryImageError"), {error: error.message})}));
+      return;
     }
     if (view.job !== job || view.items[view.index] !== item || !canvas.isConnected) return;
+    caption.replaceChildren();
     const box = canvas.parentElement.getBoundingClientRect();
     const maxWidth = Math.max(240, box.width - 2), maxHeight = Math.max(240, Math.min(window.innerHeight * 0.62, 640));
-    const scale = Math.min(maxWidth / loaded.width, maxHeight / loaded.height);
-    const ratio = window.devicePixelRatio || 1, w = Math.round(loaded.width * scale), h = Math.round(loaded.height * scale);
-    canvas.width = w * ratio; canvas.height = h * ratio; canvas.style.width = w + "px"; canvas.style.height = h + "px";
+    const fit = Math.min(maxWidth / loaded.width, maxHeight / loaded.height);
+    const w = Math.round(loaded.width * fit), h = Math.round(loaded.height * fit);
+    if (!view.canvas || view.canvas.item !== item) view.zoom = {zoom: 1, x: 0, y: 0};
+    else if (view.canvas.w !== w || view.canvas.h !== h) view.zoom = L.clampPan(view.zoom.zoom, view.zoom.x * w / view.canvas.w, view.zoom.y * h / view.canvas.h, w, h);
+    view.canvas = {item, loaded, fit, w, h};
+    paint();
+    const status = L.itemStatus(item, task, view.threshold, names);
+    if (task !== "classify") {
+      caption.append(el("p", {text: fill(t("tryImageDetect"), {count: status.count, ms: item.ms ?? "—"})}),
+        item.truth && item.truth.boxes ? el("p", {class: "small try-legend"},
+          el("span", {class: "legend-pred", text: t("tryLegendPred")}), el("span", {class: "legend-truth", text: t("tryLegendTruth")}),
+          status.mismatch === null ? null : el("span", {class: status.mismatch ? "bad" : "good",
+            text: status.mismatch ? `${status.fp} / ${status.fn}` : t("tryCorrect")})) : null);
+      return;
+    }
+    const top = item.top || [];
+    caption.append(
+      el("p", {text: fill(t("tryImageClassify"), {label: status.label ?? "—", conf: top.length ? percent(top[0].conf) : "—", ms: item.ms ?? "—"})},
+        status.mismatch === null ? null : el("span", {class: "try-verdict " + (status.mismatch ? "bad" : "good"), text: t(status.mismatch ? "tryWrong" : "tryCorrect")})),
+      item.truth ? el("p", {class: "small", text: fill(t("tryTruthLabel"), {label: item.truth.label})}) : null,
+      el("div", {class: "try-bars"}, top.map(entry => {
+        const name = names[entry.cls] ?? String(entry.cls);
+        return el("div", {class: "try-bar" + (item.truth && item.truth.label === name ? " truth" : "") + (entry.conf < view.threshold ? " dim" : "")},
+          el("span", {class: "try-bar-label", text: name}),
+          el("span", {class: "try-bar-track"}, el("span", {class: "try-bar-fill", style: `width:${(entry.conf * 100).toFixed(1)}%`})),
+          el("span", {class: "try-bar-value", text: percent(entry.conf)}));
+      })));
+  }
+
+  /** Draw the loaded image and overlays at the current zoom; called on every zoom/pan step. */
+  function paint() {
+    const canvas = $("tryCanvas"), c = view.canvas;
+    if (!canvas || !c || view.items[view.index] !== c.item) return;
+    const {item, loaded, fit, w, h} = c, task = view.job.task, names = classes();
+    const ratio = window.devicePixelRatio || 1, zoom = view.zoom.zoom, scale = fit * zoom;
+    if (canvas.width !== w * ratio || canvas.height !== h * ratio) { canvas.width = w * ratio; canvas.height = h * ratio; }
+    canvas.style.width = w + "px"; canvas.style.height = h + "px";
+    canvas.classList.toggle("zoomed", zoom > 1);
+    if ($("tryZoomValue")) $("tryZoomValue").textContent = `${Math.round(zoom * 100)}%`;
     const ctx = canvas.getContext("2d");
-    ctx.setTransform(ratio * scale, 0, 0, ratio * scale, 0, 0);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingEnabled = zoom < 4;
+    ctx.setTransform(ratio * scale, 0, 0, ratio * scale, ratio * view.zoom.x, ratio * view.zoom.y);
     ctx.drawImage(loaded.image, 0, 0, loaded.width, loaded.height);
     const line = 2 / scale, font = 13 / scale;
     ctx.font = `600 ${font}px system-ui, sans-serif`; ctx.textBaseline = "top";
@@ -723,27 +845,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
         keypoints(prediction.keypoints, color, false);
         label(`${names[prediction.cls] ?? prediction.cls} ${prediction.conf.toFixed(2)}`, x1, y1, color);
       }
-      const status = L.itemStatus(item, task, view.threshold, names);
-      caption.append(el("p", {text: fill(t("tryImageDetect"), {count: status.count, ms: item.ms ?? "—"})}),
-        item.truth && item.truth.boxes ? el("p", {class: "small try-legend"},
-          el("span", {class: "legend-pred", text: t("tryLegendPred")}), el("span", {class: "legend-truth", text: t("tryLegendTruth")}),
-          status.mismatch === null ? null : el("span", {class: status.mismatch ? "bad" : "good",
-            text: status.mismatch ? `${status.fp} / ${status.fn}` : t("tryCorrect")})) : null);
-      return;
     }
-    const top = item.top || [];
-    const status = L.itemStatus(item, task, view.threshold, names);
-    caption.append(
-      el("p", {text: fill(t("tryImageClassify"), {label: status.label ?? "—", conf: top.length ? percent(top[0].conf) : "—", ms: item.ms ?? "—"})},
-        status.mismatch === null ? null : el("span", {class: "try-verdict " + (status.mismatch ? "bad" : "good"), text: t(status.mismatch ? "tryWrong" : "tryCorrect")})),
-      item.truth ? el("p", {class: "small", text: fill(t("tryTruthLabel"), {label: item.truth.label})}) : null,
-      el("div", {class: "try-bars"}, top.map(entry => {
-        const name = names[entry.cls] ?? String(entry.cls);
-        return el("div", {class: "try-bar" + (item.truth && item.truth.label === name ? " truth" : "") + (entry.conf < view.threshold ? " dim" : "")},
-          el("span", {class: "try-bar-label", text: name}),
-          el("span", {class: "try-bar-track"}, el("span", {class: "try-bar-fill", style: `width:${(entry.conf * 100).toFixed(1)}%`})),
-          el("span", {class: "try-bar-value", text: percent(entry.conf)}));
-      })));
   }
 
   // ---- Results table integration and completion notices ----
