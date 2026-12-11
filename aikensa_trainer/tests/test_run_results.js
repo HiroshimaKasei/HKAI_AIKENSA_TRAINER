@@ -1,0 +1,77 @@
+const assert = require("node:assert/strict");
+const {test} = require("node:test");
+const L = require("../run-results.js");
+
+const history = {
+  columns: ["epoch", "train/box_loss", "metrics/precision(B)", "metrics/recall(B)", "metrics/mAP50(B)", "metrics/mAP50-95(B)", "lr/pg0", "time"],
+  rows: [[1, 1.5, 0.4, 0.3, 0.5, 0.30, 0.01, 3], [2, 1.1, 0.6, 0.5, 0.7, 0.55, 0.01, 6], [3, 0.9, 0.7, 0.6, 0.72, 0.50, 0.01, 9]]
+};
+
+test("headline metrics give the final value and the best epoch", () => {
+  const cards = L.headline("detect", history, {});
+  assert.deepEqual(cards.map(card => card.label), ["metricPrecision", "metricRecall", "metricMap50", "metricMap5095"]);
+  const map = cards.find(card => card.name === "metrics/mAP50-95(B)");
+  assert.deepEqual([map.value, map.best, map.bestEpoch], [0.5, 0.55, 2]);
+  // Without a per-epoch history (imported runs), the last-row metrics are used.
+  const fallback = L.headline("classify", null, {"metrics/accuracy_top1": "0.93"});
+  assert.deepEqual(fallback.map(card => [card.label, card.value, card.best]), [["metricTop1", 0.93, null]]);
+  assert.deepEqual(L.headline("pose", null, {}), []);
+});
+
+test("chart columns put metrics first and leave out learning rates and timings", () => {
+  assert.deepEqual(L.chartColumns(history), ["metrics/precision(B)", "metrics/recall(B)", "metrics/mAP50(B)", "metrics/mAP50-95(B)", "train/box_loss"]);
+  assert.deepEqual(L.series(history, "metrics/mAP50(B)"), [{x: 1, y: 0.5}, {x: 2, y: 0.7}, {x: 3, y: 0.72}]);
+  assert.deepEqual(L.series({columns: ["epoch", "x"], rows: [[1, null], [2, 0.4]]}, "x"), [{x: 2, y: 0.4}]);
+});
+
+test("detections match ground truth by class and IoU in confidence order", () => {
+  const truth = [{cls: 0, box: [0, 0, 10, 10]}, {cls: 1, box: [20, 20, 30, 30]}];
+  const predicted = [
+    {cls: 0, conf: 0.6, box: [1, 1, 10, 10]},
+    {cls: 0, conf: 0.9, box: [0, 0, 10, 10]},   // best match takes the target first
+    {cls: 0, conf: 0.8, box: [20, 20, 30, 30]}  // right place, wrong class
+  ];
+  const result = L.match(predicted, truth);
+  assert.deepEqual([result.tp, result.fp, result.fn], [1, 2, 1]);
+  assert.ok(result.matched.has(1));
+  assert.equal(L.iou([0, 0, 10, 10], [5, 0, 15, 10]), 50 / 150);
+});
+
+test("the confidence threshold changes counts, precision and recall without new predictions", () => {
+  const items = [
+    {index: 0, boxes: [{cls: 0, conf: 0.9, box: [0, 0, 10, 10]}, {cls: 0, conf: 0.2, box: [50, 50, 60, 60]}], truth: {boxes: [{cls: 0, box: [0, 0, 10, 10]}]}},
+    {index: 1, boxes: [{cls: 1, conf: 0.3, box: [0, 0, 5, 5]}], truth: {boxes: [{cls: 1, box: [0, 0, 5, 5]}]}},
+    {index: 2, boxes: [], truth: {boxes: []}},
+    {index: 3, error: "OSError: broken"}
+  ];
+  const low = L.summarize(items, "detect", 0.1, ["part", "scratch"]);
+  assert.deepEqual([low.images, low.errors, low.hits, low.count, low.tp, low.fp, low.fn], [4, 1, 2, 3, 2, 1, 0]);
+  assert.equal(low.precision, 2 / 3);
+  const high = L.summarize(items, "detect", 0.5, ["part", "scratch"]);
+  assert.deepEqual([high.count, high.tp, high.fp, high.fn, high.recall], [1, 1, 0, 1, 0.5]);
+  assert.deepEqual(L.filterItems(items, "mismatch", "detect", 0.5, []).map(item => item.index), [1]);
+  assert.deepEqual(L.filterItems(items, "empty", "detect", 0.5, []).map(item => item.index), [1, 2]);
+  assert.deepEqual(L.filterItems(items, "hits", "detect", 0.5, []).map(item => item.index), [0]);
+  assert.deepEqual(L.filterItems(items, "errors", "detect", 0.5, []).map(item => item.index), [3]);
+  // Without ground truth, nothing is judged.
+  assert.equal(L.itemStatus({boxes: []}, "detect", 0.5, []).mismatch, null);
+});
+
+test("classification accuracy uses the top label; low confidence is counted separately", () => {
+  const classes = ["NG", "OK"];
+  const items = [
+    {index: 0, top: [{cls: 1, conf: 0.95}, {cls: 0, conf: 0.05}], truth: {label: "OK"}},
+    {index: 1, top: [{cls: 1, conf: 0.55}], truth: {label: "NG"}},
+    {index: 2, top: [{cls: 0, conf: 0.4}]}
+  ];
+  const summary = L.summarize(items, "classify", 0.5, classes);
+  assert.deepEqual([summary.correct, summary.total, summary.accuracy, summary.uncertain], [1, 2, 0.5, 1]);
+  assert.deepEqual(L.itemStatus(items[1], "classify", 0.5, classes), {label: "OK", conf: 0.55, count: 1, uncertain: false, mismatch: true});
+  assert.deepEqual(L.filterItems(items, "mismatch", "classify", 0.5, classes).map(item => item.index), [1]);
+});
+
+test("English and Japanese text have the same keys", () => {
+  const {runResultsText} = require("vm").runInNewContext(require("fs").readFileSync(require("path").join(__dirname, "..", "run-results.js"), "utf8") + ";({runResultsText})", {});
+  assert.deepEqual(Object.keys(runResultsText.en).sort(), Object.keys(runResultsText.ja).sort());
+  assert.equal(L.fill("{a} and {b}", {a: 1}), "1 and {b}");
+});

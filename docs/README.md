@@ -148,6 +148,40 @@ folders are not migrated.
    names (Precision, Recall, mAP50, mAP50-95, Top-1 accuracy). **Use weights**
    sets a run's best.pt as the starting point for training, crop generation and
    label suggestions. Compare runs using the same dataset and split.
+   When a run finishes, a notice appears (also while you stay on Train) and
+   Results opens its details.
+
+### Review a run and try the trained model
+
+In **Results**, select **View results** on a run:
+
+- **Metrics:** final-epoch validation metrics as cards (Precision, Recall,
+  mAP50, mAP50-95; Pose mAP for pose; Top-1/Top-5 accuracy for
+  classification), each with its best value and epoch. best.pt is the epoch
+  with the best overall score.
+- **Training curves:** choose any metric or loss column from results.csv;
+  hover to read per-epoch values.
+- **Training plots:** the Ultralytics images saved with the run (results,
+  confusion matrix, PR/F1 curves, validation predictions).
+- **Try the model:** run best.pt on the run's **Validation**, **Test** or
+  **Training** images, or on **Other images…** (an image or a folder). Choose
+  GPU 0 or CPU explicitly (no automatic fallback) and a maximum image count
+  (default 200, up to 2000). Inference runs in a background worker and results
+  appear as they arrive. Predictions are kept down to 5% confidence, so the
+  **Confidence** slider updates boxes, counts, and precision/recall against the
+  dataset labels (IoU ≥ 0.5) instantly without rerunning the model. Dataset
+  images show ground truth as dashed outlines (toggle **Show ground truth**);
+  classification shows the top-5 classes with the folder label and a
+  correct/wrong verdict. Filter the list to images with or without
+  predictions, ones that differ from ground truth, or unreadable files, and use
+  ← → to step through. Earlier inference results stay available under
+  **Previous results**. Source images and labels are never modified; results
+  are stored under the run's `inference` folder.
+- **Export…:** copies best.pt (and optionally last.pt), args.yaml, the
+  dataset YAML, results.csv and plots, plus model-info.json (classes, settings,
+  final metrics) and a README, into a new `<run>-export` folder in the folder
+  you choose. Existing files are never overwritten. **Use weights** here does
+  the same as in the runs table.
 
 ### Tile images before annotation
 
@@ -212,7 +246,7 @@ Read [DECISIONS.md](DECISIONS.md) for limitations before use.
 Run the backend tests in the application environment:
 `.aikensa-venv-cpython\Scripts\python.exe -m unittest discover -s aikensa_trainer\tests -v`.
 With Node.js installed, run the dependency-free navigation tests:
-`node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js`.
+`node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js aikensa_trainer/tests/test_run_results.js`.
 
 ## Labeling workflow
 

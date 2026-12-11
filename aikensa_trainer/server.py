@@ -15,11 +15,12 @@ from pathlib import Path
 from filelock import FileLock, Timeout
 
 from aikensa_trainer.dataset import export_labelme, label_summary
-from aikensa_trainer import autolabel, autolabel_models, classification, crops, instance, label_crops, labeling, processes, projects, settings, training
+from aikensa_trainer import (autolabel, autolabel_models, classification, crops, instance, label_crops, labeling,
+                             processes, projects, run_results, settings, training)
 
 TOKEN = secrets.token_urlsafe(32)
 PROJECT_WRITES = {
-    "/export", "/runs/import", "/projects/create", "/projects/delete",
+    "/export", "/runs/import", "/runs/predict", "/projects/create", "/projects/delete",
     "/workflows/create", "/workflows/tile", "/projects/import",
     "/labels/save", "/labels/predict", "/labels/export-crops", "/labels/infer-crops",
     "/train", "/crops/start", "/crops/assign", "/crops/export",
@@ -70,6 +71,9 @@ class Handler(BaseHTTPRequestHandler):
             content, content_type = WORKFLOW_JS, "text/javascript; charset=utf-8"
         elif self.path == "/training-plan.js":
             content = Path(__file__).with_name("training-plan.js").read_bytes()
+            content_type = "text/javascript; charset=utf-8"
+        elif self.path == "/run-results.js":
+            content = Path(__file__).with_name("run-results.js").read_bytes()
             content_type = "text/javascript; charset=utf-8"
         elif self.path == "/label-autosave.js":
             content = Path(__file__).with_name("label-autosave.js").read_bytes()
@@ -144,6 +148,19 @@ class Handler(BaseHTTPRequestHandler):
                 body = training.gpu_status()
             elif self.path == "/runs":
                 body = {"runs": training.runs(data["project"])}
+            elif self.path == "/runs/detail":
+                body = run_results.run_detail(data["project"], data["run"])
+            elif self.path == "/runs/plot":
+                body = run_results.run_plot(data["project"], data["run"], data["name"])
+            elif self.path == "/runs/export":
+                body = run_results.export_run(data["project"], data["run"], data["destination"],
+                                              data.get("include_last") is True, data.get("include_plots", True) is not False)
+            elif self.path == "/runs/predict":
+                body = run_results.start_inference(data)
+            elif self.path == "/runs/prediction":
+                body = run_results.read_inference(data["project"], data["run"], data["job"], data.get("start", 0))
+            elif self.path == "/runs/prediction-image":
+                body = run_results.inference_image(data["project"], data["run"], data["job"], data["index"])
             elif self.path == "/runs/import":
                 body = training.import_run(data["project"], data["folder"])
             elif self.path == "/projects/create":

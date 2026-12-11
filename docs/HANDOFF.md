@@ -70,6 +70,19 @@ The user asked for auto-save in labeling that does not save when there is no ann
 
 Verification: Python 78 passed; Node 39 passed (new test_label_autosave.js and a workflow flush test). Browser check on an isolated server with the disposable Demo/Parts task: a drawn box auto-saved after about 1.5 s; deleting all boxes was not saved; drawing then pressing A immediately saved before switching (no prompt); with the checkbox off nothing saved; Japanese label and tooltip shown; JSON files written beside the images. The module was renamed to `labelAutoSaver` after the browser check (only the global name changed; tests rerun).
 
+## Session 2026-12-11 (later): run results, trained-model inference and export
+
+The user asked to show metrics when training finishes, to try the trained model on training data or new data interactively, and (mid-task) for an option to export the weights and related files. Changes:
+
+- run_results.py (new): run detail (results.csv history, plot list, dataset split discovery for detect/pose YAML and classify folders), plot images, inference job start/read/image, and export_run.
+- inference_worker.py (new): loads best.pt and predicts the chosen images in a background process (5% confidence floor, imgsz from the run, max_det 100); records YOLO-label or class-folder ground truth; per-image errors do not stop the job; a task mismatch fails the job. GPU 0 requires an available GPU; there is no CPU fallback.
+- server.py: POST /runs/detail, /runs/plot, /runs/predict (write lock), /runs/prediction, /runs/prediction-image, /runs/export; GET /run-results.js.
+- run-results.js (new) plus ui.css/index.html: "View results" on each run row opens a detail card with metric cards (final, best and best epoch), a training-curve chart with a column picker, training plots, Use weights, Export…, and Try the model (Validation/Test/Training/Other images…, device, max images, previous results). The viewer has a live confidence slider, ground-truth overlay and IoU ≥ 0.5 matching summary, filters, prev/next and arrow keys; classification shows top-5 bars and correct/wrong. A notice appears when a run finishes, and Results opens the run automatically when it is visible.
+- Export copies best.pt (optionally last.pt), args.yaml, dataset.yaml (detect/pose), results.csv and plots (optional), model-info.json and README.txt into a new `<run>-export[-N]` folder; the parent must exist and be outside the project's .aikensa folder; nothing is overwritten. No ONNX/TensorRT conversion (onnx is not installed in the venv).
+- Inference results are stored under `.aikensa/runs/<run>/inference/<job>/`; source images and labels are never modified.
+
+Verification: Python 85 passed; Node 45 passed. Browser check on an isolated server with the disposable Demo/Parts task: trained a real 20-epoch CPU run (yolo11s.pt, 8 synthetic images, metrics 0 as expected); the finish notice appeared on the Train page; the detail card showed metric cards, the curve and plots; GPU 0 inference on the 5 training images finished and showed prediction and dashed ground-truth boxes; dragging the slider to 0.05 updated counts live; export wrote 23 files and the exported best.pt loads in Ultralytics; the Japanese labels updated. Not checked in a browser: classification and pose viewers, Other images… folder inference, the narrow-screen layout and arrow keys (covered only by code review and unit tests).
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.
@@ -79,6 +92,7 @@ Verification: Python 78 passed; Node 39 passed (new test_label_autosave.js and a
 - YOLO, SAM, YOLOE visual/text, and YOLO-World text assistance; predictions run outside the server and require review before saving labels.
 - Class assignment for imported images and generated crops; class-folder export and preparation; annotation crop export including fixed output size.
 - YOLO training workers, run logs/metrics/checkpoint selection, and importing references to previous runs.
+- Run details (metrics, curves, plots), interactive trained-model inference on dataset splits or other images, and weights/related-file export.
 - Per-user preferences, single-instance reuse, managed Close, guarded project deletion, and guarded fast-forward startup updates.
 
 ## Verification performed for this handoff

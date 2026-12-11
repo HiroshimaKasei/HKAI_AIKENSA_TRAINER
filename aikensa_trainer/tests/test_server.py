@@ -191,6 +191,13 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(json.loads(body), {"count": 1, "width": 20, "height": 20})
                 status, body = post("/projects/image-size", {"source": str(Path(temp) / "missing")}, headers)
                 self.assertEqual(status, 400)
+                for route, data in (("/runs/detail", {"run": "../x"}), ("/runs/plot", {"run": "missing", "name": "results.png"}),
+                                    ("/runs/predict", {"run": "missing", "source": "val", "device": "cpu"}),
+                                    ("/runs/prediction", {"run": "missing", "job": "0" * 32}),
+                                    ("/runs/prediction-image", {"run": "missing", "job": "0" * 32, "index": 0})):
+                    status, body = post(route, {"project": new_project, **data}, headers)
+                    self.assertEqual(status, 400, route)
+                    self.assertIn("Invalid training run" if route == "/runs/detail" else "not found", json.loads(body)["error"])
                 tiling = {"width": 10, "height": 10, "overlap_percent": 0}
                 status, body = post("/projects/import", {"project": workflow["path"], "source": str(incoming),
                                                          "tiling": tiling}, headers)
@@ -268,6 +275,11 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(response.status, 200)
                 self.assertIn("javascript", response.getheader("Content-Type"))
                 self.assertIn(b"labelAutoSaver", response.read())
+                self.assertIn(b'<script src="/training-form.js"></script><script src="/run-results.js"></script>', page)
+                conn.request("GET", "/run-results.js")
+                response = conn.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertIn(b"runResultsLogic", response.read())
                 body = json.dumps({"source": str(source), "destination": str(root / "output"),
                                    "task": "detect", "classes": "item", "keypoints": "1",
                                    "tile_size": "", "overlap": "0.2"})

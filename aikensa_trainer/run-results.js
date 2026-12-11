@@ -1,0 +1,713 @@
+/* Results page: per-run metrics, training curves and plots, and trying a trained model on images.
+   Inference runs in a worker; predictions are kept down to a low confidence floor so the
+   threshold slider and ground-truth comparison update in the browser without rerunning the model. */
+var runResultsText = {
+  en: {
+    runDetails: "View results", runDetailTitle: "Run {id}", closeDetail: "Close",
+    runDetailMeta: "{task} · {model} · {epochs} epochs · {device}",
+    metricPrecision: "Precision", metricRecall: "Recall", metricMap50: "Box mAP50", metricMap5095: "Box mAP50-95",
+    metricPoseMap50: "Pose mAP50", metricPoseMap5095: "Pose mAP50-95",
+    metricTop1: "Top-1 accuracy", metricTop5: "Top-5 accuracy",
+    metricFinal: "Final epoch", metricBest: "Best {value} at epoch {epoch}",
+    metricsMissing: "No validation metrics recorded for this run yet.",
+    metricsHelp: "Validation metrics from the last epoch. The saved best.pt is the epoch with the best overall score.",
+    datasetCounts: "Dataset images: {counts}",
+    chartTitle: "Training curves", chartEmpty: "No per-epoch results yet.", chartEpoch: "Epoch",
+    plotsTitle: "Training plots", plotsEmpty: "No plots were saved for this run.", plotLoading: "Loading plot…",
+    tryTitle: "Try the model",
+    tryHelp: "Run the trained weights (best.pt) on dataset images or on new images. Predictions down to 5% confidence are kept, so the slider updates instantly without running the model again. Images and labels are not changed.",
+    trySource: "Images", trySource_val: "Validation ({count})", trySource_test: "Test ({count})",
+    trySource_train: "Training ({count})", trySource_folder: "Other images…",
+    tryPath: "Image or folder", tryBrowseImage: "Browse image…", tryBrowseFolder: "Browse folder…",
+    tryDevice: "Device", tryLimit: "Max images", tryRun: "Run inference", tryPrevious: "Previous results",
+    tryPreviousNone: "None yet", tryStarting: "Loading the model…", tryRunning: "Running the model… {processed} / {total}",
+    tryDone: "Finished {total} images.", tryFailed: "Inference failed: {error}", tryNoWeights: "This run has no trained weights yet.",
+    tryNeedPath: "Choose an image or folder first.", tryLimitNote: "Showing the first {total} of {available} images.",
+    tryConfidence: "Confidence ≥ {value}", tryShowTruth: "Show ground truth",
+    tryFilter: "Show", tryFilterAll: "All images", tryFilterHits: "With predictions", tryFilterEmpty: "No predictions",
+    tryFilterMismatch: "Differs from ground truth", tryFilterErrors: "Unreadable",
+    trySummaryDetect: "{images} images · {hits} with detections · {count} detections",
+    trySummaryTruth: "Against ground truth (IoU ≥ 0.5): precision {precision} · recall {recall} · {tp} correct, {fp} extra, {fn} missed",
+    trySummaryClassify: "{images} images · accuracy {accuracy} ({correct} / {total})",
+    trySummaryClassifyNoTruth: "{images} images", tryUncertain: "{count} below the confidence threshold",
+    tryImageDetect: "{count} detections · {ms} ms", tryImageClassify: "{label} {conf} · {ms} ms",
+    tryTruthLabel: "Ground truth: {label}", tryCorrect: "Correct", tryWrong: "Wrong",
+    tryImageError: "Could not read this image: {error}", tryPrev: "Previous", tryNext: "Next",
+    tryKeys: "Use ← and → to move between images.", tryEmptyList: "No images match this filter.",
+    tryLegendPred: "Prediction", tryLegendTruth: "Ground truth",
+    runFinishedToast: "Training finished: {id}{metric}. Open Results to see the metrics and try the model.",
+    deviceGpu: "GPU 0", deviceCpu: "CPU",
+    exportOpen: "Export…", exportTitle: "Export weights and files",
+    exportHelp: "Copies best.pt with args.yaml, model-info.json (classes, settings, final metrics) and a README into a new folder. Nothing in the destination is overwritten.",
+    exportFolder: "Export to folder", exportLast: "Include last.pt", exportPlots: "Include results.csv and plots",
+    exportRun: "Export", exportDone: "Exported {count} files to {path}", exportNeedFolder: "Choose a folder to export into.",
+    useWeightsDetail: "Use weights"
+  },
+  ja: {
+    runDetails: "結果を見る", runDetailTitle: "実行 {id}", closeDetail: "閉じる",
+    runDetailMeta: "{task} · {model} · {epochs} エポック · {device}",
+    metricPrecision: "適合率", metricRecall: "再現率", metricMap50: "Box mAP50", metricMap5095: "Box mAP50-95",
+    metricPoseMap50: "Pose mAP50", metricPoseMap5095: "Pose mAP50-95",
+    metricTop1: "Top-1 正解率", metricTop5: "Top-5 正解率",
+    metricFinal: "最終エポック", metricBest: "最高 {value}（エポック {epoch}）",
+    metricsMissing: "この実行の検証指標はまだ記録されていません。",
+    metricsHelp: "最終エポックの検証指標です。保存された best.pt は総合スコアが最も高いエポックです。",
+    datasetCounts: "データセットの画像: {counts}",
+    chartTitle: "学習曲線", chartEmpty: "エポックごとの結果はまだありません。", chartEpoch: "エポック",
+    plotsTitle: "学習結果の図", plotsEmpty: "この実行で保存された図はありません。", plotLoading: "図を読み込み中…",
+    tryTitle: "モデルを試す",
+    tryHelp: "学習済みの重み (best.pt) で、データセットの画像や新しい画像を推論します。信頼度 5% までの予測を保持するため、スライダーを動かしても再推論せずにすぐ反映されます。画像とラベルは変更しません。",
+    trySource: "画像", trySource_val: "検証用 ({count})", trySource_test: "テスト用 ({count})",
+    trySource_train: "学習用 ({count})", trySource_folder: "他の画像…",
+    tryPath: "画像またはフォルダー", tryBrowseImage: "画像を参照…", tryBrowseFolder: "フォルダーを参照…",
+    tryDevice: "デバイス", tryLimit: "最大枚数", tryRun: "推論を実行", tryPrevious: "以前の結果",
+    tryPreviousNone: "まだありません", tryStarting: "モデルを読み込み中…", tryRunning: "推論中… {processed} / {total}",
+    tryDone: "{total} 枚の推論が完了しました。", tryFailed: "推論に失敗しました: {error}", tryNoWeights: "この実行にはまだ学習済みの重みがありません。",
+    tryNeedPath: "先に画像またはフォルダーを選択してください。", tryLimitNote: "{available} 枚のうち先頭 {total} 枚を表示しています。",
+    tryConfidence: "信頼度 ≥ {value}", tryShowTruth: "正解を表示",
+    tryFilter: "表示", tryFilterAll: "すべての画像", tryFilterHits: "予測あり", tryFilterEmpty: "予測なし",
+    tryFilterMismatch: "正解と異なる", tryFilterErrors: "読み込めない画像",
+    trySummaryDetect: "{images} 枚 · 検出あり {hits} 枚 · 検出 {count} 件",
+    trySummaryTruth: "正解との比較 (IoU ≥ 0.5): 適合率 {precision} · 再現率 {recall} · 正解 {tp} 件、過検出 {fp} 件、見逃し {fn} 件",
+    trySummaryClassify: "{images} 枚 · 正解率 {accuracy} ({correct} / {total})",
+    trySummaryClassifyNoTruth: "{images} 枚", tryUncertain: "信頼度がしきい値未満: {count} 枚",
+    tryImageDetect: "検出 {count} 件 · {ms} ms", tryImageClassify: "{label} {conf} · {ms} ms",
+    tryTruthLabel: "正解: {label}", tryCorrect: "正解", tryWrong: "不正解",
+    tryImageError: "この画像を読み込めません: {error}", tryPrev: "前へ", tryNext: "次へ",
+    tryKeys: "← → キーで画像を移動できます。", tryEmptyList: "条件に合う画像はありません。",
+    tryLegendPred: "予測", tryLegendTruth: "正解",
+    runFinishedToast: "学習が完了しました: {id}{metric}。「結果」で指標を確認し、モデルを試せます。",
+    deviceGpu: "GPU 0", deviceCpu: "CPU",
+    exportOpen: "エクスポート…", exportTitle: "重みと関連ファイルをエクスポート",
+    exportHelp: "best.pt と args.yaml、model-info.json（クラス・設定・最終指標）、README を新しいフォルダーにコピーします。出力先の既存ファイルは上書きしません。",
+    exportFolder: "出力先フォルダー", exportLast: "last.pt も含める", exportPlots: "results.csv と図を含める",
+    exportRun: "エクスポート", exportDone: "{count} 個のファイルを {path} に出力しました", exportNeedFolder: "出力先フォルダーを選択してください。",
+    useWeightsDetail: "この重みを使う"
+  }
+};
+
+var runResultsLogic = (() => {
+  const METRICS = {
+    detect: [["metrics/precision(B)", "metricPrecision"], ["metrics/recall(B)", "metricRecall"],
+      ["metrics/mAP50(B)", "metricMap50"], ["metrics/mAP50-95(B)", "metricMap5095"]],
+    pose: [["metrics/mAP50(P)", "metricPoseMap50"], ["metrics/mAP50-95(P)", "metricPoseMap5095"],
+      ["metrics/mAP50(B)", "metricMap50"], ["metrics/mAP50-95(B)", "metricMap5095"]],
+    classify: [["metrics/accuracy_top1", "metricTop1"], ["metrics/accuracy_top5", "metricTop5"]]
+  };
+  const HEADLINE = {detect: "metrics/mAP50-95(B)", pose: "metrics/mAP50-95(P)", classify: "metrics/accuracy_top1"};
+  const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (match, key) => key in values ? values[key] : match);
+  const finite = value => typeof value === "number" && Number.isFinite(value);
+
+  function column(history, name) {
+    const index = history && history.columns ? history.columns.indexOf(name) : -1;
+    return index < 0 ? null : history.rows.map(row => row[index]);
+  }
+
+  // Final and best value for each task metric; falls back to the run's last-row metrics.
+  function headline(task, history, metrics) {
+    const epochs = column(history, "epoch");
+    return (METRICS[task] || []).map(([name, label]) => {
+      const values = column(history, name);
+      const recorded = values ? values.filter(finite) : [];
+      let value = recorded.length ? recorded[recorded.length - 1] : Number(metrics && metrics[name]);
+      if (!finite(value)) return null;
+      let best = null, bestEpoch = null;
+      (values || []).forEach((entry, index) => {
+        if (finite(entry) && (best === null || entry > best)) { best = entry; bestEpoch = epochs && finite(epochs[index]) ? epochs[index] : index + 1; }
+      });
+      return {name, label, value, best, bestEpoch};
+    }).filter(Boolean);
+  }
+
+  // Columns worth plotting: metrics first, then losses; learning rates and timings are left out.
+  function chartColumns(history) {
+    const columns = (history && history.columns || []).filter(name => name && name !== "epoch" && !/^lr\/|^time$/.test(name));
+    const usable = columns.filter(name => (column(history, name) || []).some(finite));
+    return [...usable.filter(name => name.startsWith("metrics/")), ...usable.filter(name => !name.startsWith("metrics/"))];
+  }
+
+  function series(history, name) {
+    const values = column(history, name) || [], epochs = column(history, "epoch");
+    return values.map((y, index) => ({x: epochs && finite(epochs[index]) ? epochs[index] : index + 1, y})).filter(point => finite(point.y));
+  }
+
+  const visibleBoxes = (item, threshold) => (item.boxes || []).filter(box => box.conf >= threshold);
+
+  function iou(a, b) {
+    const w = Math.min(a[2], b[2]) - Math.max(a[0], b[0]), h = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);
+    if (w <= 0 || h <= 0) return 0;
+    const inter = w * h, union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter;
+    return union > 0 ? inter / union : 0;
+  }
+
+  // Greedy same-class matching in descending confidence, as in a standard detection evaluation.
+  function match(predicted, truth, minimum = 0.5) {
+    const used = new Set(), matched = new Set();
+    [...predicted.keys()].sort((a, b) => predicted[b].conf - predicted[a].conf).forEach(index => {
+      let best = -1, bestIou = minimum;
+      truth.forEach((target, t) => {
+        if (used.has(t) || target.cls !== predicted[index].cls) return;
+        const overlap = iou(predicted[index].box, target.box);
+        if (overlap >= bestIou) { best = t; bestIou = overlap; }
+      });
+      if (best >= 0) { used.add(best); matched.add(index); }
+    });
+    return {tp: matched.size, fp: predicted.length - matched.size, fn: truth.length - used.size, matched, used};
+  }
+
+  const hasTruth = item => !!item.truth && (Array.isArray(item.truth.boxes) || typeof item.truth.label === "string");
+  const topLabel = (item, classes) => item.top && item.top.length ? classes[item.top[0].cls] ?? String(item.top[0].cls) : null;
+
+  // Per-image state for the list: prediction count or top label, and whether it disagrees with ground truth.
+  function itemStatus(item, task, threshold, classes) {
+    if (item.error) return {error: true, count: 0, mismatch: null};
+    if (task === "classify") {
+      const label = topLabel(item, classes), conf = item.top && item.top.length ? item.top[0].conf : 0;
+      return {label, conf, count: label ? 1 : 0, uncertain: conf < threshold,
+        mismatch: hasTruth(item) ? label !== item.truth.label : null};
+    }
+    const boxes = visibleBoxes(item, threshold);
+    if (!hasTruth(item)) return {count: boxes.length, mismatch: null};
+    const result = match(boxes, item.truth.boxes);
+    return {count: boxes.length, mismatch: result.fp > 0 || result.fn > 0, ...result};
+  }
+
+  function summarize(items, task, threshold, classes) {
+    const done = items.filter(item => !item.error);
+    const summary = {images: items.length, errors: items.length - done.length};
+    if (task === "classify") {
+      const judged = done.filter(hasTruth);
+      summary.total = judged.length;
+      summary.correct = judged.filter(item => topLabel(item, classes) === item.truth.label).length;
+      summary.accuracy = judged.length ? summary.correct / judged.length : null;
+      summary.uncertain = done.filter(item => !item.top || !item.top.length || item.top[0].conf < threshold).length;
+      return summary;
+    }
+    let hits = 0, count = 0, tp = 0, fp = 0, fn = 0, judged = 0;
+    for (const item of done) {
+      const status = itemStatus(item, task, threshold, classes);
+      count += status.count; if (status.count) hits++;
+      if (status.mismatch !== null) { judged++; tp += status.tp; fp += status.fp; fn += status.fn; }
+    }
+    Object.assign(summary, {hits, count, judged, tp, fp, fn,
+      precision: tp + fp ? tp / (tp + fp) : null, recall: tp + fn ? tp / (tp + fn) : null});
+    return summary;
+  }
+
+  function filterItems(items, filter, task, threshold, classes) {
+    return items.filter(item => {
+      if (filter === "errors") return !!item.error;
+      if (filter === "all") return true;
+      const status = itemStatus(item, task, threshold, classes);
+      if (filter === "hits") return !item.error && status.count > 0;
+      if (filter === "empty") return !item.error && status.count === 0;
+      if (filter === "mismatch") return status.mismatch === true;
+      return true;
+    });
+  }
+
+  return {fill, headline, chartColumns, series, visibleBoxes, iou, match, itemStatus, summarize, filterItems, HEADLINE};
+})();
+
+if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
+  Object.assign(text.en, runResultsText.en);
+  Object.assign(text.ja, runResultsText.ja);
+  const L = runResultsLogic, fill = L.fill;
+  const COLORS = ["#4cc9f0", "#f72585", "#ffd166", "#06d6a0", "#f8961e", "#b388ff", "#90be6d", "#ef476f", "#4895ef", "#ff9f1c"];
+  const ACTIVE = new Set(["starting", "preparing", "running"]);
+  const view = {detail: null, project: null, plot: null, plotCache: new Map(), chart: null,
+    source: "val", path: "", job: null, items: [], classes: [], index: 0, threshold: 0.25, truth: true,
+    filter: "all", poll: null, images: new Map(), statuses: new Map(), message: "", messageError: false,
+    exportOpen: false, exportPath: "", exportLast: false, exportPlots: true, exportMessage: ""};
+
+  function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+    for (const [key, value] of Object.entries(props)) {
+      if (value === undefined || value === null || value === false) continue;
+      if (key === "class") node.className = value;
+      else if (key === "text") node.textContent = value;
+      else if (key.startsWith("on")) node[key] = value;
+      else if (key in node && typeof value !== "string") node[key] = value;
+      else node.setAttribute(key, value === true ? "" : value);
+    }
+    node.append(...children.flat().filter(child => child !== null && child !== undefined && child !== false));
+    return node;
+  }
+  const percent = value => value === null || value === undefined ? "—" : `${(value * 100).toFixed(1)}%`;
+  const number = value => Number(value).toFixed(3);
+  const panel = () => $("runDetail");
+  const classes = () => view.classes.length ? view.classes : (view.job && view.job.classes) || [];
+  const className = index => classes()[index] ?? String(index);
+
+  // ---- Run detail ----
+  async function openRun(id) {
+    requireProject();
+    const requested = project;
+    const detail = await api("/runs/detail", {project: requested, run: id});
+    if (project !== requested) return;
+    stopPolling();
+    Object.assign(view, {detail, project: requested, plot: null, chart: null, job: null, items: [], classes: [],
+      index: 0, filter: "all", message: "", messageError: false, exportOpen: false, exportMessage: ""});
+    view.plotCache.clear(); view.images.clear();
+    const sources = detail.sources || {};
+    view.source = ["val", "test", "train"].find(key => sources[key]) || "folder";
+    view.device = typeof gpu !== "undefined" && gpu && gpu.available ? "0" : "cpu";
+    render();
+    panel().scrollIntoView({behavior: "smooth", block: "start"});
+    if (detail.plots.length) showPlot(detail.plots[0]);
+  }
+
+  function closeRun() {
+    stopPolling();
+    view.detail = null;
+    panel().classList.add("hidden");
+    panel().replaceChildren();
+  }
+
+  function render() {
+    const root = panel();
+    if (!view.detail) { root.classList.add("hidden"); return; }
+    const {run, history, plots, sources} = view.detail;
+    root.classList.remove("hidden");
+    const cards = L.headline(run.task, history, run.metrics);
+    const counts = run.dataset_counts && typeof run.dataset_counts === "object"
+      ? Object.entries(run.dataset_counts).filter(([, value]) => typeof value === "number").map(([key, value]) => `${key} ${value}`).join(" · ") : "";
+    root.replaceChildren(
+      el("div", {class: "run-detail-head"},
+        el("div", {},
+          el("h2", {class: "app-card-heading", text: fill(t("runDetailTitle"), {id: run.id})}),
+          el("p", {class: "small", text: fill(t("runDetailMeta"), {task: t(run.task || "—"), model: String(run.model || "—").split(/[\\/]/).pop(),
+            epochs: run.epochs ?? "—", device: run.device === "0" ? t("deviceGpu") : run.device === "cpu" ? t("deviceCpu") : (run.device || "—")})})),
+        el("div", {class: "run-detail-actions"},
+          run.best ? el("button", {class: "btn", type: "button", text: t("useWeightsDetail"), title: run.best, onclick: () => {
+            for (const id of ["trainModel", "cropModel", "autoModel"]) $(id).value = run.best;
+            toast(`${t("useWeightsDone")}\n${run.best}`);
+          }}) : null,
+          run.best ? el("button", {class: "btn", type: "button", text: t("exportOpen"), "aria-expanded": String(view.exportOpen),
+            onclick: () => { view.exportOpen = !view.exportOpen; render(); }}) : null,
+          el("button", {class: "btn", type: "button", text: t("closeDetail"), onclick: closeRun}))),
+      view.exportOpen && run.best ? exportBlock() : null,
+      cards.length ? el("div", {class: "metric-cards"}, cards.map(card => el("div", {class: "metric-card"},
+        el("small", {text: t(card.label)}),
+        el("strong", {text: card.name.includes("accuracy") ? percent(card.value) : number(card.value)}),
+        card.best !== null && card.bestEpoch !== null ? el("span", {class: "small", text: fill(t("metricBest"), {
+          value: card.name.includes("accuracy") ? percent(card.best) : number(card.best), epoch: card.bestEpoch})}) : null)))
+        : el("p", {class: "small", text: t("metricsMissing")}),
+      el("p", {class: "small muted", text: cards.length ? t("metricsHelp") + (counts ? " " + fill(t("datasetCounts"), {counts}) : "") : ""}),
+      el("div", {class: "run-detail-grid"}, chartBlock(history), plotsBlock(plots)),
+      tryBlock(run, sources || {}));
+    drawChart();
+    renderViewer();
+  }
+
+  // ---- Export weights and related files ----
+  function exportBlock() {
+    return el("section", {class: "run-block run-export"},
+      el("h3", {text: t("exportTitle")}), el("p", {class: "small", text: t("exportHelp")}),
+      el("div", {class: "row"},
+        el("div", {}, el("label", {for: "exportPath", text: t("exportFolder")}),
+          el("input", {id: "exportPath", value: view.exportPath, oninput: event => { view.exportPath = event.target.value; }})),
+        el("button", {class: "btn", type: "button", text: t("browse"), onclick: () => perform(async () => {
+          const out = await api("/browse", {kind: "folder"});
+          if (out.path) { view.exportPath = out.path; $("exportPath").value = out.path; }
+        })})),
+      el("div", {class: "run-export-options"},
+        el("label", {class: "try-check", for: "exportLast"},
+          el("input", {id: "exportLast", type: "checkbox", checked: view.exportLast, onchange: event => { view.exportLast = event.target.checked; }}),
+          el("span", {text: t("exportLast")})),
+        el("label", {class: "try-check", for: "exportPlots"},
+          el("input", {id: "exportPlots", type: "checkbox", checked: view.exportPlots, onchange: event => { view.exportPlots = event.target.checked; }}),
+          el("span", {text: t("exportPlots")})),
+        el("button", {class: "btn primary", type: "button", text: t("exportRun"), onclick: () => perform(exportRun)})),
+      el("p", {class: "small", id: "exportMessage", role: "status", text: view.exportMessage}));
+  }
+
+  async function exportRun() {
+    if (!view.exportPath.trim()) throw Error(t("exportNeedFolder"));
+    const detail = view.detail;
+    const result = await api("/runs/export", {project: view.project, run: detail.run.id, destination: view.exportPath,
+      include_last: view.exportLast, include_plots: view.exportPlots});
+    if (view.detail !== detail) return;
+    view.exportMessage = fill(t("exportDone"), {count: result.files.length, path: result.destination});
+    $("exportMessage").textContent = view.exportMessage;
+    toast(view.exportMessage);
+  }
+
+  // ---- Training curve (inline SVG, hover shows values) ----
+  function chartBlock(history) {
+    const columns = L.chartColumns(history);
+    if (!columns.length) return el("section", {class: "run-block"}, el("h3", {text: t("chartTitle")}), el("p", {class: "small", text: t("chartEmpty")}));
+    const preferred = L.HEADLINE[view.detail.run.task];
+    if (!view.chart || !columns.includes(view.chart)) view.chart = columns.includes(preferred) ? preferred : columns[0];
+    return el("section", {class: "run-block"},
+      el("div", {class: "run-block-head"}, el("h3", {text: t("chartTitle")}),
+        el("select", {id: "runChartSeries", "aria-label": t("chartTitle"), onchange: event => { view.chart = event.target.value; drawChart(); }},
+          columns.map(name => el("option", {value: name, text: name, selected: name === view.chart})))),
+      el("div", {class: "run-chart", id: "runChart"}));
+  }
+
+  function drawChart() {
+    const host = $("runChart");
+    if (!host || !view.detail) return;
+    const points = L.series(view.detail.history, view.chart);
+    const ns = "http://www.w3.org/2000/svg", W = 560, H = 220, pad = {l: 46, r: 12, t: 12, b: 28};
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img"); svg.setAttribute("aria-label", view.chart);
+    const add = (tag, attrs, content) => { const node = document.createElementNS(ns, tag); for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v); if (content !== undefined) node.textContent = content; svg.append(node); return node; };
+    if (!points.length) { host.replaceChildren(); return; }
+    const xs = points.map(p => p.x), ys = points.map(p => p.y);
+    const x0 = Math.min(...xs), x1 = Math.max(...xs), yMin = Math.min(...ys), yMax = Math.max(...ys);
+    const y0 = yMin === yMax ? yMin - 1 : yMin, y1 = yMin === yMax ? yMax + 1 : yMax;
+    const sx = x => pad.l + (x1 === x0 ? 0.5 : (x - x0) / (x1 - x0)) * (W - pad.l - pad.r);
+    const sy = y => H - pad.b - (y - y0) / (y1 - y0) * (H - pad.t - pad.b);
+    for (let i = 0; i <= 4; i++) {
+      const value = y0 + (y1 - y0) * i / 4, y = sy(value);
+      add("line", {x1: pad.l, x2: W - pad.r, y1: y, y2: y, class: "chart-grid"});
+      add("text", {x: pad.l - 6, y: y + 4, "text-anchor": "end", class: "chart-label"}, value.toFixed(3));
+    }
+    add("text", {x: pad.l, y: H - 8, class: "chart-label"}, `${t("chartEpoch")} ${x0}`);
+    add("text", {x: W - pad.r, y: H - 8, "text-anchor": "end", class: "chart-label"}, String(x1));
+    add("polyline", {points: points.map(p => `${sx(p.x)},${sy(p.y)}`).join(" "), class: "chart-line"});
+    const marker = add("circle", {r: 4, class: "chart-marker", visibility: "hidden"});
+    const tip = add("text", {x: W - pad.r, y: pad.t + 10, "text-anchor": "end", class: "chart-tip"}, "");
+    svg.onpointermove = event => {
+      const box = svg.getBoundingClientRect(), x = (event.clientX - box.left) / box.width * W;
+      let nearest = points[0];
+      for (const point of points) if (Math.abs(sx(point.x) - x) < Math.abs(sx(nearest.x) - x)) nearest = point;
+      marker.setAttribute("cx", sx(nearest.x)); marker.setAttribute("cy", sy(nearest.y)); marker.setAttribute("visibility", "visible");
+      tip.textContent = `${t("chartEpoch")} ${nearest.x}: ${nearest.y.toFixed(4)}`;
+    };
+    svg.onpointerleave = () => { marker.setAttribute("visibility", "hidden"); tip.textContent = ""; };
+    host.replaceChildren(svg);
+  }
+
+  // ---- Ultralytics plots ----
+  function plotsBlock(plots) {
+    if (!plots.length) return el("section", {class: "run-block"}, el("h3", {text: t("plotsTitle")}), el("p", {class: "small", text: t("plotsEmpty")}));
+    return el("section", {class: "run-block"},
+      el("div", {class: "run-block-head"}, el("h3", {text: t("plotsTitle")}),
+        el("select", {id: "runPlotSelect", "aria-label": t("plotsTitle"), onchange: event => showPlot(event.target.value)},
+          plots.map(name => el("option", {value: name, text: name.replace(/\.(png|jpe?g)$/i, ""), selected: name === view.plot})))),
+      el("figure", {class: "run-plot", id: "runPlot"}, el("p", {class: "small", text: t("plotLoading")})));
+  }
+
+  async function showPlot(name) {
+    view.plot = name;
+    const detail = view.detail;
+    if (!view.plotCache.has(name)) view.plotCache.set(name, api("/runs/plot", {project: view.project, run: detail.run.id, name}));
+    try {
+      const result = await view.plotCache.get(name);
+      if (view.detail !== detail || view.plot !== name || !$("runPlot")) return;
+      $("runPlot").replaceChildren(el("a", {href: result.image, target: "_blank", rel: "noopener", title: name},
+        el("img", {src: result.image, alt: name})));
+    } catch (error) {
+      view.plotCache.delete(name);
+      if ($("runPlot")) $("runPlot").replaceChildren(el("p", {class: "small warning", text: `${t("error")}: ${error.message}`}));
+    }
+  }
+
+  // ---- Try the model ----
+  function tryBlock(run, sources) {
+    if (!run.best) return el("section", {class: "run-block try-model"}, el("h3", {text: t("tryTitle")}), el("p", {class: "small", text: t("tryNoWeights")}));
+    const running = view.job && ACTIVE.has(view.job.status);
+    const choices = ["val", "test", "train"].filter(key => sources[key]).concat("folder");
+    const previous = (view.detail.inference || []);
+    return el("section", {class: "run-block try-model"},
+      el("h3", {text: t("tryTitle")}), el("p", {class: "small", text: t("tryHelp")}),
+      el("div", {class: "try-sources", role: "radiogroup", "aria-label": t("trySource")},
+        choices.map(key => el("button", {type: "button", class: "chip", role: "radio", "aria-checked": String(view.source === key),
+          "aria-pressed": String(view.source === key), disabled: running,
+          text: fill(t("trySource_" + key), {count: sources[key] ?? ""}), onclick: () => { view.source = key; render(); }}))),
+      view.source === "folder" ? el("div", {class: "row try-path"},
+        el("div", {}, el("label", {for: "tryPath", text: t("tryPath")}),
+          el("input", {id: "tryPath", value: view.path, disabled: running, oninput: event => { view.path = event.target.value; }})),
+        el("button", {class: "btn", type: "button", text: t("tryBrowseImage"), disabled: running, onclick: () => browse("file")}),
+        el("button", {class: "btn", type: "button", text: t("tryBrowseFolder"), disabled: running, onclick: () => browse("folder")})) : null,
+      el("div", {class: "try-controls"},
+        el("div", {}, el("label", {for: "tryDevice", text: t("tryDevice")}),
+          el("select", {id: "tryDevice", disabled: running, onchange: event => { view.device = event.target.value; }},
+            el("option", {value: "0", text: t("deviceGpu"), selected: view.device === "0"}),
+            el("option", {value: "cpu", text: t("deviceCpu"), selected: view.device === "cpu"}))),
+        el("div", {}, el("label", {for: "tryLimit", text: t("tryLimit")}),
+          el("input", {id: "tryLimit", type: "number", min: "1", max: "2000", step: "1", value: String(view.limit || 200), disabled: running,
+            oninput: event => { view.limit = event.target.valueAsNumber; }})),
+        el("div", {}, el("label", {for: "tryPrevious", text: t("tryPrevious")}),
+          el("select", {id: "tryPrevious", disabled: running || !previous.length, onchange: event => event.target.value && perform(() => loadJob(event.target.value))},
+            el("option", {value: "", text: previous.length ? "—" : t("tryPreviousNone")}),
+            previous.map(job => el("option", {value: job.id, selected: view.job && view.job.id === job.id,
+              text: `${(job.created || "").replace("T", " ").slice(0, 16)} · ${job.source === "folder" ? String(job.source_path || "").split(/[\\/]/).pop() : fill(t("trySource_" + job.source), {count: job.total})} · ${job.processed}/${job.total}`})))),
+        el("button", {class: "btn primary", type: "button", id: "tryRun", text: t("tryRun"), disabled: running, onclick: () => perform(startJob)})),
+      el("p", {class: "small" + (view.messageError ? " warning" : ""), id: "tryMessage", role: "status", text: view.message}),
+      el("div", {id: "tryViewer"}));
+  }
+
+  async function browse(kind) {
+    await perform(async () => {
+      const out = await api("/browse", {kind});
+      if (!out.path) return;
+      view.path = out.path; render();
+    });
+  }
+
+  async function startJob() {
+    const run = view.detail.run;
+    if (view.source === "folder" && !view.path.trim()) throw Error(t("tryNeedPath"));
+    const limit = Number.isInteger(view.limit) ? view.limit : 200;
+    const requested = view.detail;
+    const result = await api("/runs/predict", {project: view.project, run: run.id, source: view.source,
+      path: view.source === "folder" ? view.path : undefined, device: view.device, limit});
+    if (view.detail !== requested) return;
+    view.detail.inference = [{id: result.id, source: view.source, source_path: view.path, total: 0, processed: 0, status: "starting",
+      created: new Date().toISOString()}, ...(view.detail.inference || [])];
+    await loadJob(result.id);
+  }
+
+  async function loadJob(id) {
+    stopPolling();
+    Object.assign(view, {job: {id, status: "starting", processed: 0, total: 0}, items: [], classes: [], index: 0, message: t("tryStarting"), messageError: false});
+    view.images.clear();
+    render();
+    await pollJob();
+  }
+
+  async function pollJob() {
+    const detail = view.detail, job = view.job;
+    if (!detail || !job) return;
+    let result;
+    try {
+      result = await api("/runs/prediction", {project: view.project, run: detail.run.id, job: job.id, start: view.items.length});
+    } catch (error) {
+      view.message = fill(t("tryFailed"), {error: error.message}); view.messageError = true; render(); return;
+    }
+    if (view.detail !== detail || !view.job || view.job.id !== job.id) return;
+    const wasActive = ACTIVE.has(view.job.status);
+    view.job = result.job;
+    view.classes = result.job.classes || [];
+    if (result.start === view.items.length) view.items.push(...result.items);
+    const active = ACTIVE.has(view.job.status);
+    view.message = view.job.status === "failed" ? fill(t("tryFailed"), {error: view.job.error || "—"})
+      : active ? (view.job.status === "starting" ? t("tryStarting") : fill(t("tryRunning"), {processed: view.job.processed, total: view.job.total}))
+      : fill(t("tryDone"), {total: view.items.length}) + (view.job.available > view.job.total ? " " + fill(t("tryLimitNote"), {total: view.job.total, available: view.job.available}) : "");
+    view.messageError = view.job.status === "failed";
+    if (wasActive !== active) render(); else { const node = $("tryMessage"); if (node) { node.textContent = view.message; node.classList.toggle("warning", view.messageError); } renderViewer(); }
+    if (active) view.poll = setTimeout(pollJob, 1000);
+  }
+
+  function stopPolling() { clearTimeout(view.poll); view.poll = null; }
+
+  // ---- Interactive viewer ----
+  // Controls are built once per job; moving the slider or changing the filter only updates the
+  // summary, the image list and the canvas, so a slider drag is never interrupted.
+  function renderViewer() {
+    const host = $("tryViewer");
+    if (!host) return;
+    if (!view.items.length) { host.replaceChildren(); return; }
+    if (!host.querySelector(".try-viewer")) buildViewer(host);
+    updateViewer();
+  }
+
+  function buildViewer(host) {
+    host.replaceChildren(el("div", {class: "try-viewer"},
+      el("div", {class: "try-summary", id: "trySummary"}),
+      el("div", {class: "try-toolbar"},
+        el("label", {class: "try-slider", for: "tryThreshold"},
+          el("span", {id: "tryThresholdText"}),
+          el("input", {id: "tryThreshold", type: "range", min: String(view.job.confidence_floor || 0.05), max: "1", step: "0.01",
+            value: String(view.threshold), oninput: event => { view.threshold = Number(event.target.value); updateViewer(); }})),
+        el("label", {class: "try-check hidden", for: "tryTruth", id: "tryTruthToggle"},
+          el("input", {id: "tryTruth", type: "checkbox", checked: view.truth, onchange: event => { view.truth = event.target.checked; drawImage(); }}),
+          el("span", {text: t("tryShowTruth")})),
+        el("label", {class: "try-filter", for: "tryFilter"}, el("span", {text: t("tryFilter")}),
+          el("select", {id: "tryFilter", onchange: event => { view.filter = event.target.value; updateViewer(); }})),
+        el("div", {class: "try-nav"},
+          el("button", {class: "btn", type: "button", text: t("tryPrev"), onclick: () => step(-1)}),
+          el("button", {class: "btn", type: "button", text: t("tryNext"), onclick: () => step(1)}))),
+      el("div", {class: "try-body"},
+        el("div", {class: "try-list", id: "tryList", role: "listbox", "aria-label": t("trySource")}),
+        el("div", {class: "try-stage", tabindex: "0", "aria-label": t("tryKeys"), onkeydown: event => {
+          if (event.key === "ArrowLeft" || event.key === "ArrowRight") { event.preventDefault(); step(event.key === "ArrowLeft" ? -1 : 1); }
+        }},
+          el("canvas", {id: "tryCanvas"}),
+          el("div", {class: "try-caption", id: "tryCaption"}),
+          el("p", {class: "small muted", text: t("tryKeys")})))));
+  }
+
+  const FILTER_TEXT = {all: "tryFilterAll", hits: "tryFilterHits", empty: "tryFilterEmpty", mismatch: "tryFilterMismatch", errors: "tryFilterErrors"};
+
+  function updateViewer() {
+    const task = view.job.task, names = classes();
+    const summary = L.summarize(view.items, task, view.threshold, names);
+    const anyTruth = view.items.some(item => item.truth);
+    const filters = ["all", "hits", "empty"].concat(anyTruth ? ["mismatch"] : [], summary.errors ? ["errors"] : []);
+    if (!filters.includes(view.filter)) view.filter = "all";
+    const select = $("tryFilter");
+    if ([...select.options].map(option => option.value).join() !== filters.join())
+      select.replaceChildren(...filters.map(key => el("option", {value: key, text: t(FILTER_TEXT[key])})));
+    select.value = view.filter;
+    $("tryTruthToggle").classList.toggle("hidden", !anyTruth || task === "classify");
+    $("tryThresholdText").textContent = fill(t("tryConfidence"), {value: view.threshold.toFixed(2)});
+    const summaryText = task === "classify"
+      ? (summary.total ? fill(t("trySummaryClassify"), {images: summary.images, accuracy: percent(summary.accuracy), correct: summary.correct, total: summary.total})
+        : fill(t("trySummaryClassifyNoTruth"), {images: summary.images})) + (summary.uncertain ? " · " + fill(t("tryUncertain"), {count: summary.uncertain}) : "")
+      : fill(t("trySummaryDetect"), {images: summary.images, hits: summary.hits, count: summary.count});
+    const truthText = task !== "classify" && summary.judged ? fill(t("trySummaryTruth"), {precision: percent(summary.precision), recall: percent(summary.recall),
+      tp: summary.tp, fp: summary.fp, fn: summary.fn}) : "";
+    $("trySummary").replaceChildren(el("p", {text: summaryText}), truthText ? el("p", {class: "small", text: truthText}) : null);
+    const filtered = L.filterItems(view.items, view.filter, task, view.threshold, names);
+    if (filtered.length && !filtered.some(item => item.index === view.index)) view.index = filtered[0].index;
+    const list = $("tryList");
+    list.replaceChildren(...(filtered.length ? filtered.map(item => {
+      const status = L.itemStatus(item, task, view.threshold, names);
+      const badge = status.error ? "!" : task === "classify" ? `${status.label ?? "—"}` : String(status.count);
+      return el("button", {type: "button", role: "option", class: "try-item" + (item.index === view.index ? " active" : ""),
+        "aria-selected": String(item.index === view.index), title: item.path, onclick: () => select(item.index)},
+        el("span", {class: "try-item-name", text: item.name}),
+        el("span", {class: "try-item-badge" + (status.mismatch ? " bad" : status.mismatch === false ? " good" : ""), text: badge}));
+    }) : [el("p", {class: "small", text: t("tryEmptyList")})]));
+    const active = list.querySelector(".try-item.active");
+    if (active) active.scrollIntoView({block: "nearest"});
+    drawImage();
+  }
+
+  function select(index) { view.index = index; updateViewer(); const stage = document.querySelector(".try-stage"); if (stage) stage.focus({preventScroll: true}); }
+
+  function step(offset) {
+    const filtered = L.filterItems(view.items, view.filter, view.job.task, view.threshold, classes());
+    const position = filtered.findIndex(item => item.index === view.index);
+    const next = filtered[Math.max(0, Math.min(filtered.length - 1, position + offset))];
+    if (next) select(next.index);
+  }
+
+  function loadImage(index) {
+    if (!view.images.has(index)) {
+      if (view.images.size > 40) view.images.delete(view.images.keys().next().value);
+      view.images.set(index, api("/runs/prediction-image", {project: view.project, run: view.detail.run.id, job: view.job.id, index})
+        .then(result => new Promise((resolve, reject) => {
+          const image = new Image();
+          image.onload = () => resolve({image, width: result.width, height: result.height});
+          image.onerror = () => reject(Error("Could not display image"));
+          image.src = result.image;
+        })).catch(error => { view.images.delete(index); throw error; }));
+    }
+    return view.images.get(index);
+  }
+
+  async function drawImage() {
+    const canvas = $("tryCanvas"), caption = $("tryCaption");
+    const item = view.items[view.index];
+    if (!canvas || !item) return;
+    const task = view.job.task, names = classes(), job = view.job;
+    caption.replaceChildren();
+    if (item.error) {
+      canvas.width = canvas.height = 0;
+      caption.append(el("p", {class: "warning", text: fill(t("tryImageError"), {error: item.error})}));
+      return;
+    }
+    let loaded;
+    try { loaded = await loadImage(item.index); } catch (error) {
+      caption.append(el("p", {class: "warning", text: fill(t("tryImageError"), {error: error.message})})); return;
+    }
+    if (view.job !== job || view.items[view.index] !== item || !canvas.isConnected) return;
+    const box = canvas.parentElement.getBoundingClientRect();
+    const maxWidth = Math.max(240, box.width - 2), maxHeight = Math.max(240, Math.min(window.innerHeight * 0.62, 640));
+    const scale = Math.min(maxWidth / loaded.width, maxHeight / loaded.height);
+    const ratio = window.devicePixelRatio || 1, w = Math.round(loaded.width * scale), h = Math.round(loaded.height * scale);
+    canvas.width = w * ratio; canvas.height = h * ratio; canvas.style.width = w + "px"; canvas.style.height = h + "px";
+    const ctx = canvas.getContext("2d");
+    ctx.setTransform(ratio * scale, 0, 0, ratio * scale, 0, 0);
+    ctx.drawImage(loaded.image, 0, 0, loaded.width, loaded.height);
+    const line = 2 / scale, font = 13 / scale;
+    ctx.font = `600 ${font}px system-ui, sans-serif`; ctx.textBaseline = "top";
+    const label = (text, x, y, color) => {
+      const width = ctx.measureText(text).width + 6 / scale, height = font + 4 / scale, top = Math.max(0, y - height);
+      ctx.fillStyle = color; ctx.fillRect(x, top, width, height);
+      ctx.fillStyle = "#111"; ctx.fillText(text, x + 3 / scale, top + 2 / scale);
+    };
+    const keypoints = (points, color, dashed) => {
+      if (!points || !points.length) return;
+      ctx.strokeStyle = color; ctx.lineWidth = line; ctx.setLineDash(dashed ? [6 / scale, 4 / scale] : []);
+      ctx.beginPath(); points.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); if (points.length > 1) ctx.stroke();
+      ctx.setLineDash([]);
+      for (const [x, y, c] of points) { if (c === 0) continue; ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 4 / scale, 0, Math.PI * 2); ctx.fill(); }
+    };
+    if (task !== "classify") {
+      if (view.truth && item.truth && item.truth.boxes) for (const target of item.truth.boxes) {
+        const [x1, y1, x2, y2] = target.box;
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = line; ctx.setLineDash([6 / scale, 4 / scale]); ctx.strokeRect(x1, y1, x2 - x1, y2 - y1); ctx.setLineDash([]);
+        keypoints(target.keypoints, "#ffffff", true);
+      }
+      for (const prediction of L.visibleBoxes(item, view.threshold)) {
+        const color = COLORS[prediction.cls % COLORS.length], [x1, y1, x2, y2] = prediction.box;
+        ctx.strokeStyle = color; ctx.lineWidth = line; ctx.strokeRect(x1, y1, x2 - x1, y2 - y1);
+        keypoints(prediction.keypoints, color, false);
+        label(`${names[prediction.cls] ?? prediction.cls} ${prediction.conf.toFixed(2)}`, x1, y1, color);
+      }
+      const status = L.itemStatus(item, task, view.threshold, names);
+      caption.append(el("p", {text: fill(t("tryImageDetect"), {count: status.count, ms: item.ms ?? "—"})}),
+        item.truth && item.truth.boxes ? el("p", {class: "small try-legend"},
+          el("span", {class: "legend-pred", text: t("tryLegendPred")}), el("span", {class: "legend-truth", text: t("tryLegendTruth")}),
+          status.mismatch === null ? null : el("span", {class: status.mismatch ? "bad" : "good",
+            text: status.mismatch ? `${status.fp} / ${status.fn}` : t("tryCorrect")})) : null);
+      return;
+    }
+    const top = item.top || [];
+    const status = L.itemStatus(item, task, view.threshold, names);
+    caption.append(
+      el("p", {text: fill(t("tryImageClassify"), {label: status.label ?? "—", conf: top.length ? percent(top[0].conf) : "—", ms: item.ms ?? "—"})},
+        status.mismatch === null ? null : el("span", {class: "try-verdict " + (status.mismatch ? "bad" : "good"), text: t(status.mismatch ? "tryWrong" : "tryCorrect")})),
+      item.truth ? el("p", {class: "small", text: fill(t("tryTruthLabel"), {label: item.truth.label})}) : null,
+      el("div", {class: "try-bars"}, top.map(entry => {
+        const name = names[entry.cls] ?? String(entry.cls);
+        return el("div", {class: "try-bar" + (item.truth && item.truth.label === name ? " truth" : "") + (entry.conf < view.threshold ? " dim" : "")},
+          el("span", {class: "try-bar-label", text: name}),
+          el("span", {class: "try-bar-track"}, el("span", {class: "try-bar-fill", style: `width:${(entry.conf * 100).toFixed(1)}%`})),
+          el("span", {class: "try-bar-value", text: percent(entry.conf)}));
+      })));
+  }
+
+  // ---- Results table integration and completion notices ----
+  function headlineText(run) {
+    const key = L.HEADLINE[run.task], value = Number(run.metrics && run.metrics[key]);
+    if (!Number.isFinite(value)) return "";
+    const card = L.headline(run.task, null, run.metrics).find(entry => entry.name === key);
+    return card ? ` · ${t(card.label)} ${key.includes("accuracy") ? percent(value) : number(value)}` : "";
+  }
+
+  const originalRenderRuns = renderRuns;
+  window.renderRuns = runs => {
+    originalRenderRuns(runs);
+    if (view.detail && view.project !== project) closeRun();
+    const rows = $("runsBody").children;
+    runs.forEach((run, index) => {
+      const row = rows[index];
+      if (row && (run.best || run.metrics)) {
+        const button = el("button", {class: "btn primary", type: "button", text: t("runDetails"), onclick: () => perform(() => openRun(run.id))});
+        row.lastElementChild.prepend(button);
+      }
+      const key = `${project}|${run.id}`, before = view.statuses.get(key);
+      if (before && ACTIVE.has(before) && run.status === "completed") {
+        toast(fill(t("runFinishedToast"), {id: run.id, metric: headlineText(run)}));
+        if (!view.detail && !$("results").classList.contains("hidden")) perform(() => openRun(run.id));
+      }
+      view.statuses.set(key, run.status);
+    });
+    if (view.detail) {
+      const current = runs.find(run => run.id === view.detail.run.id);
+      if (current && current.status !== view.detail.run.status) perform(() => openRun(current.id));
+    }
+  };
+  // Runs keep training while the user works elsewhere; check now and then so completion is noticed.
+  setInterval(() => {
+    const active = [...view.statuses.entries()].some(([key, status]) => key.startsWith(`${project}|`) && ACTIVE.has(status));
+    const watching = active || !$("training").classList.contains("hidden");
+    if (!watching || !scopeReady || scopeBusy || !$("results").classList.contains("hidden")) return;
+    const requested = project;
+    api("/runs", {project: requested}).then(result => { if (project === requested) window.renderRuns(result.runs); }).catch(() => {});
+  }, 15000);
+  const originalTranslate = translate;
+  window.translate = () => { originalTranslate(); if (view.detail) render(); };
+  window.addEventListener("resize", () => { if (view.detail && view.items.length) drawImage(); });
+  window.runResults = {open: openRun, close: closeRun};
+})();
+
+if (typeof module !== "undefined") module.exports = runResultsLogic;
