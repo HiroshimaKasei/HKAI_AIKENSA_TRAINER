@@ -1,0 +1,69 @@
+# Architecture and data map
+
+## Runtime
+
+AIKENSA Trainer is a Python local HTTP server with static HTML/CSS and plain JavaScript. There is no frontend package manager or build step. The server binds to 127.0.0.1 on an automatically selected port. A per-session token is passed to the browser in the URL fragment; state-changing requests also require the expected origin. Do not publish session tokens in logs or handoffs.
+
+Startup is Start AIKENSA Trainer.bat → Launch AIKENSA Trainer.ps1 → Run AIKENSA Trainer.bat → python -m aikensa_trainer.server. The launcher first attempts to reuse the per-user instance, then conditionally updates a clean, correctly tracked checkout. Run creates/checks the private CPython environment and dependencies. Heavy training, crop inference, and annotation inference use separate worker processes. Managed shutdown terminates tracked workers.
+
+## Source map
+
+| File(s) under aikensa_trainer/ | Responsibility |
+| --- | --- |
+| server.py | HTTP handlers, static assets, request authentication/origin checks, application lifecycle. |
+| instance.py, processes.py | Per-user instance reuse and managed worker process lifecycle. |
+| settings.py, dialog.py | User preferences and native folder/file selection. |
+| projects.py | Project/task creation, image import, tiling, project listing/deletion. |
+| dataset.py | LabelMe-to-YOLO conversion, shape validation/export rules, source grouping and tiling provenance. |
+| labeling.py | Image/sidecar access, validation, revision-aware saves, label summaries. |
+| label_crops.py | Class-folder PNG crops from annotations, fixed-size cropping, provenance manifest. |
+| autolabel.py, autolabel_models.py, autolabel_worker.py | Prediction job orchestration, model catalog/cache, YOLO/SAM/YOLOE/World inference. |
+| crops.py, crop_worker.py | Detector-generated crop batches and associated background work. |
+| classification.py | Image batches, assignments, organized exports and classification dataset preparation. |
+| training.py, worker.py | Run configuration/validation, background dataset preparation and YOLO training, run results. |
+| index.html | Main DOM, base translations, shared frontend state and application handlers. |
+| workflow.js | Step navigation, scope guards, annotation/classification routing. |
+| training-plan.js | Multi/Single setup, task creation, shared-source import, optional tiling, prepared dataset entry. |
+| training-form.js | Guided Train page: source/size choice cards over hidden selects, readiness strip, split and epoch presets, start blockers, run summary, Results status/progress/metric helpers. Pure helpers are exported for Node tests. |
+| labeling.js, classification.js | Annotation editor and classification review UI. |
+| ui.css, labeling.css | General and focused-editor styling; index.html also contains base styles. |
+| tests/ | Python unit/integration tests and Node frontend behavior tests. |
+
+Frontend scripts share globals and layer handlers/render hooks. Check script load order and handler wrapping before refactoring; index.html alone is not the complete UI behavior. training-form.js loads last and wraps the global updateRisk, updateSourceMode, scanLabels and perform functions so every path that changes training state re-renders the Train page; keep those names if refactoring index.html. Tests for workflow.js, training-plan.js and training-form.js exercise guards and orchestration without proving real-browser layout.
+
+## Data ownership
+
+A code checkout is separate from a user-selected training project. The project-level workspace remains supported for legacy data and common source images. Named tasks live under workflows/<name> and have independent copies, annotations, and outputs. Creating a task from common project images copies data; later source edits are not live synchronization.
+
+Typical layout (some directories exist only after their feature is used):
+
+~~~text
+Project/
+  images/                         source image copies and LabelMe JSON
+  .aikensa/
+    project.json                  project marker
+    image-tiles.json               tile provenance, when applicable
+    runs/                         training records, logs, snapshots, weights
+    crops/                        imported/classified image and crop batches
+    autolabel/                    prediction jobs and logs
+    models/                       workspace-specific encoder caches
+  workflows/<name>/
+    images/                       independent task images/labels
+    .aikensa/workflow.json         name and task marker
+    .aikensa/                     equivalent task-local outputs/metadata
+    classification/organized/     exported class-folder snapshots
+    classification/datasets/      prepared datasets
+~~~
+
+Annotation crop exports use a new crops-* subfolder beneath the chosen destination. Their aikensa-classification.json manifest records source identities for later grouping. Keep manifests with exported data. Imported previous runs are references to external folders, not full copies.
+
+Windows per-user files live under %LOCALAPPDATA%\AIKENSA Trainer: settings.json, transient instance.json, and models/ for catalog checkpoints. Treat instance data as transient/authentication-sensitive; it is not a portable project configuration. Multi/Single workflow preference is stored in browser localStorage per project, rather than project metadata.
+
+## Invariants
+
+- Preserve source images; save label changes explicitly and reject concurrent sidecar modifications.
+- Keep derived tiles/crops from one original in one split. Without a provenance manifest, external class-folder images are treated as independent sources.
+- Training snapshots are new outputs, not in-place dataset rewrites. A failed orchestration may leave a useful snapshot for inspection.
+- GPU execution is explicit and failures surface to the UI; memory warnings are approximate.
+- Annotation suggestions are temporary until accepted and saved. SAM polygon support does not mean YOLO segmentation export/training is supported.
+- New data formats should preserve legacy project access and be covered by focused tests before any migration is considered.

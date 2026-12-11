@@ -71,6 +71,9 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/training-plan.js":
             content = Path(__file__).with_name("training-plan.js").read_bytes()
             content_type = "text/javascript; charset=utf-8"
+        elif self.path == "/training-form.js":
+            content = Path(__file__).with_name("training-form.js").read_bytes()
+            content_type = "text/javascript; charset=utf-8"
         elif self.path == "/ui.css":
             content = Path(__file__).with_name("ui.css").read_bytes()
             content_type = "text/css; charset=utf-8"

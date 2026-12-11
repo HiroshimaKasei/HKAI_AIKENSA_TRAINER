@@ -71,7 +71,8 @@
   for the current image. Suggestions are not persisted to the label file
   until the user accepts and saves them. SAM detection boxes are derived
   from mask extents; SAM polygons are exchange-only, not segmentation export.
-  SAM weights must be supplied locally. Incomplete pose predictions are
+  Catalog SAM weights download to the per-user model cache; trusted local
+  SAM checkpoints are also supported. Incomplete pose predictions are
   skipped with warnings. Prediction job records and logs are stored in the
   project's `.aikensa/autolabel` folder.
 - YOLO-World uses an English text prompt; its CLIP text encoder is downloaded
@@ -88,7 +89,8 @@
   respect the selected device, and annotations remain unchanged until saved.
 - Detection/pose conversion optionally slices after source-level splitting;
   partial-object tiles are excluded and export fails if an object would be
-  lost. The exporter cannot infer provenance for previously sliced inputs.
+  lost. Previously sliced inputs need the supported tile manifest to preserve
+  original-source grouping; provenance cannot be inferred from pixels alone.
 - Direct detection/pose training prepares a run-local dataset snapshot from
   saved labels in the worker. Configurable train/validation/test percentages
   are rounded to whole source images; all requested splits must include
@@ -104,7 +106,7 @@
 
 ## Not yet implemented
 
-Batch auto-labeling, SAHI auto-labeling, training cancellation/resume, segmentation, and
+Batch auto-labeling, SAHI auto-labeling, per-run training cancellation/resume, segmentation training, and
 robust dataset versioning are not implemented. The two-line pose convention does not
 enforce that exactly two instances occur in each image.
 
@@ -125,3 +127,22 @@ new train/validation/optional test dataset, and keeps each recorded source in a
 single split. External class-folder images without a manifest are treated as
 independent sources. A bounded deterministic search reports an error if it
 cannot find a split containing every class in each nonzero partition.
+
+## Handoff clarification (2026-12-11)
+
+The current first step is Training setup, with Multi AI and Single AI entry
+points. Multi AI tasks can copy common project source images; tasks retain
+independent image/annotation storage. Single AI uses supplied prepared datasets.
+Import tiling can target the current project/task or classification batch.
+
+Annotation crop export supports bounding-region and fixed-size PNG crops;
+fixed-size crops are centered, not resized, and padded black at image edges.
+Exports retain source grouping in aikensa-classification.json. This does not
+add segmentation training.
+
+Managed app Close stops all tracked workers. It does not provide a per-run
+cancel/resume workflow. Project deletion is implemented with confirmation and
+backend marker/active-work checks; it is destructive to project contents.
+
+For the inspected Git state, uncommitted UI work, verification results, and
+resumption checklist, see [HANDOFF.md](HANDOFF.md).

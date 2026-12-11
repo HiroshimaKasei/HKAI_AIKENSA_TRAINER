@@ -1,0 +1,87 @@
+# Future-agent handoff
+
+Snapshot date: **2026-12-11 (Asia/Tokyo)**.
+
+## User intent and current status
+
+The user said: “Everything is finished for now. Please generate all of the necessary documents and so future agent can pick up the work in the future”. This is a documentation handoff, not an instruction to start new development. No outstanding feature request was supplied in this session. The application and existing local edits have been preserved.
+
+Read the repository AGENTS.md, this file, ARCHITECTURE.md, DEVELOPMENT.md, and the user guide before continuing. These files capture inspected code and local test results; they are not a certification of production readiness or model accuracy.
+
+## Repository snapshot
+
+- Local checkout: C:\Users\14413\Documents\HKAI_AIKENSA_ModelCreation.
+- Origin: https://github.com/HiroshimaKasei/HKAI_AIKENSA_TRAINER.git.
+- Branch: main. HEAD at inspection: 1d498a0fb8bf862d88068bcc1d285fa0a573990b.
+- Git reported main **ahead of origin/main by one commit**, using the locally cached remote-tracking ref. No fetch was performed, so actual remote state was not verified.
+- Latest commit ignores downloaded root-level YOLO weights during launcher update checks.
+- Earlier milestones: 23c9d5a (Multi/Single training setup and optional import tiling), 392a664 (fixed-size crop export and class-folder training), edf6812 (crop export, project deletion, managed shutdown), 9d9ad1e (image tiling), 152d910 (SAM box refinement).
+- No commit, push, pull, deployment, dependency update, or data migration was performed for this handoff. The new/updated documentation remains in the working tree.
+
+### Pre-existing uncommitted edits
+
+These were present before the documentation work; do not discard or assume they are generated artifacts:
+
+| File | Observed changes |
+| --- | --- |
+| aikensa_trainer/favicon.svg | Eye/camera-style brand mark replacing the earlier A mark. |
+| aikensa_trainer/index.html | Header branding, action icons, and icon-bearing buttons/headings. |
+| aikensa_trainer/ui.css | Industrial-console styling, branding colors, navigation/button styling, and responsive adjustments. |
+
+The pre-existing diff was 58 insertions and 21 deletions across those three files. favicon.ico was not modified; verify shortcut/browser icon consistency if branding work is requested later. Visual consistency has not been checked in this handoff session.
+
+## Session 2026-12-11 (later): guided Train page redesign
+
+The user asked to "redesign the UI a bit and make sure the flow for training is nice" and as intuitive as possible. Uncommitted changes from this session:
+
+| File | Change |
+| --- | --- |
+| aikensa_trainer/index.html | Train section rebuilt as readiness strip + three numbered step cards + pinned action bar (all original element IDs kept); classification sources reordered so "Assigned images" comes first; renderRuns shows status badges, epoch progress, inline failure reason and readable metrics; start confirmation appends the run summary; Results empty state links to Train; project name cleared after creation. |
+| aikensa_trainer/training-form.js (new) | Choice cards over the hidden trainSourceMode/modelSize selects, readiness, split/epoch presets, start blockers, summary, Results helpers, EN/JA text. Wraps global updateRisk, updateSourceMode, scanLabels and perform. |
+| aikensa_trainer/server.py | Serves /training-form.js. |
+| aikensa_trainer/ui.css | Styles for the above (dark and light). |
+| aikensa_trainer/tests/test_training_form.js (new), tests/test_server.py | Helper tests (split, presets, progress, metrics, blockers, EN/JA key parity); server test checks the new script is linked and served. |
+
+Start is disabled only for clearly invalid states (split not 100%, scanned folder with zero labels, prepared mode without a dataset, GPU 0 selected but unavailable). A GPU failure is shown as a blocker; the app never switches to CPU itself.
+
+Verification: Python suite 77 passed; Node 30 passed (test_workflow.js, test_training_plan.js, test_training_form.js). Browser review was done against an isolated server copy (scratch LOCALAPPDATA, synthetic images, disposable project): Train page in EN/JA, dark/light, 1440 px and 760 px widths; source/size cards, split and epoch presets, CPU/GPU status (RTX 5060 detected), no-labels blocker, prepared-dataset blocker, classification workspace, confirmation text with cancel (no run started), and Results with hand-written sample run records (running/completed/failed). No real training run, weight download or crop/assist inference was performed, so live epoch progress against a real worker is unverified. Nothing was committed.
+
+## Available functionality
+
+- Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.
+- Single AI setup: select a prepared YOLO dataset or prepared classification train/val folder and train one model.
+- Optional import tiling; separate tiled detection/pose workspace creation; provenance-aware train/validation/test splitting.
+- LabelMe-compatible browser annotation, unsaved-change/revision guards, save-and-next, keyboard controls, and model-assisted review.
+- YOLO, SAM, YOLOE visual/text, and YOLO-World text assistance; predictions run outside the server and require review before saving labels.
+- Class assignment for imported images and generated crops; class-folder export and preparation; annotation crop export including fixed output size.
+- YOLO training workers, run logs/metrics/checkpoint selection, and importing references to previous runs.
+- Per-user preferences, single-instance reuse, managed Close, guarded project deletion, and guarded fast-forward startup updates.
+
+## Verification performed for this handoff
+
+On 2026-12-11, in the existing local environment:
+
+| Check | Result |
+| --- | --- |
+| Python 3.10.7: python -m unittest discover -s aikensa_trainer\tests -q | 77 tests passed; exit 0. |
+| Node v24.21.0: node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js | 23 tests passed; exit 0. |
+
+The Python suite deliberately exercises errors, including mocked CUDA out-of-memory and rejected checkpoints, and prints tracebacks and HTTP 403/400 messages while passing. These are not evidence of a real GPU failure.
+
+Not performed: fresh installation, live browser walkthrough, actual model training/inference, GPU verification, inspection of user datasets or trained model quality, or remote repository synchronization. Prior documentation reports RTX 5060 testing; that was not repeated here.
+
+The tool's PowerShell launch failed with “Your Windows doesn't fully support CET. Please install all available Windows updates.” Commands worked through cmd.exe and documentation I/O through Node. Treat this as an observed session/tool limitation; whether ordinary desktop PowerShell startup is affected was not established. No system configuration was changed.
+
+## Resume checklist
+
+1. Read the agent guidance and run git status -sb and git diff. Re-check HEAD and the local edits; this snapshot will become stale.
+2. Clarify the next task from the user's new request. There is no required implementation backlog from this handoff.
+3. Use .aikensa-venv-cpython\Scripts\python.exe. Other environment folders exist locally but are not the launcher's selected environment.
+4. Find the intended user project through Settings or the user's supplied path. The active dataset, class taxonomy, preferred checkpoint, run quality, and production acceptance criteria were not established here; do not guess them from ignored files.
+5. Run the baseline tests before risky code changes and targeted checks afterward. Use disposable project data for UI/training verification.
+6. Preserve the uncommitted styling edits and the complete project metadata. Review any publish/commit request against the current diff.
+7. Refresh this handoff when work resumes and materially changes the state.
+
+## Future considerations, only if requested
+
+See DECISIONS.md for unsupported features. Potential follow-up checks include a fresh-install smoke test, a real small GPU training/inference run, EN/JA and light/dark visual review, and favicon/shortcut consistency. Batch auto-labeling, SAHI auto-labeling, per-run cancellation/resume, segmentation training, and robust dataset versioning remain outside the implemented feature set. App Close does stop all managed workers; it is distinct from a per-run cancel/resume feature.

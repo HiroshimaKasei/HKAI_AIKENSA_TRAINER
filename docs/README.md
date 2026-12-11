@@ -1,5 +1,8 @@
 # AIKENSA Trainer
 
+For future development, start with [HANDOFF.md](HANDOFF.md),
+[ARCHITECTURE.md](ARCHITECTURE.md), and [DEVELOPMENT.md](DEVELOPMENT.md).
+
 Double-click `Start AIKENSA Trainer.bat`. A first start creates a virtual
 environment and downloads the CUDA PyTorch and YOLO dependencies (several GB).
 Python 3 with the Windows Python launcher, a recent NVIDIA driver, and internet
@@ -35,21 +38,61 @@ or removing projects externally. Other folders can still be opened with
 Under **Project & task**, create named detection, pose/keypoint, or
 classification workspaces. Select the **Task workspace** in the explorer before
 importing, labeling, training, or reviewing runs. Each workspace has its own image copies,
-labels, runs, and crop batches. Import the same source folder separately into
-different workflows if both detection and pose labels are needed; existing
-sidecars are not copied. The project-level workspace keeps existing projects
+labels, runs, and crop batches. Multi AI task creation can copy the common project source images into
+independent tasks; existing sidecars are not copied. You can also import images
+into a task separately. The project-level workspace keeps existing projects
 and data usable without migration. Selecting another workspace asks before
 discarding unsaved labels. In a named workspace, the label explorer is limited
 to that workspace's `images` folder, and the training task is fixed to its type.
 
+## Current training setup and exports
+
+**Training setup** is the current name of the first workflow step (called
+“Project & task” in some older instructions below).
+
+- **Multi AI training:** open/create a project, import common source images,
+  then add named model tasks. Detection, both-end keypoints, and whole-image
+  classification tasks copy the project images into independent workspaces.
+  Both-end keypoints default to two keypoints. Part classification instead
+  starts with detector-generated crops. Copies do not synchronize later edits.
+- **Single AI training:** open/create a project for the run, choose the task,
+  and use **Set up handoff training** to select a prepared YOLO YAML for
+  detection/pose or a prepared train/val folder for classification. This entry
+  uses the supplied dataset without scanning project annotations.
+- **Optional import tiling:** in Images, enable **Split large images into tiles**
+  and set width, height, and overlap. This imports tiles into the current
+  project/task (or classification batch), rather than always creating a new
+  tiled workspace. Common-source imports return to setup so tasks can be added.
+  Recorded original-image identities keep related tiles together during splits.
+
+### Export annotation crops
+
+Use **Export crops** in the annotation editor to export labeled regions as PNG
+class folders. Rectangle, polygon, and circle regions produce rectangular crops;
+points and lines are not crop regions. A fixed width/height centers a crop on
+the annotation bounds without resizing the source; regions outside the image
+are filled black. Without fixed dimensions, bounds are clipped to the source.
+Each export creates a new crops-* folder and a source-provenance manifest.
+Keep aikensa-classification.json alongside the images when preparing them for
+classification training. This is separate from running a detector to generate
+reviewable crop batches.
+
+### Delete a project
+
+The project explorer offers project deletion with confirmation. This removes
+project contents, including its task data and outputs; back up anything needed
+first. Active work and project-marker checks guard deletion. Do not use deletion
+as a troubleshooting step for an ordinary startup or training error.
+
 ## One workflow for every task
 
-Follow the same five steps: **Project & task → Images → Annotate / classify →
+Follow the same five steps: **Training setup → Images → Annotate / classify →
 Train → Results**. Project and workspace selectors stay visible outside the
 annotation editor. Annotation uses a focused, viewport-sized workspace; **Back
 to images** restores project navigation.
-Opening a project or switching workspaces takes you to Images and clears stale
-dataset, checkpoint and review selections. Existing folders are not migrated.
+Opening or creating a project returns to Training setup. Switching task
+workspaces clears stale dataset, checkpoint and review selections. Existing
+folders are not migrated.
 
 1. **Project & task:** open/create a project and select or create a task workspace.
    The project-level workspace remains available for existing data; its Task
@@ -68,7 +111,20 @@ dataset, checkpoint and review selections. Existing folders are not migrated.
    by filename/class or show only unassigned images. Assign, reassign, unassign,
    or discard images; classification changes save immediately. Save canvas
    annotations before training.
-4. **Train:** select a model, device, and split percentages. Saved detection/pose
+4. **Train:** the page is laid out as three numbered steps, with a readiness
+   strip above them and a pinned summary bar with **Start training** below.
+   The readiness strip shows the task and workspace, how many saved labels
+   were found (with a shortcut back to labeling when there are none), and the
+   GPU name and free VRAM. **1 Training data** chooses the data source as
+   cards and sets the split with presets (80/20, 70/30, 70/20/10), a live bar
+   and a total check. **2 Model** picks the YOLO version and size (n–x cards)
+   and shows the starting weights. **3 Training settings** offers Quick check
+   (10 epochs), Standard (50) and Thorough (150) presets, image and batch size,
+   and the device with live GPU status. Start is disabled, with the reason
+   shown, when the split does not total 100%, the checked folder has no saved
+   labels, no prepared dataset is chosen, or GPU 0 is selected but unavailable
+   (the app does not switch to CPU for you). The start confirmation repeats the
+   run summary. Saved detection/pose
    labels are converted automatically. Classification defaults to **Assigned
    images in this workspace**, automatically creating a class-folder snapshot
    and a prepared dataset before starting training. Unassigned/discarded images
@@ -77,7 +133,11 @@ dataset, checkpoint and review selections. Existing folders are not migrated.
    validation percentage. Training defaults to 80% train, 20% validation and
    no test split. You can still select an **Existing YOLO dataset**.
 5. **Results:** monitor runs, logs, validation metrics and checkpoints for the
-   active workspace. Compare runs using the same dataset and split.
+   active workspace. Each run shows a status badge; active runs show an epoch
+   progress bar, failed runs show the error inline, and metrics use readable
+   names (Precision, Recall, mAP50, mAP50-95, Top-1 accuracy). **Use weights**
+   sets a run's best.pt as the starting point for training, crop generation and
+   label suggestions. Compare runs using the same dataset and split.
 
 ### Tile images before annotation
 
@@ -141,7 +201,7 @@ Read [DECISIONS.md](DECISIONS.md) for limitations before use.
 Run the backend tests in the application environment:
 `.aikensa-venv-cpython\Scripts\python.exe -m unittest discover -s aikensa_trainer\tests -v`.
 With Node.js installed, run the dependency-free navigation tests:
-`node --test aikensa_trainer\tests\test_workflow.js`.
+`node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js`.
 
 ## Labeling workflow
 
@@ -205,7 +265,7 @@ suggestions are automatically accepted or saved just by moving between images.
 
 Open an image and a project. Select **Assist → Model setup**, then choose a
 trusted local YOLO detection or pose checkpoint, select the matching method,
-device and confidence, and select **Suggest labels**. The Results screen's **Use**
+device and confidence, and select **Suggest labels**. The Results screen's **Use weights**
 button also fills the checkpoint field. Suggestions are shown as dashed shapes
 and in a list; uncheck unwanted suggestions, accept the rest or discard all,
 then edit accepted shapes and **Save labels**. No
