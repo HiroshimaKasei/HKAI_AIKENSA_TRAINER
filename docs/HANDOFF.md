@@ -46,6 +46,10 @@ Start is disabled only for clearly invalid states (split not 100%, scanned folde
 
 Verification: Python suite 77 passed; Node 30 passed (test_workflow.js, test_training_plan.js, test_training_form.js). Browser review was done against an isolated server copy (scratch LOCALAPPDATA, synthetic images, disposable project): Train page in EN/JA, dark/light, 1440 px and 760 px widths; source/size cards, split and epoch presets, CPU/GPU status (RTX 5060 detected), no-labels blocker, prepared-dataset blocker, classification workspace, confirmation text with cancel (no run started), and Results with hand-written sample run records (running/completed/failed). No real training run, weight download or crop/assist inference was performed, so live epoch progress against a real worker is unverified. Nothing was committed.
 
+### Follow-up: Training setup without scrolling
+
+The user asked for the Training setup page not to scroll. index.html: compact mode cards, project chooser wrapped in #projectChooser with a new #projectCurrent one-line bar, create/open inputs on one row with their buttons, overview and task cards in a two-column .setup-columns grid, Continue to images moved into the task card. training-plan.js: chooser collapses while a project is open; Switch expands it and hides task cards; opening/creating collapses it again; EN/JA text added. ui.css: compact dashboard rules and tighter top spacing for all pages. New test in test_training_plan.js. Verified in the browser at 1915×910 (the user's window): no page scroll with no project, project open, chooser expanded, Japanese, and Single mode. At 1366×650 the project-open state still scrolls about 120 px. JS 31 passed, Python 77 passed.
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.

@@ -287,3 +287,42 @@ td small { display:block; color:var(--muted); font-size:11px; }
 .train-step > .split-head { margin-top:14px; }
 .run-error { max-width:260px; margin-top:6px; color:var(--bad)!important; overflow-wrap:anywhere; }
 .split-total.success { color:var(--ok); } .split-total.warning { color:var(--warn); }
+
+/* Training setup fits on one screen: compact workflow cards, a one-line current project, side-by-side task cards. */
+main { padding-top:20px; }
+#workflowHint { margin-bottom:14px; }
+#dashboard h1 { margin-bottom:8px; }
+#dashboard > .workflow-eyebrow { margin-bottom:6px; }
+#dashboard .training-mode-grid { margin:0 0 14px; gap:12px; }
+#dashboard .training-mode-card { padding:12px 18px; }
+#dashboard .training-mode-card > .choice-icon { width:22px; height:22px; margin:2px 0 0 12px; }
+#dashboard .training-mode-card .workflow-eyebrow { display:inline; margin:0 8px 0 0; }
+#dashboard .training-mode-card strong { display:inline; font-size:16px; margin:0; }
+#dashboard .training-mode-card > span:not(.workflow-eyebrow) { margin-top:2px; font-size:12px; }
+#dashboard .card { padding:16px 20px; margin-bottom:14px; }
+#dashboard .card p { margin:2px 0 10px; }
+.project-chooser-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.project-chooser-head h2 { margin:0; }
+#dashboard .project-choice { margin:10px 0 12px; gap:10px; }
+#dashboard .project-choice button { padding:10px 14px; }
+#dashboard .project-choice button > .choice-icon { margin-bottom:8px; }
+#dashboard .project-action-panel { padding-top:4px; }
+#dashboard .project-action-panel label { margin-top:8px; }
+#dashboard .project-action-panel > .row { max-width:none; }
+#dashboard .project-action-panel .row > div { max-width:760px; }
+#dashboard .project-location { margin:8px 0 0; }
+#dashboard .project-location .btn { min-height:32px; padding:5px 10px; }
+.project-current { display:flex; align-items:center; gap:14px; min-width:0; }
+.project-current-icon { flex:none; width:26px!important; height:26px!important; color:var(--blue); }
+.project-current-text { flex:1; min-width:0; }
+.project-current-text small { display:block; color:var(--muted); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; }
+.project-current-text strong { display:block; font-size:16px; overflow-wrap:anywhere; }
+.project-current-text .path { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.setup-columns { display:grid; grid-template-columns:repeat(auto-fit,minmax(360px,1fr)); gap:14px; align-items:start; }
+.setup-columns > .card { margin:0!important; }
+#dashboard .workflow-route { margin:8px 0; gap:8px; }
+#dashboard .route-step { padding:8px 12px; }
+.task-create-grid { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:12px; }
+.task-create-grid label { margin-top:4px; }
+#multiTaskSetup .toolbar { margin-top:14px; }
+@media (max-width:700px) { .task-create-grid { grid-template-columns:1fr; } .project-current { flex-wrap:wrap; } }

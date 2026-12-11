@@ -205,6 +205,27 @@ test("project choices expose only the selected form and focus its input", () => 
   }
 });
 
+test("an open project collapses the chooser until the user asks to switch", async () => {
+  const s = setup();
+  s.element("openProjectPanel").classList.toggle("hidden", true);
+  s.context.window.workflowUI.render();
+  assert.equal(s.element("projectCurrent").classList.contains("hidden"), false);
+  assert.equal(s.element("projectChooser").classList.contains("hidden"), true);
+  assert.equal(s.element("projectCurrentName").textContent, "project");
+  s.element("projectSwitch").onclick();
+  assert.equal(s.element("projectChooser").classList.contains("hidden"), false);
+  assert.equal(s.element("projectChooserClose").classList.contains("hidden"), false);
+  assert.equal(s.element("chooseCreateProject").focused, true);
+  assert.equal(s.element("multiTaskSetup").classList.contains("hidden"), true);
+  await s.element("openProject").onclick();
+  assert.equal(s.element("multiTaskSetup").classList.contains("hidden"), false);
+  assert.equal(s.element("projectChooser").classList.contains("hidden"), true);
+  s.context.scopeReady = false;
+  s.context.window.workflowUI.render();
+  assert.equal(s.element("projectChooser").classList.contains("hidden"), false);
+  assert.equal(s.element("projectCurrent").classList.contains("hidden"), true);
+});
+
 test("tiling settings are optional and the import action reflects the selection", () => {
   const s = setup();
   for (const enabled of [false, true, false]) {

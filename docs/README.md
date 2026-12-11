@@ -90,7 +90,12 @@ Follow the same five steps: **Training setup → Images → Annotate / classify 
 Train → Results**. Project and workspace selectors stay visible outside the
 annotation editor. Annotation uses a focused, viewport-sized workspace; **Back
 to images** restores project navigation.
-Opening or creating a project returns to Training setup. Switching task
+Opening or creating a project returns to Training setup. Training setup is
+laid out to fit one 1920×1080 screen without scrolling: once a project is open,
+the project chooser collapses to a **Current project** line with **Switch or
+create project** (which hides the task cards until you open a project or choose
+**Keep current project**), and the workflow and task cards sit side by side.
+Smaller windows still scroll. Switching task
 workspaces clears stale dataset, checkpoint and review selections. Existing
 folders are not migrated.
 

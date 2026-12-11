@@ -25,7 +25,8 @@ Object.assign(text.en, {
   legacyWorkflow: "Project source images", activeWorkflow: "Current task",
   sourceHint: "Import the shared source images here. Return to Training setup to create model tasks from them.",
   hintProject: "Choose your training workflow, then open or create a project.",
-  singleHint: "Choose the supplied dataset and model settings, start training, then review the results."
+  singleHint: "Choose the supplied dataset and model settings, start training, then review the results.",
+  currentProject: "Current project", switchProject: "Switch or create project", keepProject: "Keep current project"
 });
 Object.assign(text.ja, {
   chooseProject: "プロジェクトを選択", chooseProjectHelp: "新しく作成するか、既存のプロジェクトを開きます。",
@@ -53,19 +54,31 @@ Object.assign(text.ja, {
   legacyWorkflow: "プロジェクトの元画像", activeWorkflow: "現在のタスク",
   sourceHint: "ここで共通の元画像を取り込みます。「学習のセットアップ」に戻り、元画像から各モデルのタスクを作成してください。",
   hintProject: "学習ワークフローを選び、プロジェクトを開くか作成します。",
-  singleHint: "引き継いだデータセットとモデル設定を指定し、学習後に結果を確認します。"
+  singleHint: "引き継いだデータセットとモデル設定を指定し、学習後に結果を確認します。",
+  currentProject: "現在のプロジェクト", switchProject: "プロジェクトを切り替え・作成", keepProject: "現在のプロジェクトのまま"
 });
 
 (() => {
   const modeKey = () => `aikensa-training-mode:${rootProject || "new"}`;
+  // Once a project is open, the chooser collapses to one line so setup fits on one screen.
+  let chooserOpen = false;
   const mode = () => (localStorage.getItem(modeKey()) || localStorage.getItem("aikensa-training-mode:new")) === "single" ? "single" : "multi";
   function render() {
     const single = mode() === "single";
     $("multiMode").setAttribute("aria-pressed", String(!single));
     $("singleMode").setAttribute("aria-pressed", String(single));
-    for (const id of ["multiOverview", "multiTaskSetup", "setupContinueImages"]) $(id).classList.toggle("hidden", single || !scopeReady);
-    $("singleOverview").classList.toggle("hidden", !single || !scopeReady);
+    // While switching projects, the current project's task cards are hidden.
+    const showTasks = scopeReady && !chooserOpen;
+    for (const id of ["multiOverview", "multiTaskSetup", "setupContinueImages"]) $(id).classList.toggle("hidden", single || !showTasks);
+    $("singleOverview").classList.toggle("hidden", !single || !showTasks);
     $("createProjectLocation").textContent = preferences.project_parent || t("noParent");
+    const collapsed = scopeReady && !chooserOpen;
+    $("projectCurrent").classList.toggle("hidden", !collapsed);
+    $("projectChooser").classList.toggle("hidden", collapsed);
+    $("projectChooserClose").classList.toggle("hidden", !scopeReady);
+    $("projectCurrentName").textContent = scopeReady ? rootProject.split(/[\\/]/).filter(Boolean).pop() || rootProject : "";
+    $("projectCurrentPath").textContent = scopeReady ? rootProject : "";
+    $("projectCurrentPath").title = $("projectCurrentPath").textContent;
     renderImport();
     $("handoffButton").disabled = $("sharedImagesButton").disabled = !scopeReady || scopeBusy;
     if (!single && scopeReady && !currentWorkflow && !$("images").classList.contains("hidden")) $("workflowHint").textContent = t("sourceHint");
@@ -97,11 +110,17 @@ Object.assign(text.ja, {
     localStorage.setItem(modeKey(), value);
     render();
   };
+  $("projectSwitch").onclick = () => {
+    chooserOpen = true; render();
+    $($("openProjectPanel").classList.contains("hidden") ? "chooseCreateProject" : "chooseOpenProject").focus();
+  };
+  $("projectChooserClose").onclick = () => { chooserOpen = false; render(); $("projectSwitch").focus(); };
   // Opening a project returns to the plan so the chosen entry point stays visible.
   for (const id of ["openProject", "createProject"]) {
     const original = $(id).onclick;
     $(id).onclick = async () => {
       await original();
+      if (scopeReady) chooserOpen = false;
       if (scopeReady) await perform(() => navigateTo("dashboard"));
     };
   }
