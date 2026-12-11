@@ -26,10 +26,11 @@ Startup is Start AIKENSA Trainer.bat → Launch AIKENSA Trainer.ps1 → Run AIKE
 | training-plan.js | Multi/Single setup, task creation, shared-source import, optional tiling, prepared dataset entry. |
 | training-form.js | Guided Train page: source/size choice cards over hidden selects, readiness strip, split and epoch presets, start blockers, run summary, Results status/progress/metric helpers. Pure helpers are exported for Node tests. |
 | labeling.js, classification.js | Annotation editor and classification review UI. |
+| label-autosave.js | Debounced auto-save timer for the annotation editor (loaded before labeling.js; labeling.js decides when saving is allowed). Exported for Node tests. |
 | ui.css, labeling.css | General and focused-editor styling; index.html also contains base styles. |
 | tests/ | Python unit/integration tests and Node frontend behavior tests. |
 
-Frontend scripts share globals and layer handlers/render hooks. Check script load order and handler wrapping before refactoring; index.html alone is not the complete UI behavior. training-form.js loads last and wraps the global updateRisk, updateSourceMode, scanLabels and perform functions so every path that changes training state re-renders the Train page; keep those names if refactoring index.html. Tests for workflow.js, training-plan.js and training-form.js exercise guards and orchestration without proving real-browser layout.
+Frontend scripts share globals and layer handlers/render hooks. Check script load order and handler wrapping before refactoring; index.html alone is not the complete UI behavior. training-form.js loads last and wraps the global updateRisk, updateSourceMode, scanLabels and perform functions so every path that changes training state re-renders the Train page; keep those names if refactoring index.html. Tests for workflow.js, training-plan.js, training-form.js and label-autosave.js exercise guards and orchestration without proving real-browser layout.
 
 ## Data ownership
 

@@ -262,6 +262,12 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(response.status, 200)
                 self.assertIn("javascript", response.getheader("Content-Type"))
                 self.assertIn(b"trainingFormLogic", response.read())
+                self.assertIn(b'<script src="/label-autosave.js"></script><script src="/labeling.js">', page)
+                conn.request("GET", "/label-autosave.js")
+                response = conn.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertIn("javascript", response.getheader("Content-Type"))
+                self.assertIn(b"labelAutoSaver", response.read())
                 body = json.dumps({"source": str(source), "destination": str(root / "output"),
                                    "task": "detect", "classes": "item", "keypoints": "1",
                                    "tile_size": "", "overlap": "0.2"})

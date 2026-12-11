@@ -27,8 +27,8 @@ function workspace(task = "detect") {
     const button = element(id); button.dataset.page = id; return button;
   });
   const tools = Object.fromEntries(["select", "rectangle", "point", "line", "linestrip"].map(id => [id, element(id)]));
-  const calls = {refresh: 0, scan: 0, folder: "", runs: 0, resize: 0};
-  let dirty = false, canLeave = true;
+  const calls = {refresh: 0, scan: 0, folder: "", runs: 0, resize: 0, flush: 0};
+  let dirty = false, canLeave = true, autoSaves = false;
   const context = {
     text: {en: {}, ja: {}}, $: id => elements[id], t: key => key,
     project: "C:\\project\\workflows\\task", scopeReady: true, scopeBusy: false, currentWorkflow: {task},
@@ -49,6 +49,7 @@ function workspace(task = "detect") {
     window: {
       labelEditor: {
         hasUnsaved: () => dirty, canLeave: () => canLeave,
+        async flushAutoSave() { calls.flush++; if (autoSaves) dirty = false; return autoSaves; },
         async openFolder(folder) { calls.folder = folder; elements.labelFolder.value = folder; return true; },
         resize() { calls.resize++; },
         reset() { dirty = false; elements.labelFolder.value = ""; return true; }
@@ -58,7 +59,7 @@ function workspace(task = "detect") {
   };
   vm.runInNewContext(readFileSync(join(__dirname, "..", "workflow.js"), "utf8"), context);
   return {context, elements, sections, steps, calls, tools, ui: context.window.workflowUI,
-    unsaved(allowLeave) { dirty = true; canLeave = allowLeave; }};
+    unsaved(allowLeave, autoSave = false) { dirty = true; canLeave = allowLeave; autoSaves = autoSave; }};
 }
 
 test("one review step routes classification to its shared batch explorer", async () => {
@@ -97,6 +98,18 @@ test("unsaved annotations block training and cancelled navigation preserves the 
   assert.equal(await state.ui.navigate("images"), false);
   assert.equal(state.calls.scan, 0);
   assert.equal(state.sections.find(section => section.id === "labeling").classList.contains("hidden"), false);
+});
+
+test("leaving review finishes a pending auto-save before checking for unsaved labels", async () => {
+  const state = workspace();
+  await state.ui.navigate("review");
+  state.unsaved(false, true);
+  assert.equal(await state.ui.navigate("training"), true);
+  assert.equal(state.calls.flush, 1);
+  assert.equal(state.calls.scan, 1);
+  // Staying on the editor does not save on the user's behalf.
+  await state.ui.navigate("review");
+  assert.equal(state.calls.flush, 1);
 });
 
 test("closed projects and active operations cannot enter another workflow stage", async () => {

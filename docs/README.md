@@ -212,7 +212,7 @@ Read [DECISIONS.md](DECISIONS.md) for limitations before use.
 Run the backend tests in the application environment:
 `.aikensa-venv-cpython\Scripts\python.exe -m unittest discover -s aikensa_trainer\tests -v`.
 With Node.js installed, run the dependency-free navigation tests:
-`node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js`.
+`node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js`.
 
 ## Labeling workflow
 
@@ -242,6 +242,13 @@ With Node.js installed, run the dependency-free navigation tests:
    after saving succeeds. A failed save, cancelled empty-label confirmation,
    unfinished shape, or unreviewed model suggestion prevents advancement.
    The last image is saved without wrapping to the beginning.
+   **Auto-save** (next to Save labels, on by default) saves about 1.5 seconds
+   after each change and before you open another image, folder or workflow
+   step. It never saves an image with no annotations (deleting every shape is
+   left unsaved, and confirming a negative image still needs **Save labels**),
+   pending model suggestions, or an unfinished shape. A failed auto-save is
+   shown in the status line and retried only after the next change. Turning
+   the checkbox off restores manual saving; the choice is remembered.
 4. Choose **Continue to training** or the **Train** step.
    When exploring project images, this selects the project's entire images
    folder, including its subfolders; for other folders it selects the current

@@ -60,6 +60,16 @@ The user asked that tile height (and width) in the tiling workflow follow the ma
 
 Verification: Python 78 passed; Node 33 passed. Browser check on an isolated server (scratch LOCALAPPDATA, disposable Demo project): 1600×600 folder gave 1024×600, typing 2000 height was lowered to 600, a 640×480 folder gave 640×480, returning to 1600×600 gave 1024×600 again, Japanese hint text shown, and a real tiled import produced four 1024×600 tiles with no padding. The Browse dialog path was not exercised (native picker).
 
+## Session 2026-12-11 (later): labeling auto-save
+
+The user asked for auto-save in labeling that does not save when there is no annotation. Changes:
+
+- label-autosave.js (new, served at /label-autosave.js, global `labelAutoSaver`): debounced timer with schedule(key)/flush()/cancel(). Same content keeps its deadline, so hover/zoom renders do not postpone a save; each edit restarts the 1.5 s delay.
+- labeling.js: "Auto-save" checkbox (`#labelAutoSave`, on by default, stored in localStorage `aikensa-label-autosave`). Saves only when there is at least one shape, no draft, no gesture, no pending suggestions, and content differs from the saved copy. Pending saves are flushed before opening another image or folder, before Continue to training, and (workflow.js) before leaving the editor for another step. Failures show in the status line and toast, and are not retried until the content changes. Status shows "Saving…" and "Auto-saved". EN/JA text added.
+- Other leave paths (project switch, task switch, app Close) still use the existing synchronous unsaved-changes confirmation; they do not flush.
+
+Verification: Python 78 passed; Node 39 passed (new test_label_autosave.js and a workflow flush test). Browser check on an isolated server with the disposable Demo/Parts task: a drawn box auto-saved after about 1.5 s; deleting all boxes was not saved; drawing then pressing A immediately saved before switching (no prompt); with the checkbox off nothing saved; Japanese label and tooltip shown; JSON files written beside the images. The module was renamed to `labelAutoSaver` after the browser check (only the global name changed; tests rerun).
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.

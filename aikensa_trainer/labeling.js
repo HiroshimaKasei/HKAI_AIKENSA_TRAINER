@@ -15,7 +15,10 @@
     labelSaved: "Saved", labelChanged: "Unsaved changes", labelUnlabeled: "Not yet saved",
     labelCountText: "images", labelSelectFolder: "Select an image folder first.",
     labelVertexCount: "More vertices are required.", labelUnsupported: "Detection export uses rectangles; pose export uses points, lines and polylines.",
-    labelFolderAria: "Image folder", labelCanvasAria: "Image annotation canvas", labelZoomInAria: "Zoom in", labelZoomOutAria: "Zoom out"
+    labelFolderAria: "Image folder", labelCanvasAria: "Image annotation canvas", labelZoomInAria: "Zoom in", labelZoomOutAria: "Zoom out",
+    labelAutoSave: "Auto-save", labelAutoSaved: "Auto-saved", labelSaving: "Saving…",
+    labelAutoSaveHelp: "Save annotations automatically shortly after each change and before moving to another image. Images with no annotations are never saved automatically; use Save labels to confirm a negative image.",
+    labelAutoSaveFailed: "Auto-save failed: {error}"
   });
   Object.assign(text.ja, {
     labeling: "画像にラベル付け", labelUseDataset: "このフォルダーをデータセットに使用", labelSave: "ラベルを保存",
@@ -33,7 +36,10 @@
     labelChanged: "未保存の変更", labelUnlabeled: "未保存", labelCountText: "画像",
     labelSelectFolder: "先に画像フォルダーを選択してください。", labelVertexCount: "頂点の数が足りません。",
     labelUnsupported: "検出用の出力は矩形、姿勢用の出力は点・直線・折れ線に対応しています。",
-    labelFolderAria: "画像フォルダー", labelCanvasAria: "画像ラベル付けキャンバス", labelZoomInAria: "拡大", labelZoomOutAria: "縮小"
+    labelFolderAria: "画像フォルダー", labelCanvasAria: "画像ラベル付けキャンバス", labelZoomInAria: "拡大", labelZoomOutAria: "縮小",
+    labelAutoSave: "自動保存", labelAutoSaved: "自動保存済み", labelSaving: "保存中…",
+    labelAutoSaveHelp: "変更のたびに少し待ってから、また別の画像へ移る前に、ラベルを自動で保存します。ラベルが 1 つもない画像は自動保存しません。ラベルなし画像として確定するには「ラベルを保存」を使用してください。",
+    labelAutoSaveFailed: "自動保存に失敗しました: {error}"
   });
   Object.assign(text.en, {
     samPoint: "SAM point", autoLabel: "Model-assisted labeling", autoMode: "Method",
@@ -163,7 +169,8 @@
     shapes: [], revision: null, saved: "[]", selected: -1, tool: "select", draft: [],
     undo: [], redo: [], gesture: null, scale: 1, x: 0, y: 0, loading: false, saving: false, needsFit: false,
     suggestions: [], excludedSuggestions: new Set(), samPoints: [], referenceBox: null,
-    roughBox: null, refining: false, recentLabels: new Set()
+    roughBox: null, refining: false, recentLabels: new Set(),
+    lastSaveAuto: false, autoSaveError: "", autoSaveFailed: null
   };
   const canvas = $("labelCanvas"), context = canvas.getContext("2d");
   const thumbnails = new Map();
@@ -183,6 +190,26 @@
   const clone = value => JSON.parse(JSON.stringify(value));
   const dirty = () => JSON.stringify(state.shapes) !== state.saved || state.draft.length > 0 || state.suggestions.length > 0;
   const canLeave = () => !state.loading && !state.saving && (!dirty() || confirm(t("labelUnsaved")));
+  // Auto-save never saves an empty annotation (that needs the explicit negative-image confirmation),
+  // pending model suggestions, or an unfinished shape. A failure is not retried until the content changes.
+  const autoSaveSetting = "aikensa-label-autosave";
+  $("labelAutoSave").checked = localStorage.getItem(autoSaveSetting) !== "off";
+  const autoSaveReady = () => {
+    if (!$("labelAutoSave").checked || !state.path || state.loading || state.saving || state.gesture) return false;
+    if (state.draft.length || state.suggestions.length || !state.shapes.length) return false;
+    const current = JSON.stringify(state.shapes);
+    return current !== state.saved && current !== state.autoSaveFailed;
+  };
+  const autoSave = labelAutoSaver.create({
+    ready: autoSaveReady,
+    save: () => save({auto: true}),
+    onError(error) {
+      state.autoSaveFailed = JSON.stringify(state.shapes);
+      state.autoSaveError = error.message;
+      toast(t("labelAutoSaveFailed").replace("{error}", error.message));
+      status();
+    }
+  });
   const imageEntries = () => state.entries.filter(item => !item.directory);
   const checkedSuggestions = () => state.suggestions.filter((_, index) => !state.excludedSuggestions.has(index));
   const cropShapes = () => (state.suggestions.length ? checkedSuggestions() : state.shapes)
@@ -240,9 +267,11 @@
     $("labelImageInfo").textContent = state.path ?
       `${state.path.split(/[\\\/]/).pop()} · ${state.width} × ${state.height} · ${Math.round(state.scale * 100)}%` : t("labelNeedImage");
     $("labelImageInfo").title = state.path;
-    $("labelState").textContent = state.path ?
-      (dirty() ? t("labelChanged") : state.revision ? t("labelSaved") : t("labelUnlabeled")) : "";
-    $("labelState").classList.toggle("label-dirty", dirty());
+    const failed = !!state.autoSaveError && JSON.stringify(state.shapes) === state.autoSaveFailed;
+    $("labelState").textContent = !state.path ? "" : state.saving ? t("labelSaving")
+      : failed ? t("labelAutoSaveFailed").replace("{error}", state.autoSaveError)
+      : dirty() ? t("labelChanged") : state.revision ? t(state.lastSaveAuto ? "labelAutoSaved" : "labelSaved") : t("labelUnlabeled");
+    $("labelState").classList.toggle("label-dirty", dirty() || failed);
     const entries = imageEntries(), current = entries.findIndex(item => item.path === state.path);
     $("labelProgress").textContent = current >= 0 ? `${current + 1} / ${entries.length}` : "";
     const busy = state.loading || state.saving;
@@ -259,6 +288,7 @@
     $("openCropExport").disabled = !cropExport.busy && (busy || !entries.length);
     $("labelApply").disabled = busy || state.selected < 0;
     $("labelShapes").inert = busy;
+    autoSave.schedule(JSON.stringify(state.shapes));
   }
 
   function renderFiles() {
@@ -401,6 +431,7 @@
     state.path = ""; state.image = null; state.width = 0; state.height = 0;
     state.needsFit = false;
     state.shapes = []; state.saved = "[]"; state.revision = null; state.selected = -1;
+    autoSave.cancel(); state.lastSaveAuto = false; state.autoSaveError = ""; state.autoSaveFailed = null;
     state.draft = []; state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = []; state.referenceBox = null; state.roughBox = null;
     $("autoState").textContent = "";
     renderSuggestions();
@@ -421,6 +452,7 @@
   }
 
   async function openFolder(folder) {
+    await autoSave.flush();
     if (!canLeave()) return false;
     state.loading = true;
     try { await loadFolder(folder); cleanImage(); }
@@ -432,6 +464,7 @@
 
   async function openImage(path) {
     if (state.loading || state.saving || path === state.path) return;
+    await autoSave.flush();
     if (!canLeave()) return;
     state.loading = true;
     status();
@@ -446,6 +479,7 @@
       state.path = data.path; state.width = data.width; state.height = data.height;
       state.image = image; state.needsFit = true; state.shapes = data.shapes; state.revision = data.revision;
       state.saved = JSON.stringify(state.shapes); state.selected = -1; state.draft = [];
+      state.lastSaveAuto = false; state.autoSaveError = ""; state.autoSaveFailed = null;
       state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = []; state.referenceBox = null; state.roughBox = null;
       $("autoState").textContent = "";
       renderSuggestions();
@@ -454,13 +488,14 @@
     } finally { state.loading = false; status(); }
   }
 
-  async function save() {
+  async function save({auto = false} = {}) {
     if (state.loading || state.saving) return false;
     if (!state.path) throw Error(t("labelNeedImage"));
     if (state.suggestions.length) throw Error(t("autoReview"));
     if (state.gesture) throw Error(t("labelDraft"));
     if (state.draft.length) throw Error(t("labelDraft"));
-    if (!state.shapes.length && !confirm(t("labelEmpty"))) return false;
+    if (!state.shapes.length && (auto || !confirm(t("labelEmpty")))) return false;
+    autoSave.cancel();
     const snapshot = clone(state.shapes), serialized = JSON.stringify(snapshot);
     state.saving = true;
     status();
@@ -468,6 +503,7 @@
       const result = await api("/labels/save", {path: state.path, shapes: snapshot, revision: state.revision});
       state.revision = result.revision;
       state.saved = serialized;
+      state.lastSaveAuto = auto; state.autoSaveError = ""; state.autoSaveFailed = null;
       await loadFolder(state.folder);
       status();
       return true;
@@ -764,8 +800,13 @@
   $("labelUp").onclick = () => perform(async () => { if (state.parent) await openFolder(state.parent); });
   $("labelRefresh").onclick = () => perform(async () => { if (!state.folder) throw Error(t("labelSelectFolder")); thumbnails.clear(); await loadFolder(state.folder); });
   $("labelSearch").oninput = renderFiles;
-  $("labelSave").onclick = () => perform(save);
+  $("labelSave").onclick = () => perform(() => save());
   $("labelSaveNext").onclick = () => perform(saveAndNext);
+  $("labelAutoSave").onchange = () => {
+    localStorage.setItem(autoSaveSetting, $("labelAutoSave").checked ? "on" : "off");
+    if (!$("labelAutoSave").checked) autoSave.cancel();
+    status();
+  };
   let previousAutoMode = $("autoMode").value;
   const modelDownloads = new Map();
 
@@ -1065,6 +1106,7 @@
   });
   $("labelToTrain").onclick = () => perform(async () => {
     if (!state.folder) throw Error(t("labelSelectFolder"));
+    await autoSave.flush();
     if (dirty()) throw Error(t("saveBeforeTrain"));
     requireProject();
     const projectImages = project.replace(/[\\\/]+$/, "") + "\\images";
@@ -1129,7 +1171,7 @@
     const modified = event.ctrlKey || event.metaKey, key = event.key.toLowerCase();
     if (modified && (key === "s" || key === "enter")) {
       event.preventDefault();
-      if (!event.repeat) perform(key === "s" ? save : saveAndNext);
+      if (!event.repeat) perform(key === "s" ? () => save() : saveAndNext);
       return;
     }
     if (state.loading || state.saving || event.isComposing || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable) return;
@@ -1152,6 +1194,7 @@
   window.addEventListener("beforeunload", event => { if (!window.appClosing && (dirty() || state.saving)) { event.preventDefault(); event.returnValue = ""; } });
   new ResizeObserver(resize).observe(canvas.parentElement);
   function translateEditor() {
+    $("labelAutoSaveToggle").title = t("labelAutoSaveHelp");
     [["labelFolder", "labelFolderAria"], ["labelCanvas", "labelCanvasAria"],
      ["labelZoomIn", "labelZoomInAria"], ["labelZoomOut", "labelZoomOutAria"], ["labelGroup", "labelGroup"]]
       .forEach(([id, key]) => $(id).setAttribute("aria-label", t(key)));
@@ -1170,7 +1213,7 @@
     cleanImage(); renderFiles(); return true;
   }
   window.labelEditor = {canLeave, hasUnsaved: dirty, isSaving: () => state.saving,
-    isBusy: () => state.loading || state.saving,
+    isBusy: () => state.loading || state.saving, flushAutoSave: () => autoSave.flush(),
     openFolder, reset: resetWorkspace, resize, translate: translateEditor};
   translateEditor();
   modelSelectionChanged();

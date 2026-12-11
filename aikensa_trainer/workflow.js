@@ -101,6 +101,8 @@ Object.assign(text.ja, {
     if (scopeBusy || navigating) return false;
     if (!["dashboard", "settings"].includes(target)) requireProject();
     if (target === "review") target = task === "classify" ? "classifyImages" : "labeling";
+    // Pending auto-saves finish before leaving, so only changes auto-save skipped still ask.
+    if (target !== "labeling" && window.labelEditor.flushAutoSave) await window.labelEditor.flushAutoSave();
     if (target !== "labeling" && window.labelEditor.hasUnsaved()) {
       if (target === "training") throw Error(t("saveBeforeTrain"));
       if (!window.labelEditor.canLeave()) return false;
