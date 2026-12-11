@@ -25,6 +25,34 @@ def local_yolo_settings(directory):
     os.environ.pop("ULTRALYTICS_API_KEY", None)
 
 
+def effect_arguments(task, effects):
+    """Train arguments that apply the robustness effects; fails instead of training without them."""
+    from aikensa_trainer import augmentation
+
+    augmentation.check_effects(effects)
+    transforms = augmentation.build_transforms(effects)
+    if task != "classify":
+        # Detection/pose: Ultralytics' own Albumentations step. An empty list disables its default effects.
+        return {"augmentations": transforms}
+    if not transforms:
+        return {}
+    from torchvision import transforms as T
+    from ultralytics.models.yolo.classify import ClassificationTrainer
+
+    effect = augmentation.ImageEffects(transforms)
+
+    class EffectsTrainer(ClassificationTrainer):
+        """Classification trainer that applies the effects before Ultralytics' torchvision transforms."""
+
+        def build_dataset(self, img_path, mode="train", batch=None):
+            dataset = super().build_dataset(img_path, mode, batch)
+            if mode == "train":
+                dataset.torch_transforms = T.Compose([effect, *dataset.torch_transforms.transforms])
+            return dataset
+
+    return {"trainer": EffectsTrainer}
+
+
 def main(run_dir):
     directory = Path(run_dir)
     path = directory / "job.json"
@@ -58,9 +86,12 @@ def main(run_dir):
             raise ValueError(f"Selected model task is {model.task}, not {job['task']}")
         job["status"] = "running"
         write_job(path, job)
+        extra = dict(job.get("augmentation", {}))
+        if job.get("effects") is not None:
+            extra.update(effect_arguments(job["task"], job["effects"]))
         model.train(data=job["dataset"], epochs=job["epochs"], imgsz=job["imgsz"],
                     batch=job["batch"], device=job["device"], project=str(directory),
-                    name="output", exist_ok=False, workers=0, plots=True, **job.get("augmentation", {}))
+                    name="output", exist_ok=False, workers=0, plots=True, **extra)
         job["status"] = "completed"
     except Exception as exc:
         job["status"] = "failed"

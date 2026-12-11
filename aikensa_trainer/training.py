@@ -8,6 +8,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
+from aikensa_trainer import augmentation as augment_settings
 from aikensa_trainer import processes
 
 
@@ -66,9 +67,16 @@ def start_training(data):
     labeled, class_folders = data.get("labeled"), data.get("class_folders")
     augmentation = data.get("augmentation")
     if augmentation is not None:
-        if task != "classify":
-            raise ValueError("These augmentation settings are for classification training")
-        augmentation = _classification_augmentation(augmentation)
+        augmentation = (_classification_augmentation(augmentation) if task == "classify"
+                        else augment_settings.validate_builtin(augmentation))
+    effects = data.get("effects")
+    if effects is not None:
+        effects = augment_settings.validate_effects(effects)
+        if effects:
+            augment_settings.check_effects(effects)
+    preset = data.get("augmentation_preset")
+    if preset is not None and preset not in {"off", "light", "standard", "strong", "custom"}:
+        raise ValueError("Unknown augmentation preset")
     if labeled is not None:
         if not isinstance(labeled, dict) or task not in {"detect", "pose"} or class_folders is not None:
             raise ValueError("Labeled images support detection and pose training")
@@ -138,6 +146,10 @@ def start_training(data):
         job["class_folders"] = class_folders
     if augmentation is not None:
         job["augmentation"] = augmentation
+    if effects is not None:
+        job["effects"] = effects
+    if preset is not None:
+        job["augmentation_preset"] = preset
     (run_dir / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
     log = (run_dir / "worker.log").open("w", encoding="utf-8")
     try:

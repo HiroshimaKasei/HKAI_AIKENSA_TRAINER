@@ -346,6 +346,8 @@ def export_run(project, run_id, destination, include_last=False, include_plots=T
             "imgsz": run.get("imgsz"), "epochs": run.get("epochs"), "batch": run.get("batch"),
             "device": run.get("device"), "created": run.get("created"), "dataset": run.get("dataset"),
             "dataset_counts": run.get("dataset_counts"), "final_metrics": run.get("metrics"),
+            "augmentation_preset": run.get("augmentation_preset"), "augmentation": run.get("augmentation"),
+            "robustness_effects": run.get("effects"),
             "exported": datetime.now(timezone.utc).isoformat(), "files": sorted(files)}
     (target / "model-info.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
     (target / "README.txt").write_text(

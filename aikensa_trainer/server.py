@@ -15,7 +15,7 @@ from pathlib import Path
 from filelock import FileLock, Timeout
 
 from aikensa_trainer.dataset import export_labelme, label_summary
-from aikensa_trainer import (autolabel, autolabel_models, classification, crops, instance, label_crops, labeling,
+from aikensa_trainer import (augmentation, autolabel, autolabel_models, classification, crops, instance, label_crops, labeling,
                              processes, projects, run_results, settings, training)
 
 TOKEN = secrets.token_urlsafe(32)
@@ -71,6 +71,9 @@ class Handler(BaseHTTPRequestHandler):
             content, content_type = WORKFLOW_JS, "text/javascript; charset=utf-8"
         elif self.path == "/training-plan.js":
             content = Path(__file__).with_name("training-plan.js").read_bytes()
+            content_type = "text/javascript; charset=utf-8"
+        elif self.path == "/augmentation-form.js":
+            content = Path(__file__).with_name("augmentation-form.js").read_bytes()
             content_type = "text/javascript; charset=utf-8"
         elif self.path == "/run-results.js":
             content = Path(__file__).with_name("run-results.js").read_bytes()
@@ -148,6 +151,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = training.gpu_status()
             elif self.path == "/runs":
                 body = {"runs": training.runs(data["project"])}
+            elif self.path == "/augment/preview":
+                body = augmentation.preview(data)
             elif self.path == "/runs/detail":
                 body = run_results.run_detail(data["project"], data["run"])
             elif self.path == "/runs/plot":

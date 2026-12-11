@@ -21,18 +21,20 @@ Startup is Start AIKENSA Trainer.bat → Launch AIKENSA Trainer.ps1 → Run AIKE
 | crops.py, crop_worker.py | Detector-generated crop batches and associated background work. |
 | classification.py | Image batches, assignments, organized exports and classification dataset preparation. |
 | training.py, worker.py | Run configuration/validation, background dataset preparation and YOLO training, run results. |
+| augmentation.py | Augmentation settings: Ultralytics built-in arguments for detection/pose, the Albumentations robustness-effect catalog (image-only, label-safe), validation, the worker-side transform builder and the `/augment/preview` image previews. job.json stores `augmentation` (train arguments), `effects` and `augmentation_preset`; the worker passes effects as Ultralytics `augmentations` (detection/pose) or through a ClassificationTrainer subclass that prepends them to the training transforms (classification), and fails the run if albumentations is missing. |
 | run_results.py, inference_worker.py | Run details (results.csv history, plot list/images, dataset split discovery) and trained-model inference jobs stored under `.aikensa/runs/<run>/inference/<job>/` (job.json, images.json, results.json). The worker predicts down to a 5% confidence floor and records YOLO label / class-folder ground truth. export_run copies weights and related files into a new folder outside .aikensa. |
 | index.html | Main DOM, base translations, shared frontend state and application handlers. |
 | workflow.js | Step navigation, scope guards, annotation/classification routing. |
 | training-plan.js | Multi/Single setup, task creation, shared-source import, optional tiling, prepared dataset entry. |
 | training-form.js | Guided Train page: source/size choice cards over hidden selects, readiness strip, split and epoch presets, start blockers, run summary, Results status/progress/metric helpers. Pure helpers are exported for Node tests. |
 | labeling.js, classification.js | Annotation editor and classification review UI. |
+| augmentation-form.js | Train page step 4: augmentation presets, built-in settings, effect table, preview grid; stores settings per task type in localStorage and adds them to the /train request. Exported logic for Node tests. |
 | run-results.js | Results page run detail: metric cards, SVG training curve, plots, Try the model panel and interactive viewer (threshold, ground-truth matching, filters). Wraps renderRuns and translate; pure helpers exported for Node tests. |
 | label-autosave.js | Debounced auto-save timer for the annotation editor (loaded before labeling.js; labeling.js decides when saving is allowed). Exported for Node tests. |
 | ui.css, labeling.css | General and focused-editor styling; index.html also contains base styles. |
 | tests/ | Python unit/integration tests and Node frontend behavior tests. |
 
-Frontend scripts share globals and layer handlers/render hooks. Check script load order and handler wrapping before refactoring; index.html alone is not the complete UI behavior. training-form.js loads last and wraps the global updateRisk, updateSourceMode, scanLabels and perform functions so every path that changes training state re-renders the Train page; keep those names if refactoring index.html. Tests for workflow.js, training-plan.js, training-form.js, label-autosave.js and run-results.js exercise guards and orchestration without proving real-browser layout.
+Frontend scripts share globals and layer handlers/render hooks. Check script load order and handler wrapping before refactoring; index.html alone is not the complete UI behavior. training-form.js loads last and wraps the global updateRisk, updateSourceMode, scanLabels and perform functions so every path that changes training state re-renders the Train page; keep those names if refactoring index.html. Tests for workflow.js, training-plan.js, training-form.js, label-autosave.js, run-results.js and augmentation-form.js exercise guards and orchestration without proving real-browser layout.
 
 ## Data ownership
 

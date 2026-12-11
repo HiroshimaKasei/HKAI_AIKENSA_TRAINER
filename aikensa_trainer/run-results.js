@@ -277,7 +277,9 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
         el("div", {},
           el("h2", {class: "app-card-heading", text: fill(t("runDetailTitle"), {id: run.id})}),
           el("p", {class: "small", text: fill(t("runDetailMeta"), {task: t(run.task || "—"), model: String(run.model || "—").split(/[\\/]/).pop(),
-            epochs: run.epochs ?? "—", device: run.device === "0" ? t("deviceGpu") : run.device === "cpu" ? t("deviceCpu") : (run.device || "—")})})),
+            epochs: run.epochs ?? "—", device: run.device === "0" ? t("deviceGpu") : run.device === "cpu" ? t("deviceCpu") : (run.device || "—")})}),
+          window.augmentationForm && window.augmentationForm.describeRun(run)
+            ? el("p", {class: "small run-augmentation", text: t("augRunLabel").replace("{value}", window.augmentationForm.describeRun(run))}) : null),
         el("div", {class: "run-detail-actions"},
           run.best ? el("button", {class: "btn", type: "button", text: t("useWeightsDetail"), title: run.best, onclick: () => {
             for (const id of ["trainModel", "cropModel", "autoModel"]) $(id).value = run.best;

@@ -16,16 +16,16 @@ This bypasses dependency setup and the Git update wrapper. The app opens its aut
 
 Use standard CPython 3.10 or newer; the launcher prefers 3.10 and rejects Anaconda for environment creation. The selected environment is .aikensa-venv-cpython. .aikensa-venv and .venv also exist in this checkout but are not the selected launcher environment.
 
-The launcher installs torch/torchvision from the CUDA 12.8 wheel index when required, then aikensa_trainer/requirements.txt. That file specifies Pillow, Ultralytics, SAHI, PyYAML, filelock, psutil, and a Git-pinned CLIP dependency. Git and internet access are needed for initial setup; model selection may trigger additional weight downloads. Version ranges are not an exact environment lockfile. Do not treat copying a Windows virtual environment to another machine as a supported installation method.
+The launcher installs torch/torchvision from the CUDA 12.8 wheel index when required, then aikensa_trainer/requirements.txt. That file specifies Pillow, Ultralytics, SAHI, PyYAML, albumentations (with opencv-python-headless kept below 5 to match Ultralytics' opencv-python), filelock, psutil, and a Git-pinned CLIP dependency. The launcher reinstalls requirements when any of these imports fails, including albumentations. Git and internet access are needed for initial setup; model selection may trigger additional weight downloads. Version ranges are not an exact environment lockfile. Do not treat copying a Windows virtual environment to another machine as a supported installation method.
 
 ## Automated checks
 
 ~~~bat
 .aikensa-venv-cpython\Scripts\python.exe -m unittest discover -s aikensa_trainer\tests -v
-node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js aikensa_trainer/tests/test_run_results.js
+node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js aikensa_trainer/tests/test_run_results.js aikensa_trainer/tests/test_augmentation_form.js
 ~~~
 
-The Python suite covers project/storage behavior, annotation and crop export, dataset preparation, training configuration, model assistance, settings, and HTTP boundaries. Some error-path tests deliberately print tracebacks and HTTP failures; use the suite summary and exit code to assess success. Node tests use the built-in test runner and require no npm installation. Latest baseline: 85 Python and 45 JavaScript tests passed on 2026-12-11 after run details, trained-model inference and export were added; see HANDOFF.md for scope.
+The Python suite covers project/storage behavior, annotation and crop export, dataset preparation, training configuration, model assistance, settings, and HTTP boundaries. Some error-path tests deliberately print tracebacks and HTTP failures; use the suite summary and exit code to assess success. Node tests use the built-in test runner and require no npm installation. Latest baseline: 94 Python and 50 JavaScript tests passed on 2026-12-11 after data augmentation was added; see HANDOFF.md for scope.
 
 ## Manual checks for future changes
 

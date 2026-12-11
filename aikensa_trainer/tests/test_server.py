@@ -198,6 +198,9 @@ class ServerTests(unittest.TestCase):
                     status, body = post(route, {"project": new_project, **data}, headers)
                     self.assertEqual(status, 400, route)
                     self.assertIn("Invalid training run" if route == "/runs/detail" else "not found", json.loads(body)["error"])
+                status, body = post("/augment/preview", {"path": str(Path(temp) / "missing"), "effects": []}, headers)
+                self.assertEqual(status, 400)
+                self.assertIn("existing image or folder", json.loads(body)["error"])
                 tiling = {"width": 10, "height": 10, "overlap_percent": 0}
                 status, body = post("/projects/import", {"project": workflow["path"], "source": str(incoming),
                                                          "tiling": tiling}, headers)
@@ -276,6 +279,12 @@ class ServerTests(unittest.TestCase):
                 self.assertIn("javascript", response.getheader("Content-Type"))
                 self.assertIn(b"labelAutoSaver", response.read())
                 self.assertIn(b'<script src="/training-form.js"></script><script src="/run-results.js"></script>', page)
+                self.assertIn(b'<script src="/augmentation-form.js"></script>', page)
+                self.assertIn(b'id="augmentationStep"', page)
+                conn.request("GET", "/augmentation-form.js")
+                response = conn.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertIn(b"augmentationLogic", response.read())
                 conn.request("GET", "/run-results.js")
                 response = conn.getresponse()
                 self.assertEqual(response.status, 200)

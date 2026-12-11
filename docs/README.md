@@ -130,11 +130,12 @@ folders are not migrated.
    and a total check. **2 Model** picks the YOLO version and size (n–x cards)
    and shows the starting weights. **3 Training settings** offers Quick check
    (10 epochs), Standard (50) and Thorough (150) presets, image and batch size,
-   and the device with live GPU status. Start is disabled, with the reason
+   and the device with live GPU status. **4 Data augmentation** sets how
+   training images are varied (see below). Start is disabled, with the reason
    shown, when the split does not total 100%, the checked folder has no saved
    labels, no prepared dataset is chosen, or GPU 0 is selected but unavailable
    (the app does not switch to CPU for you). The start confirmation repeats the
-   run summary. Saved detection/pose
+   run summary and the augmentation level. Saved detection/pose
    labels are converted automatically. Classification defaults to **Assigned
    images in this workspace**, automatically creating a class-folder snapshot
    and a prepared dataset before starting training. Unassigned/discarded images
@@ -150,6 +151,39 @@ folders are not migrated.
    label suggestions. Compare runs using the same dataset and split.
    When a run finishes, a notice appears (also while you stay on Train) and
    Results opens its details.
+
+### Data augmentation for robustness
+
+Step **4 Data augmentation** on the Train page varies the training images
+randomly every epoch, so the model copes better with blur, noise, lighting and
+position changes it did not see in the labeled images. Validation and test
+images are never augmented, and source images and labels are never changed.
+
+- **Level:** **Off**, **Light**, **Standard** (Ultralytics defaults plus
+  occasional blur, noise and lighting changes; the default) or **Strong
+  (robustness)**. Editing any value shows **Custom**. Settings are remembered
+  per task type (detection/pose or classification) in this browser.
+- **Position and color (Ultralytics):** for detection and pose: hue,
+  saturation, brightness, rotation, shift, zoom, horizontal/vertical flip,
+  mosaic and MixUp. Boxes and keypoints move with the image. Ultralytics turns
+  mosaic off for the last 10 epochs, so very short runs use no mosaic. For
+  classification, the existing automatic policy, flip, erasing, crop and color
+  settings appear here instead.
+- **Robustness effects (Albumentations):** blur, motion blur, defocus,
+  Gaussian noise, ISO noise, JPEG compression, low resolution,
+  brightness/contrast, gamma, local contrast (CLAHE), shadows, sharpen and
+  grayscale. Each has a chance (0% = off) and a strength. They change pixels
+  only, so every label stays valid; they apply to detection, pose and
+  classification.
+- **Preview:** under **Customize augmentation**, choose an image or a folder
+  (the training source by default) and select **Preview effects** to see the
+  original and six random results, each captioned with the effects applied.
+  **Next image** / **Previous image** step through a folder.
+
+The effects need the albumentations package, which the launcher installs. If
+it is missing, a run with effects fails with a message instead of training
+without them. Results → **View results** shows each run's augmentation level
+and effects, and **Export…** records them in model-info.json.
 
 ### Review a run and try the trained model
 
@@ -246,7 +280,7 @@ Read [DECISIONS.md](DECISIONS.md) for limitations before use.
 Run the backend tests in the application environment:
 `.aikensa-venv-cpython\Scripts\python.exe -m unittest discover -s aikensa_trainer\tests -v`.
 With Node.js installed, run the dependency-free navigation tests:
-`node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js aikensa_trainer/tests/test_run_results.js`.
+`node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js aikensa_trainer/tests/test_run_results.js aikensa_trainer/tests/test_augmentation_form.js`.
 
 ## Labeling workflow
 

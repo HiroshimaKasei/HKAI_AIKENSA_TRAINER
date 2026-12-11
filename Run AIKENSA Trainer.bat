@@ -28,7 +28,7 @@ if errorlevel 1 (
   ".aikensa-venv-cpython\Scripts\python.exe" -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cu128
   if errorlevel 1 goto failed
 )
-".aikensa-venv-cpython\Scripts\python.exe" -c "import PIL, yaml, sahi, filelock, psutil; from clip import load, tokenize; from importlib.metadata import version; from packaging.version import Version; assert Version(version('ultralytics')) >= Version('8.4.231') and Version(version('sahi')) >= Version('0.11.36')" >nul 2>&1
+".aikensa-venv-cpython\Scripts\python.exe" -c "import PIL, yaml, sahi, filelock, psutil, albumentations; from clip import load, tokenize; from importlib.metadata import version; from packaging.version import Version; assert Version(version('ultralytics')) >= Version('8.4.231') and Version(version('sahi')) >= Version('0.11.36')" >nul 2>&1
 if errorlevel 1 (
   echo Installing AIKENSA modules. An internet connection is required.
   ".aikensa-venv-cpython\Scripts\python.exe" -m pip install -r "aikensa_trainer\requirements.txt"

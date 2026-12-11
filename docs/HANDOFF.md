@@ -83,6 +83,18 @@ The user asked to show metrics when training finishes, to try the trained model 
 
 Verification: Python 85 passed; Node 45 passed. Browser check on an isolated server with the disposable Demo/Parts task: trained a real 20-epoch CPU run (yolo11s.pt, 8 synthetic images, metrics 0 as expected); the finish notice appeared on the Train page; the detail card showed metric cards, the curve and plots; GPU 0 inference on the 5 training images finished and showed prediction and dashed ground-truth boxes; dragging the slider to 0.05 updated counts live; export wrote 23 files and the exported best.pt loads in Ultralytics; the Japanese labels updated. Not checked in a browser: classification and pose viewers, Other images… folder inference, the narrow-screen layout and arrow keys (covered only by code review and unit tests).
 
+## Session 2026-12-11 (later): data augmentation
+
+The user asked for a data augmentation workflow with blurring, noise and other effects, including Albumentations, to increase robustness. Changes:
+
+- Dependency: albumentations 2.0.8 was installed into .aikensa-venv-cpython with the user's approval. It pulled opencv-python-headless 5.1, which replaced the cv2 module, so headless was pinned back to 4.11.0.86 (same build as opencv-python) and opencv-python was reinstalled; `pip check` is clean. requirements.txt adds `albumentations>=2.0.8,<3` and `opencv-python-headless>=4.10,<5`; the launcher's import check includes albumentations, so existing installs pick it up on next start (needs internet).
+- augmentation.py (new): Ultralytics built-in settings for detection/pose, 13 image-only Albumentations effects with chance and strength, validation, worker transform builder, and `/augment/preview`. Effects are checked once before training because Ultralytics only logs and skips a failing Albumentations setup; a missing package fails the run.
+- training.py / worker.py: `augmentation` now accepted for detection/pose (previously classification only), plus `effects` and `augmentation_preset`. Detection/pose effects go to Ultralytics `augmentations` (an empty list also disables Ultralytics' default 1% blur/gray/CLAHE effects); classification uses a ClassificationTrainer subclass that prepends the effects to the training transforms only.
+- augmentation-form.js (new) + index.html/ui.css: Train step 4 with Off/Light/Standard/Strong presets (Custom when edited), built-in grid (or the existing classification fieldset, moved into the step), effect table, and preview grid. The start confirmation and Results run details show the augmentation; export's model-info.json records it.
+- Behavior change: new detection/pose runs default to the Standard level (Ultralytics defaults plus some effects) instead of sending no augmentation settings.
+
+Verification: Python 94 passed; Node 50 passed. Browser check on an isolated server with the Demo project: step 4 presets, Custom detection, effect table and the Strong preview (six captioned variants) on the Parts images; a real 10-epoch GPU detection run with Strong completed and its log lists all 13 effects with the chosen chances; Results shows the augmentation line in English and Japanese; the classification layout and Light preset fill the classification fields. A real 3-epoch GPU classification run with effects (generated class folders, local yolo26n-cls.pt, run from a script through start_training) completed and its training batch shows noise and blur. The brightness/contrast range was reduced after the preview looked too dark at Strong. Not checked: pose training with effects, narrow-screen layout of step 4, and a fresh install through the launcher.
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.
@@ -93,6 +105,7 @@ Verification: Python 85 passed; Node 45 passed. Browser check on an isolated ser
 - Class assignment for imported images and generated crops; class-folder export and preparation; annotation crop export including fixed output size.
 - YOLO training workers, run logs/metrics/checkpoint selection, and importing references to previous runs.
 - Run details (metrics, curves, plots), interactive trained-model inference on dataset splits or other images, and weights/related-file export.
+- Data augmentation presets with Ultralytics position/color settings and Albumentations robustness effects (blur, noise, compression, lighting), with previews.
 - Per-user preferences, single-instance reuse, managed Close, guarded project deletion, and guarded fast-forward startup updates.
 
 ## Verification performed for this handoff
