@@ -157,6 +157,8 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/workflows/tile":
                 body = projects.create_tiled_workflow(data["project"], data["source"], data["name"], data["task"],
                                                       data["width"], data["height"], data["overlap_percent"])
+            elif self.path == "/projects/image-size":
+                body = projects.source_image_size(data["source"])
             elif self.path == "/projects/import":
                 body = projects.import_images(data["project"], data["source"], data.get("tiling"))
             elif self.path == "/settings/load":

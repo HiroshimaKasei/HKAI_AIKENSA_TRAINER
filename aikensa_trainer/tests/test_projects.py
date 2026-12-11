@@ -12,7 +12,7 @@ from aikensa_trainer import processes
 from aikensa_trainer.dataset import export_labelme, original_image
 from aikensa_trainer.labeling import open_image, save_image
 from aikensa_trainer.projects import (create_project, create_tiled_workflow, create_workflow, delete_project,
-                                      import_images, list_projects, list_workflows)
+                                      import_images, list_projects, list_workflows, source_image_size)
 from aikensa_trainer.training import start_training
 
 
@@ -229,6 +229,34 @@ class ProjectTests(unittest.TestCase):
         result = create_tiled_workflow(project, str(images), "smaller", "detect", 8, 10, 0)
         manifest = json.loads((Path(result["path"]) / ".aikensa" / "image-tiles.json").read_text(encoding="utf-8"))
         self.assertEqual({entry["original"] for entry in manifest["tiles"].values()}, groups)
+
+    def test_tile_size_follows_the_largest_upright_image(self):
+        wide = self.source / "nested" / "wide.png"
+        Image.new("RGB", (60, 12)).save(wide)
+        rotated = Image.new("RGB", (16, 30))
+        exif = rotated.getexif()
+        exif[0x0112] = 6  # Stored 16x30, shown 30x16 after EXIF rotation.
+        rotated.save(self.source / "rotated.jpg", exif=exif)
+        (self.source / "broken.png").write_bytes(b"invalid image")
+        self.assertEqual(source_image_size(str(self.source)), {"count": 4, "width": 60, "height": 20})
+        self.assertEqual(source_image_size(str(wide)), {"count": 1, "width": 60, "height": 12})
+        empty = self.root / "empty"
+        empty.mkdir()
+        self.assertEqual(source_image_size(str(empty)), {"count": 0, "width": 0, "height": 0})
+        with self.assertRaises(ValueError):
+            source_image_size(str(self.root / "missing"))
+
+        project = create_project(str(self.root), "project")["project"]
+        result = import_images(project, str(wide.parent), {"width": 1024, "height": 1024, "overlap_percent": 20})
+        self.assertEqual((result["tile_width"], result["tile_height"]), (60, 20))
+        self.assertEqual(result["tile_count"], 2)
+        for image in Path(result["images"]).rglob("*.png"):
+            with Image.open(image) as tile:
+                self.assertEqual(tile.size, (60, 20))
+        single = create_tiled_workflow(project, str(wide), "wide", "detect", 1024, 8, 0)
+        self.assertEqual((single["width"], single["height"], single["tile_count"]), (60, 8, 2))
+        manifest = json.loads((Path(single["path"]) / ".aikensa" / "image-tiles.json").read_text(encoding="utf-8"))
+        self.assertEqual((manifest["width"], manifest["height"]), (60, 8))
 
     def test_failed_tiling_leaves_no_workspace_or_partial_images(self):
         project = create_project(str(self.root), "project")["project"]

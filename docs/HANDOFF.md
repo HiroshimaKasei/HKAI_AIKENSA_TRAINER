@@ -50,6 +50,16 @@ Verification: Python suite 77 passed; Node 30 passed (test_workflow.js, test_tra
 
 The user asked for the Training setup page not to scroll. index.html: compact mode cards, project chooser wrapped in #projectChooser with a new #projectCurrent one-line bar, create/open inputs on one row with their buttons, overview and task cards in a two-column .setup-columns grid, Continue to images moved into the task card. training-plan.js: chooser collapses while a project is open; Switch expands it and hides task cards; opening/creating collapses it again; EN/JA text added. ui.css: compact dashboard rules and tighter top spacing for all pages. New test in test_training_plan.js. Verified in the browser at 1915×910 (the user's window): no page scroll with no project, project open, chooser expanded, Japanese, and Single mode. At 1366×650 the project-open state still scrolls about 120 px. JS 31 passed, Python 77 passed.
 
+## Session 2026-12-11 (later): tile size follows the largest image
+
+The user asked that tile height (and width) in the tiling workflow follow the maximum image size. A tile larger than the image was padded with black. Changes:
+
+- projects.py: `source_image_size(source)` reads image headers (EXIF rotation applied, unreadable files skipped) and returns the largest width and height. `create_tiled_workflow` caps tile width/height at those values, records the effective size in image-tiles.json and returns it; tiled imports report `tile_width`/`tile_height`. Images smaller than the cap are still padded.
+- server.py: new `POST /projects/image-size` (token and Origin checked like every POST).
+- training-plan.js and index.html: when tiling is on, choosing or typing a source folder fetches the largest size, shows it under the fields (EN/JA, `#importTileLimit`), sets the inputs' max, and shows min(value the user typed, largest size). Defaults stay 1024; a value lowered for small images goes back up for a larger folder. Folder browse buttons now fire a `change` event on their field.
+
+Verification: Python 78 passed; Node 33 passed. Browser check on an isolated server (scratch LOCALAPPDATA, disposable Demo project): 1600×600 folder gave 1024×600, typing 2000 height was lowered to 600, a 640×480 folder gave 640×480, returning to 1600×600 gave 1024×600 again, Japanese hint text shown, and a real tiled import produced four 1024×600 tiles with no padding. The Browse dialog path was not exercised (native picker).
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.

@@ -64,6 +64,11 @@ to that workspace's `images` folder, and the training task is fixed to its type.
   project/task (or classification batch), rather than always creating a new
   tiled workspace. Common-source imports return to setup so tasks can be added.
   Recorded original-image identities keep related tiles together during splits.
+  Tile width and height follow the largest image in the source folder: the
+  page shows that size and lowers any larger value to it (for example, a
+  1024 px height becomes 600 px for 1600 × 600 images). Each field remembers
+  the value you entered (1024 px by default), so it goes back up when you
+  choose a folder with larger images.
 
 ### Export annotation crops
 
@@ -153,7 +158,8 @@ and select **Create tiles and annotate**. The new workspace opens on its first
 tile. Tiles start unlabeled and are saved as PNGs at the requested resolution.
 
 Overlap applies in both directions. The last tile can overlap more to cover the
-image edge. Source images smaller than a tile are padded. A manifest records each
+image edge. Tile width and height are capped at the largest source image's
+width and height; images smaller than the tile are padded. A manifest records each
 tile's original image and crop coordinates. When you train from the saved labels,
 tiles from the same original go into the same train, validation, or test split.
 

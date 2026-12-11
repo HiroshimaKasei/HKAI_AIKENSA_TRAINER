@@ -39,7 +39,8 @@ def import_images(project, source, tiling=None, *, _source_label=None):
                 raise ValueError("Choose a folder outside the workspace storage")
         with tiled_import_source(source, tiling) as tiled:
             result = import_images(project, tiled["images"], _source_label=str(Path(source).expanduser().resolve()))
-            result.update(source_count=tiled["source_count"], tile_count=tiled["tile_count"])
+            result.update(source_count=tiled["source_count"], tile_count=tiled["tile_count"],
+                          tile_width=tiled["width"], tile_height=tiled["height"])
             return result
     root = project_root(project)
     if not isinstance(source, str) or not source.strip():

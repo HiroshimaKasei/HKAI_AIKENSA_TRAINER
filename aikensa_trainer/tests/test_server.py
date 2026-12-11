@@ -186,6 +186,11 @@ class ServerTests(unittest.TestCase):
                 shared = json.loads(body)
                 self.assertEqual(shared["image_count"], 1)
                 self.assertTrue((Path(shared["images"]) / "part.png").is_file())
+                status, body = post("/projects/image-size", {"source": str(incoming)}, headers)
+                self.assertEqual(status, 200)
+                self.assertEqual(json.loads(body), {"count": 1, "width": 20, "height": 20})
+                status, body = post("/projects/image-size", {"source": str(Path(temp) / "missing")}, headers)
+                self.assertEqual(status, 400)
                 tiling = {"width": 10, "height": 10, "overlap_percent": 0}
                 status, body = post("/projects/import", {"project": workflow["path"], "source": str(incoming),
                                                          "tiling": tiling}, headers)

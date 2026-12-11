@@ -175,14 +175,8 @@ def _create_workflow(directory, name, task):
     return {"name": name, "task": task, "path": str(workflow), "images": created["images"]}
 
 
-def create_tiled_workflow(project, source, name, task, width, height, overlap_percent):
-    root = project_root(project)
-    if task not in {"detect", "pose"}:
-        raise ValueError("Choose detection or pose for the tiled workspace")
-    if type(width) is not int or type(height) is not int or min(width, height) < 1:
-        raise ValueError("Tile width and height must be positive whole numbers")
-    if (type(overlap_percent) not in {int, float} or not 0 <= overlap_percent < 100):
-        raise ValueError("Overlap must be at least 0% and less than 100%")
+def _tile_inputs(source):
+    """Return the folder that names are relative to and the images a tiling run reads."""
     if not isinstance(source, str) or not source.strip():
         raise ValueError("Choose a supported image file or an existing image folder")
     source = Path(source).expanduser().resolve()
@@ -202,8 +196,46 @@ def create_tiled_workflow(project, source, name, task, width, height, overlap_pe
                           if Path(file).suffix.lower() in IMAGE_SUFFIXES)
     else:
         raise ValueError("Choose a supported image file or an existing image folder")
+    return source, source_folder, inputs
+
+
+def _largest_image_size(inputs):
+    """Largest upright width and height among readable images; headers only, no pixel decoding."""
+    width = height = count = 0
+    for path in inputs:
+        try:
+            with Image.open(path) as image:
+                size = image.size
+                # EXIF orientations 5-8 rotate by 90 degrees, as exif_transpose does when tiling.
+                if image.getexif().get(0x0112) in {5, 6, 7, 8}:
+                    size = size[::-1]
+        except (OSError, ValueError, Image.DecompressionBombError):
+            continue  # Tiling reports unreadable images itself.
+        width, height, count = max(width, size[0]), max(height, size[1]), count + 1
+    return {"count": count, "width": width, "height": height}
+
+
+def source_image_size(source):
+    """Largest image in a tiling source; the UI caps tile width and height at it."""
+    _, _, inputs = _tile_inputs(source)
+    return _largest_image_size(inputs)
+
+
+def create_tiled_workflow(project, source, name, task, width, height, overlap_percent):
+    root = project_root(project)
+    if task not in {"detect", "pose"}:
+        raise ValueError("Choose detection or pose for the tiled workspace")
+    if type(width) is not int or type(height) is not int or min(width, height) < 1:
+        raise ValueError("Tile width and height must be positive whole numbers")
+    if (type(overlap_percent) not in {int, float} or not 0 <= overlap_percent < 100):
+        raise ValueError("Overlap must be at least 0% and less than 100%")
+    source, source_folder, inputs = _tile_inputs(source)
     if not inputs:
         raise ValueError("No supported images found in the selected folder")
+    largest = _largest_image_size(inputs)
+    if largest["count"]:
+        # Tile size follows the largest source image; anything bigger would only be padding.
+        width, height = min(width, largest["width"]), min(height, largest["height"])
     list_workflows(str(root))
     directory = root / "workflows"
     directory.mkdir(exist_ok=True)
@@ -239,7 +271,7 @@ def create_tiled_workflow(project, source, name, task, width, height, overlap_pe
                 raise ValueError("A workspace with this name already exists")
             Path(staged["path"]).rename(destination)
     return {"name": name, "task": task, "path": str(destination), "images": str(destination / "images"),
-            "source_count": len(inputs), "tile_count": len(tiles)}
+            "source_count": len(inputs), "tile_count": len(tiles), "width": width, "height": height}
 
 
 @contextmanager
@@ -265,7 +297,8 @@ def import_images(project, source, tiling=None):
                 raise ValueError("Source and project images folder must not overlap")
         with tiled_import_source(source, tiling) as tiled:
             result = import_images(project, tiled["images"])
-            result.update(source_count=tiled["source_count"], tile_count=tiled["tile_count"])
+            result.update(source_count=tiled["source_count"], tile_count=tiled["tile_count"],
+                          tile_width=tiled["width"], tile_height=tiled["height"])
             return result
     root = project_root(project)
     if not isinstance(source, str) or not source.strip():

@@ -13,7 +13,7 @@ function setup() {
     setAttribute(name, value) {this.attributes[name] = value;},
     focus() {this.focused = true;}
   };
-  const state = {navigateResult: true, canLeave: true, switchResult: true, failure: null};
+  const state = {navigateResult: true, canLeave: true, switchResult: true, failure: null, sizes: {}};
   element("trainSourceMode").value = "labeled";
   element("workflowName").value = "  Inspection  ";
   element("workflowTask").value = "detect";
@@ -32,6 +32,10 @@ function setup() {
     translate() {}, perform: async action => action(), toast: message => calls.toasts.push(message),
     async api(path, data) {
       calls.api.push({path, data});
+      if (path === "/projects/image-size") {
+        if (state.sizes[data.source] instanceof Error) throw state.sizes[data.source];
+        return state.sizes[data.source];
+      }
       if (state.failure) throw state.failure;
       if (path === "/projects/import") return {count: 12};
       if (path === "/classification/import") return {count: 12, id: "tile-batch"};
@@ -236,6 +240,71 @@ test("tiling settings are optional and the import action reflects the selection"
     assert.equal(s.element("importTileEnabled").attributes["aria-expanded"], String(enabled));
     assert.equal(s.element("importImages").textContent, enabled ? "importTiles" : "importImages");
   }
+});
+
+test("tile width and height follow the largest image in the import source", async () => {
+  const s = setup();
+  const width = s.element("importTileWidth"), height = s.element("importTileHeight");
+  s.state.sizes = {
+    "C:\\wide": {count: 3, width: 1600, height: 600},
+    "C:\\large": {count: 2, width: 4000, height: 3000},
+    "C:\\small": {count: 1, width: 800, height: 500},
+    "C:\\empty": {count: 0, width: 0, height: 0},
+    "C:\\missing": Error("Choose an existing folder")
+  };
+  s.element("importSource").value = "C:\\wide";
+  s.element("importTileEnabled").checked = true;
+  await s.element("importTileEnabled").onchange();
+  assert.deepEqual([width.valueAsNumber, height.valueAsNumber, width.max, height.max], [1024, 600, "1600", "600"]);
+  assert.equal(s.element("importTileLimit").textContent, "tileLimit");
+  // Untouched values return to the default when larger images allow it.
+  s.element("importSource").value = "C:\\large";
+  await s.element("importSource").onchange();
+  assert.deepEqual([width.valueAsNumber, height.valueAsNumber], [1024, 1024]);
+  // A typed value is lowered to the largest image and follows it back up, never past what was typed.
+  width.valueAsNumber = 900; width.onchange();
+  s.element("importSource").value = "C:\\small";
+  await s.element("importSource").onchange();
+  assert.deepEqual([width.valueAsNumber, height.valueAsNumber], [800, 500]);
+  width.valueAsNumber = 5000; width.onchange();
+  assert.equal(width.valueAsNumber, 800);
+  s.element("importSource").value = "C:\\large";
+  await s.element("importSource").onchange();
+  assert.deepEqual([width.valueAsNumber, height.valueAsNumber], [4000, 1024]);
+  width.valueAsNumber = 300; width.onchange();
+  s.element("importSource").value = "C:\\wide";
+  await s.element("importSource").onchange();
+  assert.deepEqual([width.valueAsNumber, height.valueAsNumber], [300, 600]);
+  // An empty entry is left for import validation rather than replaced.
+  height.valueAsNumber = NaN; height.onchange();
+  assert.ok(Number.isNaN(height.valueAsNumber));
+  height.valueAsNumber = 1024; height.onchange();
+  for (const [source, message] of [["C:\\empty", "tileLimitNone"], ["C:\\missing", "error: Choose an existing folder"]]) {
+    s.element("importSource").value = source;
+    await s.element("importSource").onchange();
+    assert.equal(s.element("importTileLimit").textContent, message);
+    assert.deepEqual([width.max, height.max, height.valueAsNumber], ["", "", 1024]);
+  }
+  s.element("importTileEnabled").checked = false;
+  const before = s.calls.api.length;
+  await s.element("importTileEnabled").onchange();
+  assert.equal(s.calls.api.length, before);
+  assert.equal(s.element("importTileLimit").textContent, "");
+});
+
+test("a slow image size check never overrides a newer source", async () => {
+  const s = setup();
+  let release;
+  s.state.sizes = {"C:\\slow": new Promise(resolve => { release = resolve; }), "C:\\fast": {count: 1, width: 640, height: 480}};
+  s.element("importTileEnabled").checked = true;
+  s.element("importSource").value = "C:\\slow";
+  const slow = s.element("importSource").onchange();
+  assert.equal(s.element("importTileLimit").textContent, "tileLimitChecking");
+  s.element("importSource").value = "C:\\fast";
+  await s.element("importSource").onchange();
+  release({count: 1, width: 4000, height: 3000});
+  await slow;
+  assert.deepEqual([s.element("importTileWidth").valueAsNumber, s.element("importTileHeight").valueAsNumber], [640, 480]);
 });
 
 test("invalid tile dimensions and overlap do not start an import", async () => {

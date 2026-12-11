@@ -8,6 +8,8 @@ Object.assign(text.en, {
   tileImportHelp: "Import smaller tiles instead of full-size images. Original files stay unchanged.",
   tileImportDetail: "Tiles are saved in this project or task. Tiles from the same original stay together when splitting training and validation data.",
   importTiles: "Tile and import images", importingImages: "Importing images…", invalidImportTiles: "Enter positive whole numbers for tile width and height, and an overlap from 0 to less than 100%.",
+  tileLimit: "Largest image: {width} × {height} px. Tile width and height follow it and cannot be larger.",
+  tileLimitChecking: "Checking image sizes…", tileLimitNone: "No readable images found in this folder.",
   stepProject: "Training setup", trainingApproach: "TRAINING WORKFLOW",
   multiTitle: "Multi AI training", singleTitle: "Single AI training",
   multiDescription: "One source dataset. Multiple models in one project.",
@@ -37,6 +39,8 @@ Object.assign(text.ja, {
   tileImportHelp: "画像全体の代わりに、小さなタイルとして取り込みます。元のファイルは変更しません。",
   tileImportDetail: "現在のプロジェクトまたはタスクに保存します。同じ元画像のタイルは、学習用・検証用の分割時に同じグループに保持します。",
   importTiles: "分割して画像を取り込む", importingImages: "画像を取り込み中…", invalidImportTiles: "幅と高さは正の整数、重なりは 0% 以上 100% 未満で指定してください。",
+  tileLimit: "最大の画像: {width} × {height} px。タイルの幅と高さはこのサイズに合わせ、これを超えることはできません。",
+  tileLimitChecking: "画像サイズを確認中…", tileLimitNone: "このフォルダーに読み込める画像がありません。",
   stepProject: "学習のセットアップ", trainingApproach: "学習ワークフロー",
   multiTitle: "マルチ AI 学習", singleTitle: "シングル AI 学習",
   multiDescription: "1 つの元データから、複数のモデルを学習します。",
@@ -91,8 +95,44 @@ Object.assign(text.ja, {
     $("importTileEnabled").setAttribute("aria-expanded", String(!!tiled));
     $("importTileEnabled").disabled = scopeBusy;
     $("importImages").textContent = t(tiled ? "importTiles" : "importImages");
+    renderTileLimit();
   }
-  $("importTileEnabled").onchange = renderImport;
+  // Tile width and height follow the largest image in the import source: a tile larger than
+  // every image would only be padding. Each field shows min(requested, largest), where requested is
+  // the last value the user typed (1024 by default), so it follows the size back up for larger images.
+  const tileFields = [["Width", "width"], ["Height", "height"]];
+  const tileRequested = {Width: 1024, Height: 1024};
+  let tileLimit = null, tileLimitRequest = 0;
+  function renderTileLimit() {
+    const limit = tileLimit;
+    $("importTileLimit").textContent = !limit ? "" : limit.checking ? t("tileLimitChecking")
+      : limit.error ? `${t("error")}: ${limit.error}` : !limit.count ? t("tileLimitNone")
+      : t("tileLimit").replace("{width}", limit.width).replace("{height}", limit.height);
+  }
+  function applyTileLimit() {
+    for (const [field, key] of tileFields) {
+      const input = $("importTile" + field), wanted = tileRequested[field];
+      const max = tileLimit && tileLimit.count ? tileLimit[key] : 0;
+      input.max = max ? String(max) : "";
+      // An empty or invalid entry is left for the import validation to report.
+      if (Number.isFinite(wanted)) input.valueAsNumber = max ? Math.min(wanted, max) : wanted;
+    }
+    renderTileLimit();
+  }
+  async function refreshTileLimit() {
+    const source = $("importSource").value.trim(), request = ++tileLimitRequest;
+    if (!$("importTileEnabled").checked || !source) { tileLimit = null; applyTileLimit(); return; }
+    tileLimit = {checking: true}; renderTileLimit();
+    let limit;
+    try { limit = await api("/projects/image-size", {source}); } catch (error) { limit = {error: error.message}; }
+    if (request !== tileLimitRequest) return;  // A newer source or toggle replaced this check.
+    tileLimit = limit; applyTileLimit();
+  }
+  for (const [field] of tileFields) $("importTile" + field).onchange = () => {
+    tileRequested[field] = $("importTile" + field).valueAsNumber; applyTileLimit();
+  };
+  $("importSource").onchange = refreshTileLimit;
+  $("importTileEnabled").onchange = () => { renderImport(); return refreshTileLimit(); };
   for (const action of ["Create", "Open"]) $("choose" + action + "Project").onclick = () => {
     for (const choice of ["Create", "Open"]) {
       $("choose" + choice + "Project").setAttribute("aria-pressed", String(choice === action));
