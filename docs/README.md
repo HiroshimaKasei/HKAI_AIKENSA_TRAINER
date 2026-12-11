@@ -187,7 +187,12 @@ and effects, and **Export…** records them in model-info.json.
 
 ### Review a run and try the trained model
 
-In **Results**, select **View results** on a run:
+In **Results**, select **View results** on a run. The button is also shown
+while a run is still training: the details then update in place every 30
+seconds while Results is visible (a **Live** line shows the epoch and the last
+update time, with **Refresh now**). Your chart, plot, export and Try-the-model
+choices stay as they are. When the run finishes, the details update once more
+and live updates stop.
 
 - **Metrics:** final-epoch validation metrics as cards (Precision, Recall,
   mAP50, mAP50-95; Pose mAP for pose; Top-1/Top-5 accuracy for

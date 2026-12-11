@@ -95,6 +95,12 @@ The user asked for a data augmentation workflow with blurring, noise and other e
 
 Verification: Python 94 passed; Node 50 passed. Browser check on an isolated server with the Demo project: step 4 presets, Custom detection, effect table and the Strong preview (six captioned variants) on the Parts images; a real 10-epoch GPU detection run with Strong completed and its log lists all 13 effects with the chosen chances; Results shows the augmentation line in English and Japanese; the classification layout and Light preset fill the classification fields. A real 3-epoch GPU classification run with effects (generated class folders, local yolo26n-cls.pt, run from a script through start_training) completed and its training batch shows noise and blur. The brightness/contrast range was reduced after the preview looked too dark at Strong. Not checked: pose training with effects, narrow-screen layout of step 4, and a fresh install through the launcher.
 
+## Session 2026-12-11 (later): live run details
+
+The user asked that View results update about every 30 seconds while a run is training, and stop once it finishes. run-results.js now refreshes the open run detail in place every 30 s while the run is starting/preparing/running, Results is visible and the browser tab is not hidden. It keeps the chart column, plot, export panel and the Try-the-model section (moved over unchanged), and shows a Live line with epoch progress, last update time and Refresh now. A status change seen by the Results table (10 s) triggers one in-place refresh instead of the previous full reopen; then the timer stops and "Training finished" is shown. View results is now offered for active runs before the first metrics exist.
+
+Verification: Node 51 passed (new isLive/progress test); Python 94 passed. Browser check on an isolated server: a 40-epoch CPU detection run opened from Results before the first epoch; updates arrived at 30 s intervals (epoch 14, then 35 of 40) with the chosen loss chart kept; on completion the details updated once, showed "Training finished", and no /runs/detail requests were made in the following 33 s. Updates pause while the browser pane/tab is hidden, by design.
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.

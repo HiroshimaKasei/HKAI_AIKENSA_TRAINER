@@ -41,7 +41,10 @@ var runResultsText = {
     exportHelp: "Copies best.pt with args.yaml, model-info.json (classes, settings, final metrics) and a README into a new folder. Nothing in the destination is overwritten.",
     exportFolder: "Export to folder", exportLast: "Include last.pt", exportPlots: "Include results.csv and plots",
     exportRun: "Export", exportDone: "Exported {count} files to {path}", exportNeedFolder: "Choose a folder to export into.",
-    useWeightsDetail: "Use weights"
+    useWeightsDetail: "Use weights",
+    liveStatus: "Live · {status}{progress} · updates every {seconds} s · last update {time}",
+    liveProgress: " · epoch {epoch} of {epochs}", liveRefreshNow: "Refresh now",
+    liveFinished: "Training finished · final results shown"
   },
   ja: {
     runDetails: "結果を見る", runDetailTitle: "実行 {id}", closeDetail: "閉じる",
@@ -82,7 +85,10 @@ var runResultsText = {
     exportHelp: "best.pt と args.yaml、model-info.json（クラス・設定・最終指標）、README を新しいフォルダーにコピーします。出力先の既存ファイルは上書きしません。",
     exportFolder: "出力先フォルダー", exportLast: "last.pt も含める", exportPlots: "results.csv と図を含める",
     exportRun: "エクスポート", exportDone: "{count} 個のファイルを {path} に出力しました", exportNeedFolder: "出力先フォルダーを選択してください。",
-    useWeightsDetail: "この重みを使う"
+    useWeightsDetail: "この重みを使う",
+    liveStatus: "ライブ · {status}{progress} · {seconds} 秒ごとに更新 · 最終更新 {time}",
+    liveProgress: " · エポック {epoch} / {epochs}", liveRefreshNow: "今すぐ更新",
+    liveFinished: "学習が完了しました · 最終結果を表示しています"
   }
 };
 
@@ -206,7 +212,21 @@ var runResultsLogic = (() => {
     });
   }
 
-  return {fill, headline, chartColumns, series, visibleBoxes, iou, match, itemStatus, summarize, filterItems, HEADLINE};
+  const LIVE_STATUSES = new Set(["starting", "preparing", "running"]);
+  /** Whether an open run detail should keep refreshing. */
+  const isLive = status => LIVE_STATUSES.has(status);
+  /** Epochs finished so far (rows in results.csv) and the planned total. */
+  function progress(history, epochs) {
+    const rows = history && Array.isArray(history.rows) ? history.rows : [];
+    const column = history && Array.isArray(history.columns) ? history.columns.indexOf("epoch") : -1;
+    const last = rows.length ? rows[rows.length - 1] : null;
+    const epoch = last && column >= 0 && Number.isFinite(Number(last[column])) ? Number(last[column]) : rows.length;
+    const total = Number(epochs);
+    return {epoch, epochs: Number.isFinite(total) && total > 0 ? total : null};
+  }
+
+  return {fill, headline, chartColumns, series, visibleBoxes, iou, match, itemStatus, summarize, filterItems, HEADLINE,
+    isLive, progress, LIVE_SECONDS: 30};
 })();
 
 if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
@@ -218,7 +238,8 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
   const view = {detail: null, project: null, plot: null, plotCache: new Map(), chart: null,
     source: "val", path: "", job: null, items: [], classes: [], index: 0, threshold: 0.25, truth: true,
     filter: "all", poll: null, images: new Map(), statuses: new Map(), message: "", messageError: false,
-    exportOpen: false, exportPath: "", exportLast: false, exportPlots: true, exportMessage: ""};
+    exportOpen: false, exportPath: "", exportLast: false, exportPlots: true, exportMessage: "",
+    live: null, liveUpdated: null, liveBusy: false, liveFinished: false};
 
   function el(tag, props = {}, ...children) {
     const node = document.createElement(tag);
@@ -252,13 +273,70 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     const sources = detail.sources || {};
     view.source = ["val", "test", "train"].find(key => sources[key]) || "folder";
     view.device = typeof gpu !== "undefined" && gpu && gpu.available ? "0" : "cpu";
+    view.liveUpdated = new Date(); view.liveFinished = false;
     render();
     panel().scrollIntoView({behavior: "smooth", block: "start"});
     if (detail.plots.length) showPlot(detail.plots[0]);
+    updateLive();
+  }
+
+  // ---- Live refresh while the open run is still training ----
+  function updateLive() {
+    const live = view.detail && L.isLive(view.detail.run.status);
+    if (live && !view.live) view.live = setInterval(() => refreshDetail(), L.LIVE_SECONDS * 1000);
+    if (!live && view.live) { clearInterval(view.live); view.live = null; }
+  }
+
+  /** Reload the open run in place, keeping the chart, plot, export and Try-the-model state. */
+  async function refreshDetail(force = false) {
+    const detail = view.detail;
+    if (!detail || view.liveBusy) return;
+    const visible = !$("results").classList.contains("hidden") && !document.hidden;
+    if (!force && (!visible || !L.isLive(detail.run.status) || scopeBusy)) return;
+    view.liveBusy = true;
+    try {
+      const next = await api("/runs/detail", {project: view.project, run: detail.run.id});
+      if (view.detail !== detail) return;
+      const finished = L.isLive(detail.run.status) && !L.isLive(next.run.status);
+      const keepTry = Boolean(detail.run.best) === Boolean(next.run.best) ? panel().querySelector(".try-model") : null;
+      const oldPlot = $("runPlot") ? [...$("runPlot").childNodes] : [];
+      const focused = document.activeElement && panel().contains(document.activeElement) ? document.activeElement.id : null;
+      // Keep the inference list from the open job; the rest comes from the new detail.
+      view.detail = {...next, inference: next.inference || detail.inference};
+      view.liveUpdated = new Date();
+      view.liveFinished = view.liveFinished || finished;
+      view.plotCache.clear();
+      render();
+      const newTry = panel().querySelector(".try-model");
+      if (keepTry && newTry) newTry.replaceWith(keepTry);
+      if (oldPlot.length && $("runPlot")) $("runPlot").replaceChildren(...oldPlot);
+      const plots = view.detail.plots;
+      if (plots.length) showPlot(plots.includes(view.plot) ? view.plot : plots[0]);
+      if (focused && $(focused)) $(focused).focus();
+      updateLive();
+    } catch (error) {
+      if ($("runLive")) $("runLive").textContent = `${t("error")}: ${error.message}`;
+    } finally { view.liveBusy = false; }
+  }
+
+  function liveLine(run, history) {
+    if (L.isLive(run.status)) {
+      const step = L.progress(history, run.epochs);
+      const status = window.trainingForm ? window.trainingForm.statusLabel(run.status) : run.status;
+      const time = view.liveUpdated ? view.liveUpdated.toLocaleTimeString() : "—";
+      return el("p", {class: "small run-live", id: "runLive", role: "status"},
+        el("span", {class: "run-live-dot", "aria-hidden": "true"}),
+        el("span", {text: fill(t("liveStatus"), {status, seconds: L.LIVE_SECONDS, time,
+          progress: step.epoch && step.epochs ? fill(t("liveProgress"), step) : ""})}),
+        el("button", {class: "btn link", type: "button", text: t("liveRefreshNow"), onclick: () => perform(() => refreshDetail(true))}));
+    }
+    return view.liveFinished ? el("p", {class: "small run-live done", id: "runLive", role: "status", text: t("liveFinished")}) : null;
   }
 
   function closeRun() {
     stopPolling();
+    if (view.live) { clearInterval(view.live); view.live = null; }
+    view.liveFinished = false;
     view.detail = null;
     panel().classList.add("hidden");
     panel().replaceChildren();
@@ -279,7 +357,8 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
           el("p", {class: "small", text: fill(t("runDetailMeta"), {task: t(run.task || "—"), model: String(run.model || "—").split(/[\\/]/).pop(),
             epochs: run.epochs ?? "—", device: run.device === "0" ? t("deviceGpu") : run.device === "cpu" ? t("deviceCpu") : (run.device || "—")})}),
           window.augmentationForm && window.augmentationForm.describeRun(run)
-            ? el("p", {class: "small run-augmentation", text: t("augRunLabel").replace("{value}", window.augmentationForm.describeRun(run))}) : null),
+            ? el("p", {class: "small run-augmentation", text: t("augRunLabel").replace("{value}", window.augmentationForm.describeRun(run))}) : null,
+          liveLine(run, history)),
         el("div", {class: "run-detail-actions"},
           run.best ? el("button", {class: "btn", type: "button", text: t("useWeightsDetail"), title: run.best, onclick: () => {
             for (const id of ["trainModel", "cropModel", "autoModel"]) $(id).value = run.best;
@@ -682,7 +761,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     const rows = $("runsBody").children;
     runs.forEach((run, index) => {
       const row = rows[index];
-      if (row && (run.best || run.metrics)) {
+      if (row && (run.best || run.metrics || L.isLive(run.status))) {
         const button = el("button", {class: "btn primary", type: "button", text: t("runDetails"), onclick: () => perform(() => openRun(run.id))});
         row.lastElementChild.prepend(button);
       }
@@ -695,7 +774,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     });
     if (view.detail) {
       const current = runs.find(run => run.id === view.detail.run.id);
-      if (current && current.status !== view.detail.run.status) perform(() => openRun(current.id));
+      if (current && current.status !== view.detail.run.status) perform(() => refreshDetail(true));
     }
   };
   // Runs keep training while the user works elsewhere; check now and then so completion is noticed.

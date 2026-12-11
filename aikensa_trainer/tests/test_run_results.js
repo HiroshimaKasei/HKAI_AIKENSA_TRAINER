@@ -75,3 +75,13 @@ test("English and Japanese text have the same keys", () => {
   assert.deepEqual(Object.keys(runResultsText.en).sort(), Object.keys(runResultsText.ja).sort());
   assert.equal(L.fill("{a} and {b}", {a: 1}), "1 and {b}");
 });
+
+test("live refresh runs only for active runs and reports epoch progress", () => {
+  assert.deepEqual(["starting", "preparing", "running", "completed", "failed", undefined].map(L.isLive),
+    [true, true, true, false, false, false]);
+  assert.equal(L.LIVE_SECONDS, 30);
+  assert.deepEqual(L.progress(history, 50), {epoch: 3, epochs: 50});
+  assert.deepEqual(L.progress({columns: [], rows: []}, "10"), {epoch: 0, epochs: 10});
+  assert.deepEqual(L.progress(null, undefined), {epoch: 0, epochs: null});
+  assert.deepEqual(L.progress({columns: ["x"], rows: [[1], [2]]}, 5), {epoch: 2, epochs: 5});
+});
