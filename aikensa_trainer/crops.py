@@ -17,6 +17,7 @@ from aikensa_trainer import processes
 from PIL import Image, ImageOps
 
 from aikensa_trainer.training import gpu_status, project_root
+from aikensa_trainer.worker import replace_file
 
 ASSIGN_LOCK = threading.Lock()
 
@@ -74,7 +75,7 @@ def start_crops(data):
     (directory / "batch.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
     try:
         with (directory / "worker.log").open("w", encoding="utf-8") as log:
-            processes.start_process([sys.executable, "-m", "aikensa_trainer.crop_worker", str(directory)],
+            process = processes.start_process([sys.executable, "-m", "aikensa_trainer.crop_worker", str(directory)],
                                     job_path=directory / "batch.json",
                                     cwd=str(Path(__file__).resolve().parent.parent), stdout=log,
                                     stderr=subprocess.STDOUT, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -83,6 +84,7 @@ def start_crops(data):
         job["error"] = str(exc)
         (directory / "batch.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
         raise
+    threading.Thread(target=processes.watch_job, args=(process, directory / "batch.json"), daemon=True).start()
     return {"id": batch}
 
 
@@ -142,7 +144,7 @@ def assign(project, batch, item, label):
         data["items"][item]["label"] = label
         temporary = path / "batch.tmp"
         temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        temporary.replace(path / "batch.json")
+        replace_file(temporary, path / "batch.json")
 
 
 def export_classification(project, batch, destination):

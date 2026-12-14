@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from aikensa_trainer.dataset import IMAGE_SUFFIXES
+from aikensa_trainer.dataset import IMAGE_SUFFIXES, original_image
 from aikensa_trainer.worker import local_yolo_settings, write_job
 
 
@@ -16,6 +16,7 @@ def main(directory):
     directory = Path(directory)
     path = directory / "batch.json"
     job = json.loads(path.read_text(encoding="utf-8"))
+    tile_manifests = {}
     try:
         local_yolo_settings(directory)
         from ultralytics import YOLO
@@ -64,8 +65,9 @@ def main(directory):
                         continue
                     name = f"crop_{len(job['items']):08d}.png"
                     image.crop((x1, y1, x2, y2)).save(directory / name)
-                    job["items"].append({"file": name, "source": str(image_path),
-                                         "box": [x1, y1, x2, y2], "label": None})
+                    # Group by the original image so crops from overlapping tiles share one split.
+                    job["items"].append({"file": name, "source": str(original_image(Path(image_path), tile_manifests)),
+                                         "image": str(image_path), "box": [x1, y1, x2, y2], "label": None})
         job["status"] = "completed"
     except Exception as exc:
         job["status"] = "failed"

@@ -155,7 +155,7 @@ class ServerTests(unittest.TestCase):
                 self.assertEqual(json.loads(body), {"images": 1, "classes": ["item"]})
                 model = Path(temp) / "model.pt"
                 model.write_bytes(b"test")
-                with patch("aikensa_trainer.autolabel.subprocess.Popen", return_value=Mock(pid=1)):
+                with patch("aikensa_trainer.processes.watch_job"), patch("aikensa_trainer.autolabel.subprocess.Popen", return_value=Mock(pid=1)):
                     status, body = post("/labels/predict", {"project": temp, "image": str(image), "model": str(model),
                                                             "mode": "detect", "device": "cpu", "confidence": ".25"}, headers)
                 self.assertEqual(status, 200)

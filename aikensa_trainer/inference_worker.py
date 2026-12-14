@@ -13,7 +13,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from aikensa_trainer.worker import local_yolo_settings, write_job
+from aikensa_trainer.worker import local_yolo_settings, replace_file, write_job
 
 
 def _round(values, digits=1):
@@ -72,7 +72,7 @@ def ground_truth(source, task, width, height, keypoint_dims=3):
 def write_results(directory, items):
     temporary = directory / "results.tmp"
     temporary.write_text(json.dumps(items), encoding="utf-8")
-    os.replace(temporary, directory / "results.json")
+    replace_file(temporary, directory / "results.json")
 
 
 def main(job_dir):

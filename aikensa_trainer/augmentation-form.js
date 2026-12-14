@@ -308,7 +308,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
       el("h3", {text: t("augPreview")}), el("p", {class: "small", text: t("augPreviewHelp")}),
       el("div", {class: "row"},
         el("div", {}, el("label", {for: "augPreviewPath", text: t("augPreviewPath")}), pathInput),
-        el("button", {class: "btn", type: "button", text: t("augPreviewBrowseImage"), onclick: () => browse("image")}),
+        el("button", {class: "btn", type: "button", text: t("augPreviewBrowseImage"), onclick: () => browse("file")}),
         el("button", {class: "btn", type: "button", text: t("augPreviewBrowseFolder"), onclick: () => browse("folder")})),
       el("div", {class: "aug-preview-actions"},
         el("button", {class: "btn primary", type: "button", id: "augPreviewRun", text: t("augPreviewRun"), onclick: () => perform(runPreview)}),

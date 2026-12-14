@@ -110,6 +110,20 @@ Batch auto-labeling, SAHI auto-labeling, per-run training cancellation/resume, s
 robust dataset versioning are not implemented. The two-line pose convention does not
 enforce that exactly two instances occur in each image.
 
+Known limitations found in the 2026-12-15 code review and not yet fixed:
+
+- The GPU status check (`training.gpu_status`) calls torch in the browser
+  server process, which then keeps a CUDA context (a few hundred MB of VRAM)
+  for as long as the app runs. Training workers have correspondingly less
+  memory on small GPUs.
+- Split grouping maps tiles to their original image through the tile manifest.
+  If one workspace holds both an original image and tiles made from it, the
+  two can still land in different splits. Keep originals and their tiles in
+  separate workspaces.
+
+Anomaly detection (anomalib) was evaluated on 2026-12-15 and removed at the
+user's request; the app stays YOLO-only for now.
+
 The app is an early local tool, not a validated production training system.
 Ultralytics' license and pretrained-model license must be reviewed before
 commercial deployment.

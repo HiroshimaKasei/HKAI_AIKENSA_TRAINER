@@ -1,6 +1,6 @@
 # Future-agent handoff
 
-Snapshot date: **2026-12-11 (Asia/Tokyo)**.
+Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-15.
 
 ## User intent and current status
 
@@ -107,6 +107,31 @@ The user reported the Try-the-model image list could not be selected and asked f
 
 Verification: Node 52 passed (new zoom/pan test); Python 94 passed. Browser check on an isolated server with earlier Demo/Parts weights: a real mouse click on a list item selected it with no console errors; ↓ moved to the next image; wheel zoom to 212% around the cursor without scrolling the page; drag panned; double-click returned to 100%; + key 150%, 0 key 100%; choosing another image reset 225% to 100%. Not checked: touch/trackpad pinch gestures and a very large real image.
 
+## Session 2026-12-15: YOLO robustness fixes, one-click theme/language, 1920×1080 layout
+
+The user asked to make the workflow as smooth as possible, add one-click dark/light and English/Japanese switching, target 1920×1080 PCs, review the implementation, and update the documentation. They also asked for simpler anomaly detection with the latest anomalib; that work was started, then stopped and fully reverted at the user's request ("Keep this YOLO for now"). anomalib and the ~50 packages it added were uninstalled from .aikensa-venv-cpython (`pip check` clean; ultralytics, albumentations, sahi and CUDA still load). requirements.txt was never changed.
+
+Fixes kept from the code review:
+
+- Dead workers: training, crop and prediction jobs now start a `processes.watch_job` thread, so a worker that exits early (e.g. console closed) marks the job failed with a pointer to worker.log instead of leaving it "running" forever. Tests that fake Popen patch watch_job.
+- Windows file contention: `worker.replace_file` retries `os.replace` for up to ~2 s; used for job.json, batch.json and inference results.json.
+- Crop split leakage: crop_worker records the original image (through the tile manifest) as each crop's source, plus the tile path as `image`, so crops from overlapping tiles share one split.
+- Augmentation preview "Browse image…" called `browse("image")`, which the server rejects; now `browse("file")`.
+- Server: oversized images (Pillow DecompressionBombError) return HTTP 400 with the error message; any other unexpected exception is logged and returned as HTTP 500 JSON instead of dropping the connection. `/runs/export` joined PROJECT_WRITES so it cannot overlap project deletion.
+- Imported runs copy imgsz/epochs/batch from args.yaml, so Try the model uses the trained image size.
+- Effects preset Off no longer imports albumentations (empty effects still disable Ultralytics' default blur for detection/pose).
+
+UI changes:
+
+- Header: the theme button uses SVG sun/moon icons with a translated tooltip ("Switch to dark/light mode"); the 日本語 / EN buttons have tooltips and hover states. Both apply on every page in one click and persist to settings. A saved light theme is applied by an inline script before first paint (no dark flash on reload).
+- Light theme: tinted page background (#f3f5f7) with white cards, and readable light variants for badges, success text, chart line, try-model highlights, live indicator and notices.
+- Layout: content width raised from 1280 px to 1600 px (`--content-max`), wider gutters at ≥1700 px, and a wider labeling image list (250 px) and inspector (320 px) so typical file names stay on one line.
+- Static files are sent with `Cache-Control: no-cache`.
+
+Verification: Python 94 passed; Node 52 passed. Browser check on an isolated server (scratch LOCALAPPDATA, Demo project) at an emulated 1920 × 950 viewport: Training setup, Images, Train (all four steps), Results and the labeling editor in light and dark, English and Japanese; one click switched each; the light theme persisted across a reload with no flash. Not checked: the robustness fixes with a real training run or a killed worker, Results run details and Try the model in light mode with real runs, the classification review page, and real hardware at 1920 × 1080 (the browser pane scaled the emulated viewport).
+
+Not fixed (recorded in DECISIONS.md): the server process keeps a CUDA context after the GPU status check; an original and its tiles in the same workspace can still be split apart.
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.
@@ -118,6 +143,7 @@ Verification: Node 52 passed (new zoom/pan test); Python 94 passed. Browser chec
 - YOLO training workers, run logs/metrics/checkpoint selection, and importing references to previous runs.
 - Run details (metrics, curves, plots), interactive trained-model inference on dataset splits or other images, and weights/related-file export.
 - Data augmentation presets with Ultralytics position/color settings and Albumentations robustness effects (blur, noise, compression, lighting), with previews.
+- One-click English/Japanese and dark/light switching from the header, saved per user; layout tuned for 1920 × 1080.
 - Per-user preferences, single-instance reuse, managed Close, guarded project deletion, and guarded fast-forward startup updates.
 
 ## Verification performed for this handoff
@@ -147,4 +173,4 @@ The tool's PowerShell launch failed with “Your Windows doesn't fully support C
 
 ## Future considerations, only if requested
 
-See DECISIONS.md for unsupported features. Potential follow-up checks include a fresh-install smoke test, a real small GPU training/inference run, EN/JA and light/dark visual review, and favicon/shortcut consistency. Batch auto-labeling, SAHI auto-labeling, per-run cancellation/resume, segmentation training, and robust dataset versioning remain outside the implemented feature set. App Close does stop all managed workers; it is distinct from a per-run cancel/resume feature.
+See DECISIONS.md for unsupported features. Potential follow-up checks include a fresh-install smoke test, a real small GPU training/inference run, light-mode review of Results with real runs, and favicon/shortcut consistency. Batch auto-labeling, SAHI auto-labeling, per-run cancellation/resume, segmentation training, and robust dataset versioning remain outside the implemented feature set. App Close does stop all managed workers; it is distinct from a per-run cancel/resume feature.

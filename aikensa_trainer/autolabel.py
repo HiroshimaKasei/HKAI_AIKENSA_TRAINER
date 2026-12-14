@@ -144,8 +144,7 @@ def _launch(root, job, *, images=None):
         job["error"] = str(exc)
         write_job(path, job)
         raise
-    if images is not None:
-        threading.Thread(target=processes.watch_job, args=(process, path), daemon=True).start()
+    threading.Thread(target=processes.watch_job, args=(process, path), daemon=True).start()
     return {"id": job_id}
 
 

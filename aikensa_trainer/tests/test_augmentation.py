@@ -115,7 +115,7 @@ class AlbumentationsTests(unittest.TestCase):
                 "labeled": {"source": str(self.root), "classes": "item", "keypoints": 1, "train_percent": 60,
                             "val_percent": 20, "test_percent": 20, "tile_size": "", "overlap": .2}}
         with patch("aikensa_trainer.training.gpu_status", return_value={"available": False}), \
-                patch("aikensa_trainer.training.subprocess.Popen", return_value=Mock(pid=123)):
+                patch("aikensa_trainer.processes.watch_job"), patch("aikensa_trainer.training.subprocess.Popen", return_value=Mock(pid=123)):
             result = start_training(data)
         run_dir = self.root / ".aikensa" / "runs" / result["id"]
         job = json.loads((run_dir / "job.json").read_text())

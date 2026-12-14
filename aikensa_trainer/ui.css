@@ -4,6 +4,8 @@
   --font-code: "Cascadia Code", Consolas, "Yu Gothic UI", monospace;
   --surface-accent: #343a3e;
   --control-border: #555;
+  /* Full HD (1920x1080) is the main target: content uses the width beside the 256 px sidebar. */
+  --content-max: 1600px;
 }
 body {
   font-family: var(--font-ui);
@@ -45,11 +47,11 @@ aside .project-list { margin-top: 12px; }
 .project-list button small { font-size: 11px; font-weight: 400; }
 .project-entry .project-delete { padding: 7px; }
 main { padding: 28px 32px 48px; }
-main > section:not(#labeling) { max-width: 1280px; margin-inline: auto; }
-.workflow-steps { max-width: 1280px; margin-inline: auto; margin-bottom: 12px; gap: 6px; }
+main > section:not(#labeling) { max-width: var(--content-max); margin-inline: auto; }
+.workflow-steps { max-width: var(--content-max); margin-inline: auto; margin-bottom: 12px; gap: 6px; }
 .workflow-steps button { min-height: 48px; font-size: 13px; font-weight: 500; border-radius: 8px; }
 .workflow-steps button.active { font-weight: 600; }
-#workflowHint { max-width: 1280px; margin: 0 auto 28px; padding-inline: 2px; font-size: 12px; }
+#workflowHint { max-width: var(--content-max); margin: 0 auto 28px; padding-inline: 2px; font-size: 12px; }
 .grid { gap: 18px; }
 .card { border-radius: 10px; padding: 22px; margin-bottom: 18px; }
 .card > p:first-child { margin-top: 0; }
@@ -440,4 +442,37 @@ main { padding-top:20px; }
 #tryCanvas.zoomed{cursor:grab}
 #tryCanvas.zoomed.dragging{cursor:grabbing}
 .try-item:focus-visible{outline:2px solid #4cc9f0;outline-offset:-2px}
+
+/* One-click header toggles: theme icon button and the EN / 日本語 switch. */
+header .theme { display:inline-grid; place-items:center; padding:0; }
+header .theme .app-icon { width:18px; height:18px; }
+header .theme:hover, header .lang:not(.active):hover { border-color:var(--blue); color:var(--text); }
+header .lang:not(.active):hover { background:var(--surface-accent); }
+header .lang { min-width:44px; font-weight:600; }
+
+/* Light theme: a soft page tint keeps white cards distinct, and accents keep readable contrast on white. */
+body.light { --bg:#f3f5f7; --panel:#fff; --border:#d5dce2; --muted:#5f6f7e; }
+body.light header { background:#fff; }
+body.light .badge { background:#e3f0e7; color:#1f6b33; }
+body.light .success { color:#1f8a3d; }
+body.light header .pill::before { background:#18a93c; }
+body.light .crop-img, body.light .class-item img { background:#e9edf1; }
+body.light .chart-line { stroke:#1f7fa8; } body.light .chart-marker { fill:#1f7fa8; }
+body.light .legend-pred::before { border-top-color:#1f7fa8; }
+body.light .try-bar-fill { background:#1f7fa8; }
+body.light .try-item.active { background:#dff0f7; outline-color:#5aa9c8; }
+body.light .aug-effect.on { background:#e6f3f8; }
+body.light .run-live, body.light .run-live.done { color:#0f7a5c; }
+body.light .run-live-dot { background:#0f9a72; }
+body.light .notice { border-left-color:#b9822a; }
+body.light .card { box-shadow:0 1px 2px #1b2b3a0d; }
+
+/* Wide screens: give full-HD and larger displays roomier side gutters without stretching forms. */
+@media (min-width:1700px) {
+  main { padding-inline:40px; }
+  .project-action-panel > input, .project-action-panel > .row { max-width:900px; }
+  /* Labeling: a wider image list keeps typical file names on one line; the inspector gets a little more room. */
+  .label-workspace { grid-template-columns:250px minmax(0,1fr) 320px; }
+  #labeling.explorer-collapsed .label-workspace { grid-template-columns:minmax(0,1fr) 320px; }
+}
 

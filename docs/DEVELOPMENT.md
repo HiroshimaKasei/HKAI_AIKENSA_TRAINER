@@ -25,13 +25,13 @@ The launcher installs torch/torchvision from the CUDA 12.8 wheel index when requ
 node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js aikensa_trainer/tests/test_run_results.js aikensa_trainer/tests/test_augmentation_form.js
 ~~~
 
-The Python suite covers project/storage behavior, annotation and crop export, dataset preparation, training configuration, model assistance, settings, and HTTP boundaries. Some error-path tests deliberately print tracebacks and HTTP failures; use the suite summary and exit code to assess success. Node tests use the built-in test runner and require no npm installation. Latest baseline: 94 Python and 52 JavaScript tests passed on 2026-12-11 after the Try-the-model list fix and image zoom; see HANDOFF.md for scope.
+The Python suite covers project/storage behavior, annotation and crop export, dataset preparation, training configuration, model assistance, settings, and HTTP boundaries. Some error-path tests deliberately print tracebacks and HTTP failures; use the suite summary and exit code to assess success. Node tests use the built-in test runner and require no npm installation. Latest baseline: 94 Python and 52 JavaScript tests passed on 2026-12-15 after the YOLO robustness fixes and the theme/language/1920×1080 layout work; see HANDOFF.md for scope.
 
 ## Manual checks for future changes
 
 Use disposable input copies and a disposable project. Verify only the flows affected by the change:
 
-1. Launch/reopen a single instance; check language and theme changes.
+1. Launch/reopen a single instance; check language and theme changes (one click each, applied on every page, kept after reload) at 1920 × 1080 and at a narrower window size.
 2. Create/open a project, import images, optionally tile, and create a named task. Confirm sources are unchanged.
 3. Draw/save/reopen labels; verify unsaved-change prompts and save-and-next behavior.
 4. For classification, assign images/crops, export class folders, and prepare a dataset with enough original sources per class.

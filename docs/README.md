@@ -150,7 +150,9 @@ folders are not migrated.
    sets a run's best.pt as the starting point for training, crop generation and
    label suggestions. Compare runs using the same dataset and split.
    When a run finishes, a notice appears (also while you stay on Train) and
-   Results opens its details.
+   Results opens its details. If a training, crop or prediction worker stops
+   unexpectedly (for example its console window is closed), the run or job is
+   marked failed and points to its worker.log instead of staying "running".
 
 ### Data augmentation for robustness
 
@@ -277,8 +279,13 @@ Project/
     classification/datasets/   prepared classification datasets
 ```
 
-Switch languages using **日本語** / **EN**, and switch light/dark mode using
-the icon beside them. These choices are saved in the same per-user settings.
+Switch languages with one click on **日本語** / **EN**, and switch light/dark
+mode with one click on the sun/moon button beside them. The change applies at
+once on every page, including the labeling editor and Results, and is saved in
+the same per-user settings, so the app reopens in the same language and theme.
+The layout is designed for a 1920 × 1080 PC screen: pages use the width beside
+the sidebar (up to about 1600 px of content), and the labeling image list is
+wider so typical file names stay on one line. Smaller windows still work.
 Runtime/library
 errors and training logs may remain in English.
 Read [DECISIONS.md](DECISIONS.md) for limitations before use.

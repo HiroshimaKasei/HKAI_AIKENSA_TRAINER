@@ -73,7 +73,7 @@ class CropTests(unittest.TestCase):
         sahi = {**base, "method": "sahi", "slice_width": "1920", "slice_height": "512",
                 "overlap_width": ".2", "overlap_height": "0"}
         with patch("aikensa_trainer.crops.gpu_status", return_value={"available": False}), \
-             patch("aikensa_trainer.crops.subprocess.Popen"):
+             patch("aikensa_trainer.processes.watch_job"), patch("aikensa_trainer.crops.subprocess.Popen"):
             batch = load_batch(self.root, start_crops(sahi)["id"])
             self.assertEqual((batch["method"], batch["slice_width"], batch["slice_height"]), ("sahi", 1920, 512))
             self.assertEqual((batch["overlap_width"], batch["overlap_height"]), (.2, 0))

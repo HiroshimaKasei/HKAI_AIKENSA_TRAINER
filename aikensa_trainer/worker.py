@@ -3,14 +3,27 @@
 import json
 import os
 import sys
+import time
 import traceback
 from pathlib import Path
+
+
+def replace_file(temporary, path, attempts=40):
+    """os.replace that waits out Windows sharing errors while the server reads the target."""
+    for attempt in range(attempts):
+        try:
+            os.replace(temporary, path)
+            return
+        except PermissionError:
+            if attempt == attempts - 1:
+                raise
+            time.sleep(0.05)
 
 
 def write_job(path, job):
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(job, indent=2), encoding="utf-8")
-    os.replace(temporary, path)
+    replace_file(temporary, path)
 
 
 def local_yolo_settings(directory):
@@ -27,6 +40,9 @@ def local_yolo_settings(directory):
 
 def effect_arguments(task, effects):
     """Train arguments that apply the robustness effects; fails instead of training without them."""
+    if not effects:
+        # No effects: detection/pose also switch off Ultralytics' own default blur/grey effects.
+        return {} if task == "classify" else {"augmentations": []}
     from aikensa_trainer import augmentation
 
     augmentation.check_effects(effects)

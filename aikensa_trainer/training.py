@@ -4,6 +4,7 @@ import csv
 import json
 import subprocess
 import sys
+import threading
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
@@ -164,6 +165,8 @@ def start_training(data):
         raise
     finally:
         log.close()
+    # A worker that dies without writing its status (closed console, native crash) marks the run failed.
+    threading.Thread(target=processes.watch_job, args=(process, run_dir / "job.json"), daemon=True).start()
     return {"id": run_id, "pid": process.pid}
 
 
@@ -216,5 +219,8 @@ def import_run(project, folder):
     job = {"id": run_id, "status": "imported", "task": args.get("task", "unknown"),
            "model": str(args.get("model", "unknown")), "dataset": str(args.get("data", "unknown")),
            "external_output": str(source)}
+    for key in ("imgsz", "epochs", "batch"):
+        if type(args.get(key)) is int:
+            job[key] = args[key]
     (directory / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
     return {"id": run_id}

@@ -1,6 +1,7 @@
 """Local, token-protected dataset preparation preview."""
 
 import json
+import logging
 import os
 import secrets
 import subprocess
@@ -12,6 +13,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from PIL import Image
 from filelock import FileLock, Timeout
 
 from aikensa_trainer.dataset import export_labelme, label_summary
@@ -25,6 +27,7 @@ PROJECT_WRITES = {
     "/labels/save", "/labels/predict", "/labels/export-crops", "/labels/infer-crops",
     "/train", "/crops/start", "/crops/assign", "/crops/export",
     "/classification/import", "/classification/assign", "/classification/export", "/classification/prepare",
+    "/runs/export",
 }
 PAGE = Path(__file__).with_name("index.html").read_bytes()
 FAVICON = Path(__file__).with_name("favicon.svg").read_bytes()
@@ -94,6 +97,8 @@ class Handler(BaseHTTPRequestHandler):
             return
         self.send_response(200)
         self.send_header("Content-Type", content_type)
+        # Revalidate on every load so an updated app never runs with stale scripts or styles.
+        self.send_header("Cache-Control", "no-cache")
         self.send_header("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.end_headers()
@@ -242,8 +247,11 @@ class Handler(BaseHTTPRequestHandler):
                 return
             status = 200
         except (ValueError, KeyError, TypeError, OSError, ImportError, RuntimeError,
-                subprocess.SubprocessError) as exc:
+                subprocess.SubprocessError, Image.DecompressionBombError) as exc:
             status, body = 400, {"error": str(exc)}
+        except Exception as exc:  # Answer with the error instead of dropping the connection.
+            logging.exception("Request %s failed", self.path)
+            status, body = 500, {"error": f"{type(exc).__name__}: {exc}"}
         finally:
             if project_write:
                 self.server.project_writes.release()

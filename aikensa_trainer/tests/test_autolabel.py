@@ -168,7 +168,7 @@ class AutoLabelTests(unittest.TestCase):
             weights.touch()
             data = {"project": str(root), "image": str(image), "model": str(weights), "mode": "sam-refine",
                     "device": "cpu", "confidence": .25, "label": "part", "box": [4, 6, 30, 25]}
-            with patch("aikensa_trainer.autolabel.subprocess.Popen"):
+            with patch("aikensa_trainer.processes.watch_job"), patch("aikensa_trainer.autolabel.subprocess.Popen"):
                 with self.assertRaisesRegex(ValueError, "rough box"):
                     autolabel.start({**data, "box": [4, 6, 50, 25]})
                 created = autolabel.start(data)
@@ -205,7 +205,7 @@ class AutoLabelTests(unittest.TestCase):
             model.write_bytes(b"checkpoint")
             data = {"project": str(root), "image": str(image), "model": str(model), "mode": "sam-box",
                     "device": "cpu", "confidence": ".25", "point": [10, 12], "label": "part"}
-            with patch("aikensa_trainer.autolabel.subprocess.Popen", return_value=Mock(pid=1)):
+            with patch("aikensa_trainer.processes.watch_job"), patch("aikensa_trainer.autolabel.subprocess.Popen", return_value=Mock(pid=1)):
                 created = autolabel.start(data)
             job = autolabel.read(str(root), created["id"])
             self.assertEqual(job["point"], [10, 12])
@@ -227,7 +227,7 @@ class AutoLabelTests(unittest.TestCase):
                             {"point_labels": [1]}, {"point_labels": [1, 2]}, {"point_labels": [1, False]}):
                 with self.subTest(invalid=invalid), self.assertRaises(ValueError):
                     autolabel.start({**data, **invalid})
-            with patch("aikensa_trainer.autolabel.subprocess.Popen"):
+            with patch("aikensa_trainer.processes.watch_job"), patch("aikensa_trainer.autolabel.subprocess.Popen"):
                 created = autolabel.start(data)
             job = autolabel.read(str(root), created["id"])
             self.assertEqual(job["points"], data["points"])
@@ -251,10 +251,10 @@ class AutoLabelTests(unittest.TestCase):
             for box in ([1, 1, 1, 20], [0, 0, 50, 20], [True, 1, 10, 20]):
                 with self.assertRaisesRegex(ValueError, "reference box"):
                     autolabel.start({**data, "mode": "visual", "box": box})
-            with patch("aikensa_trainer.autolabel.subprocess.Popen"):
+            with patch("aikensa_trainer.processes.watch_job"), patch("aikensa_trainer.autolabel.subprocess.Popen"):
                 created = autolabel.start({**data, "mode": "visual", "box": [1, 2, 20, 30]})
             self.assertEqual(autolabel.read(str(root), created["id"])["box"], [1, 2, 20, 30])
-            with patch("aikensa_trainer.autolabel.subprocess.Popen"):
+            with patch("aikensa_trainer.processes.watch_job"), patch("aikensa_trainer.autolabel.subprocess.Popen"):
                 created = autolabel.start({**data, "mode": "yoloe-text", "prompt": "metal bolt"})
             self.assertEqual(autolabel.read(str(root), created["id"])["prompt"], "metal bolt")
             self.assertFalse(image.with_suffix(".json").exists())
@@ -275,7 +275,7 @@ class AutoLabelTests(unittest.TestCase):
                 autolabel.start({**data, "visual_output": "invalid"})
             with self.assertRaisesRegex(ValueError, "prompting method"):
                 autolabel.start({**data, "visual_backend": "invalid"})
-            with patch("aikensa_trainer.autolabel.subprocess.Popen"):
+            with patch("aikensa_trainer.processes.watch_job"), patch("aikensa_trainer.autolabel.subprocess.Popen"):
                 created = autolabel.start(data)
             job = autolabel.read(str(root), created["id"])
             self.assertEqual(job["sam_model"], str(sam))
@@ -291,7 +291,7 @@ class AutoLabelTests(unittest.TestCase):
             data = {"project": str(root), "image": str(image), "model": names[0], "mode": "visual",
                     "device": "cpu", "confidence": .25, "label": "part", "box": [1, 2, 20, 30],
                     "visual_backend": "yoloe-sam", "sam_model": names[1]}
-            with (patch("aikensa_trainer.autolabel.subprocess.Popen"),
+            with (patch("aikensa_trainer.processes.watch_job"), patch("aikensa_trainer.autolabel.subprocess.Popen"),
                   patch("aikensa_trainer.autolabel_models.prepare", side_effect=paths) as prepare):
                 created = autolabel.start(data)
             self.assertEqual([args[0] for args, _ in prepare.call_args_list], names)

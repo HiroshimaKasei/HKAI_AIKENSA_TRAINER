@@ -11,7 +11,7 @@ Startup is Start AIKENSA Trainer.bat → Launch AIKENSA Trainer.ps1 → Run AIKE
 | File(s) under aikensa_trainer/ | Responsibility |
 | --- | --- |
 | server.py | HTTP handlers, static assets, request authentication/origin checks, application lifecycle. |
-| instance.py, processes.py | Per-user instance reuse and managed worker process lifecycle. |
+| instance.py, processes.py | Per-user instance reuse and managed worker process lifecycle. `processes.watch_job` runs in a thread for every training, crop and prediction worker and marks the job failed (pointing to worker.log) if the process exits while its status is still starting/preparing/running. |
 | settings.py, dialog.py | User preferences and native folder/file selection. |
 | projects.py | Project/task creation, image import, tiling, project listing/deletion. |
 | dataset.py | LabelMe-to-YOLO conversion, shape validation/export rules, source grouping and tiling provenance. |
@@ -31,7 +31,7 @@ Startup is Start AIKENSA Trainer.bat → Launch AIKENSA Trainer.ps1 → Run AIKE
 | augmentation-form.js | Train page step 4: augmentation presets, built-in settings, effect table, preview grid; stores settings per task type in localStorage and adds them to the /train request. Exported logic for Node tests. |
 | run-results.js | Results page run detail: metric cards, SVG training curve, plots, Try the model panel and interactive viewer (threshold, ground-truth matching, filters). Wraps renderRuns and translate; pure helpers exported for Node tests. |
 | label-autosave.js | Debounced auto-save timer for the annotation editor (loaded before labeling.js; labeling.js decides when saving is allowed). Exported for Node tests. |
-| ui.css, labeling.css | General and focused-editor styling; index.html also contains base styles. |
+| ui.css, labeling.css | General and focused-editor styling; index.html also contains base styles. Dark is the default; `body.light` overrides form the light theme, and a small inline script at the top of `<body>` applies a saved light theme before first paint. `--content-max` (1600 px) sets the page width for the 1920 × 1080 target. |
 | tests/ | Python unit/integration tests and Node frontend behavior tests. |
 
 Frontend scripts share globals and layer handlers/render hooks. Check script load order and handler wrapping before refactoring; index.html alone is not the complete UI behavior. training-form.js loads last and wraps the global updateRisk, updateSourceMode, scanLabels and perform functions so every path that changes training state re-renders the Train page; keep those names if refactoring index.html. Tests for workflow.js, training-plan.js, training-form.js, label-autosave.js, run-results.js and augmentation-form.js exercise guards and orchestration without proving real-browser layout.
@@ -72,3 +72,5 @@ Windows per-user files live under %LOCALAPPDATA%\AIKENSA Trainer: settings.json,
 - GPU execution is explicit and failures surface to the UI; memory warnings are approximate.
 - Annotation suggestions are temporary until accepted and saved. SAM polygon support does not mean YOLO segmentation export/training is supported.
 - New data formats should preserve legacy project access and be covered by focused tests before any migration is considered.
+- Job records (job.json, batch.json, results.json) are written to a temporary file and replaced with `worker.replace_file`, which retries briefly when Windows reports the target as in use by a concurrent reader.
+- Static files are served with `Cache-Control: no-cache` so an updated checkout never runs with stale scripts or styles. index.html, labeling.js/.css, classification.js and workflow.js are still read once when the server starts; restart the app after changing them.
