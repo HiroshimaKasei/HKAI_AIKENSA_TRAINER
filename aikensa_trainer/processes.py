@@ -111,6 +111,47 @@ def watch_job(process, path):
             logging.exception("Could not update an AIKENSA worker's job status")
 
 
+def _kill_tree(process):
+    if os.name == "nt":
+        # The virtual-environment launcher runs the real Python as a child process.
+        try:
+            root = psutil.Process(process.pid)
+            tree = [root, *root.children(recursive=True)]
+        except psutil.NoSuchProcess:
+            tree = []
+        for item in tree:
+            try:
+                item.kill()
+            except psutil.NoSuchProcess:
+                pass
+        if psutil.wait_procs(tree, timeout=10)[1]:
+            raise OSError("The worker did not stop. Try again, or close AIKENSA Trainer.")
+    else:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+    process.wait(timeout=10)
+
+
+def stop_job(path):
+    """End one job's worker at the user's request and return the job's final status.
+
+    The lock keeps watch_job from reporting the ended worker as a failure. An active
+    status without a worker (the app was killed) is also cleared.
+    """
+    with _lock:
+        process = next((process for process, job_path in _workers.items()
+                        if job_path == path and process.poll() is None), None)
+        if process is not None:
+            _kill_tree(process)
+        job = json.loads(path.read_text(encoding="utf-8"))
+        if job.get("status") in {"starting", "preparing", "running"}:
+            job["status"] = "stopped"
+            write_job(path, job)
+        return job.get("status")
+
+
 def stop_all():
     global _closing, _job
     with _lock:

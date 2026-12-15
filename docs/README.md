@@ -222,6 +222,16 @@ and labels; only the runs are grouped.
 Runs from before this feature appear under **Default**. Sub-projects cannot be
 renamed or deleted in the app.
 
+### Stop or delete a run
+
+- **Stop** (in Results, on a run that is training) ends it immediately after
+  you confirm. The run is marked **Stopped** and cannot be resumed. Weights
+  from the last finished epoch, if any, can still be used, exported and tried.
+- **Delete** (on a run that is not training) permanently removes the run's
+  folder after you confirm: weights, metrics, logs, its prepared dataset copy
+  and predictions. The task's images and labels are kept. For an imported run,
+  the original run folder is also kept. Export weights first if you need them.
+
 ### Review a run and try the trained model
 
 In **Results**, select **View results** on a run. The button is also shown

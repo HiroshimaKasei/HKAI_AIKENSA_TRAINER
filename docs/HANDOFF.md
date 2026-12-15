@@ -163,6 +163,14 @@ The user found Results mixed every run of a task together and wanted to train a 
 
 Verification: Python 102 passed; Node 61 passed. Browser check on an isolated server with the Demo project (synthetic runs) at 1920 × 950: creating sub-projects from both pages, moving a run, tabs, All runs, chart, run details, an empty task, Japanese, and light mode. The training request was captured with the right sub-project, not sent, so no real training run was started. Moving runs in a real project and pose/classification tables were not checked in the browser.
 
+## Session 2026-12-15 (later): stop and delete runs
+
+- processes.py: `stop_job` ends one worker and its child processes under the tracking lock, so watch_job does not report it as failed; an active status with no worker is cleared too.
+- run_results.py: `stop_run`, `delete_run` (job.json removed last, so an interrupted deletion can be repeated; refused while training or predicting). server.py: POST /runs/stop (no write lock, so it never waits behind an export) and /runs/delete (write lock). projects.py: `_remove_contents` is now `remove_contents`.
+- Results: Stop / Delete on each row, Stop in the details of a running run, confirmations, a Stopped status, EN/JA text. Deleted weights are cleared from the model fields.
+
+Verification: Python 106 passed; Node 61 passed. Browser check on an isolated server: a real CPU detection training was stopped at epoch 6 (its worker ended, the saved best.pt loaded) and then deleted; cancelling the confirmation changed nothing. Stopping a GPU run was not tried.
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.
@@ -205,4 +213,4 @@ The tool's PowerShell launch failed with “Your Windows doesn't fully support C
 
 ## Future considerations, only if requested
 
-See DECISIONS.md for unsupported features. Potential follow-up checks include a fresh-install smoke test, a real small GPU training/inference run, light-mode review of Results with real runs, and favicon/shortcut consistency. Batch auto-labeling, SAHI auto-labeling, per-run cancellation/resume, segmentation training, and robust dataset versioning remain outside the implemented feature set. App Close does stop all managed workers; it is distinct from a per-run cancel/resume feature.
+See DECISIONS.md for unsupported features. Potential follow-up checks include a fresh-install smoke test, a real small GPU training/inference run, light-mode review of Results with real runs, and favicon/shortcut consistency. Batch auto-labeling, SAHI auto-labeling, resuming a stopped run, segmentation training, and robust dataset versioning remain outside the implemented feature set. App Close does stop all managed workers; it is distinct from a per-run cancel/resume feature.

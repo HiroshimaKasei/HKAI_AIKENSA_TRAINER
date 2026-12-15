@@ -17,7 +17,8 @@ from PIL import Image, ImageOps
 
 from aikensa_trainer import processes
 from aikensa_trainer.dataset import IMAGE_SUFFIXES
-from aikensa_trainer.training import gpu_status, project_root, runs
+from aikensa_trainer.projects import remove_contents
+from aikensa_trainer.training import ACTIVE_STATUSES, gpu_status, project_root, runs
 from aikensa_trainer.worker import write_job
 
 RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,80}")
@@ -33,7 +34,7 @@ ZOOM_VIEW_SIZE = 3200  # inference images: enough detail to zoom in
 CONFIDENCE_FLOOR = 0.05
 
 
-def _run(project, run_id):
+def _run_folder(project, run_id):
     root = project_root(project)
     if not isinstance(run_id, str) or not RUN_ID.fullmatch(run_id):
         raise ValueError("Invalid training run")
@@ -41,6 +42,11 @@ def _run(project, run_id):
     directory = (runs_root / run_id).resolve()
     if directory.parent != runs_root or not (directory / "job.json").is_file():
         raise ValueError("Training run not found")
+    return directory
+
+
+def _run(project, run_id):
+    directory = _run_folder(project, run_id)
     job = next((entry for entry in runs(project) if entry.get("id") == run_id), None)
     if job is None or job.get("status") == "unreadable":
         raise ValueError("Training run is unreadable")
@@ -203,6 +209,36 @@ def run_histories(project, run_ids):
                   else root / ".aikensa" / "runs" / run_id / "output")
         histories[run_id] = _history(output)
     return {"histories": histories}
+
+
+def stop_run(project, run_id):
+    """Stop training now. Weights saved by the last finished epoch stay usable."""
+    path = _run_folder(project, run_id) / "job.json"
+    if json.loads(path.read_text(encoding="utf-8")).get("status") not in ACTIVE_STATUSES:
+        raise ValueError("This run is not training any more")
+    return {"id": run_id, "status": processes.stop_job(path)}
+
+
+def delete_run(project, run_id):
+    """Permanently remove one run's folder. An imported run's original folder is outside it and stays."""
+    directory = _run_folder(project, run_id)
+    path = directory / "job.json"
+    try:
+        status = json.loads(path.read_text(encoding="utf-8")).get("status")
+    except (ValueError, AttributeError):
+        status = "unreadable"
+    if status in ACTIVE_STATUSES:
+        raise ValueError("Stop the run before deleting it")
+    if processes.has_active_job(directory):
+        raise ValueError("A prediction is still running for this run. Wait for it to finish before deleting.")
+    try:
+        # job.json goes last, so an interrupted deletion stays listed and can be repeated.
+        remove_contents(directory, path)
+        path.unlink()
+        directory.rmdir()
+    except OSError as exc:
+        raise OSError(f"Could not finish deleting {directory}: {exc}") from exc
+    return {"deleted": run_id}
 
 
 def _data_url(image, quality=90):

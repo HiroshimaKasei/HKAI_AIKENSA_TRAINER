@@ -13,7 +13,14 @@ const runGroupsText = {
     groupEpochs: "{value} epochs", groupSize: "{value} px", groupBatch: "batch {value}", groupMargin: "box margin {value}%",
     groupAug: "{value} augmentation", groupLast: "last {value}", groupLoading: "Loading curves…",
     trainExperiment: "Sub-project", trainExperimentNew: "+ New sub-project…", summaryExperiment: "→ {name}",
-    trainExperimentPending: "Create the new sub-project or cancel it before starting training."
+    trainExperimentPending: "Create the new sub-project or cancel it before starting training.",
+    runStop: "Stop", runStopHelp: "Stop this training now",
+    runStopConfirm: "Stop {run}?\n\nTraining ends now and cannot be resumed. Weights saved by the last finished epoch can still be used.",
+    runStopped: "Stopped {run}", runStopLate: "{run} had already finished",
+    runDelete: "Delete", runDeleteHelp: "Delete this run permanently",
+    runDeleteConfirm: "Permanently delete {run}?\n\nID: {id}\n\nIts weights, metrics, logs, prepared dataset copy and predictions are deleted and cannot be recovered. The task's images and labels are kept.",
+    runDeleteImportedConfirm: "Remove {run} from this task?\n\nID: {id}\n\nPredictions made here are deleted and cannot be recovered. The original run folder you imported is kept:\n{folder}",
+    runDeleted: "Deleted {run}"
   },
   ja: {
     groupTitle: "サブプロジェクト", groupAll: "すべての学習", groupNew: "新しいサブプロジェクト",
@@ -27,7 +34,14 @@ const runGroupsText = {
     groupEpochs: "{value} エポック", groupSize: "{value} px", groupBatch: "バッチ {value}", groupMargin: "枠の余白 {value}%",
     groupAug: "データ拡張: {value}", groupLast: "最終 {value}", groupLoading: "曲線を読み込み中…",
     trainExperiment: "サブプロジェクト", trainExperimentNew: "+ 新しいサブプロジェクト…", summaryExperiment: "→ {name}",
-    trainExperimentPending: "学習を開始する前に、新しいサブプロジェクトを作成するかキャンセルしてください。"
+    trainExperimentPending: "学習を開始する前に、新しいサブプロジェクトを作成するかキャンセルしてください。",
+    runStop: "停止", runStopHelp: "この学習を今すぐ停止します",
+    runStopConfirm: "{run} を停止しますか?\n\n学習はすぐに終了し、再開できません。最後に完了したエポックまでに保存された重みは使用できます。",
+    runStopped: "{run} を停止しました", runStopLate: "{run} はすでに終了していました",
+    runDelete: "削除", runDeleteHelp: "この学習を完全に削除します",
+    runDeleteConfirm: "{run} を完全に削除しますか?\n\nID: {id}\n\n重み、指標、ログ、準備済みデータセットのコピー、予測結果が削除され、元に戻せません。タスクの画像とラベルは残ります。",
+    runDeleteImportedConfirm: "{run} をこのタスクから削除しますか?\n\nID: {id}\n\nここで行った予測結果は削除され、元に戻せません。取り込み元の学習フォルダーは残ります:\n{folder}",
+    runDeleted: "{run} を削除しました"
   }
 };
 
@@ -339,7 +353,44 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
         });
       }}, el("option", {value: "", text: t("groupMove")}), others.map(group => el("option", {value: group.name, text: group.name}))));
     }
+    cell.append(L.ACTIVE.has(run.status)
+      ? el("button", {class: "btn danger", type: "button", text: t("runStop"), title: t("runStopHelp"), onclick: () => stopRun(run.id)})
+      : el("button", {class: "btn danger", type: "button", text: t("runDelete"), title: t("runDeleteHelp"), onclick: () => deleteRun(run)}));
     return cell;
+  }
+
+  function stopRun(id) {
+    const name = label(id), target = project;
+    if (!confirm(L.fill(t("runStopConfirm"), {run: name}))) return;
+    return perform(async () => {
+      try {
+        const result = await api("/runs/stop", {project: target, run: id});
+        toast(L.fill(t(result.status === "stopped" ? "runStopped" : "runStopLate"), {run: name}));
+      } finally {
+        state.histories.delete(`${target}|${id}`);
+        if (project === target) await refreshRuns();
+      }
+    });
+  }
+
+  function deleteRun(run) {
+    const name = label(run.id), target = project;
+    const question = run.external_output ? "runDeleteImportedConfirm" : "runDeleteConfirm";
+    if (!confirm(L.fill(t(question), {run: name, id: run.id, folder: run.external_output}))) return;
+    return perform(async () => {
+      try {
+        await api("/runs/delete", {project: target, run: run.id});
+        state.histories.delete(`${target}|${run.id}`);
+        // Do not leave the deleted weights selected elsewhere.
+        if (run.best && !run.external_output) {
+          if ($("trainModel").value === run.best) updateModel();
+          for (const field of ["cropModel", "autoModel"]) if ($(field).value === run.best) $(field).value = "";
+        }
+        toast(L.fill(t("runDeleted"), {run: name}));
+      } finally {
+        if (project === target) { await loadExperiments(true); await refreshRuns(); }
+      }
+    });
   }
 
   // ---- Comparison chart ----
@@ -482,7 +533,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     return run ? `${runLabel(run, runNumbers())} · ${run.experiment || L.DEFAULT}` : "";
   }
 
-  window.runGroups = {render, trainTarget, pending, label};
+  window.runGroups = {render, trainTarget, pending, label, stop: stopRun};
 })();
 
 if (typeof module !== "undefined") module.exports = runGroupsLogic;

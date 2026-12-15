@@ -346,7 +346,11 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
           progress: step.epoch && step.epochs ? fill(t("liveProgress"), step) : ""})}),
         el("button", {class: "btn link", type: "button", text: t("liveRefreshNow"), onclick: () => perform(() => refreshDetail(true))}));
     }
-    return view.liveFinished ? el("p", {class: "small run-live done", id: "runLive", role: "status", text: t("liveFinished")}) : null;
+    if (!view.liveFinished) return null;
+    // A stopped or failed run also leaves the live state; only a completed one has finished training.
+    const done = run.status === "completed" || !window.trainingForm;
+    const ended = done ? t("liveFinished") : window.trainingForm.statusLabel(run.status);
+    return el("p", {class: "small run-live" + (done ? " done" : ""), id: "runLive", role: "status", text: ended});
   }
 
   function closeRun() {
@@ -383,6 +387,8 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
           }}) : null,
           run.best ? el("button", {class: "btn", type: "button", text: t("exportOpen"), "aria-expanded": String(view.exportOpen),
             onclick: () => { view.exportOpen = !view.exportOpen; render(); }}) : null,
+          L.isLive(run.status) && window.runGroups && window.runGroups.stop
+            ? el("button", {class: "btn danger", type: "button", text: t("runStop"), title: t("runStopHelp"), onclick: () => window.runGroups.stop(run.id)}) : null,
           el("button", {class: "btn", type: "button", text: t("closeDetail"), onclick: closeRun}))),
       view.exportOpen && run.best ? exportBlock() : null,
       cards.length ? el("div", {class: "metric-cards"}, cards.map(card => el("div", {class: "metric-card"},
@@ -860,7 +866,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
   const originalRenderRuns = renderRuns;
   window.renderRuns = runs => {
     originalRenderRuns(runs);
-    if (view.detail && view.project !== project) closeRun();
+    if (view.detail && (view.project !== project || !runs.some(run => run.id === view.detail.run.id))) closeRun();
     // Rows follow the selected sub-project, so find each run's row by its id.
     const rows = new Map([...$("runsBody").children].map(row => [row.dataset.run, row]));
     runs.forEach(run => {

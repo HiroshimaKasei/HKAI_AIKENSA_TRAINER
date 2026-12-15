@@ -113,7 +113,7 @@
 
 ## Not yet implemented
 
-Batch auto-labeling, SAHI auto-labeling, per-run training cancellation/resume, segmentation training, and
+Batch auto-labeling, SAHI auto-labeling, resuming a stopped run, segmentation training, and
 robust dataset versioning are not implemented. The two-line pose convention does not
 enforce that exactly two instances occur in each image.
 
@@ -161,8 +161,11 @@ fixed-size crops are centered, not resized, and padded black at image edges.
 Exports retain source grouping in aikensa-classification.json. This does not
 add segmentation training.
 
-Managed app Close stops all tracked workers. It does not provide a per-run
-cancel/resume workflow. Project deletion is implemented with confirmation and
+Managed app Close stops all tracked workers. A single training run can be
+stopped from Results: its process tree is ended at once (no wait for the epoch
+to finish) and it is marked `stopped`. Runs cannot be resumed, and crop or
+prediction jobs have no stop button. Deleting a run is permanent, not a move to
+the Recycle Bin, and is refused while it trains or predicts. Project deletion is implemented with confirmation and
 backend marker/active-work checks; it is destructive to project contents.
 
 For the inspected Git state, uncommitted UI work, verification results, and

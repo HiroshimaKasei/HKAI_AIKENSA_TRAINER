@@ -1,6 +1,8 @@
 import json
 import sys
 import tempfile
+import threading
+import time
 import types
 import unittest
 from pathlib import Path
@@ -8,7 +10,7 @@ from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from aikensa_trainer import inference_worker, run_results
+from aikensa_trainer import inference_worker, processes, run_results
 from aikensa_trainer.projects import create_project
 
 
@@ -224,6 +226,101 @@ class RunResultsTests(unittest.TestCase):
         self.assertEqual(inference_worker.ground_truth({"label_path": str(self.root / "none.txt")}, "detect", 10, 10), {"boxes": []})
         self.assertEqual(inference_worker.ground_truth({"truth_label": "OK"}, "classify", 10, 10), {"label": "OK"})
         self.assertIsNone(inference_worker.ground_truth({}, "detect", 10, 10))
+
+
+class StopAndDeleteTests(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve() / "project"
+        create_project(str(self.root.parent), "project")
+
+    def run_folder(self, run_id, **job):
+        folder = self.root / ".aikensa" / "runs" / run_id
+        (folder / "output" / "weights").mkdir(parents=True)
+        (folder / "output" / "weights" / "best.pt").write_bytes(b"weights")
+        (folder / "job.json").write_text(json.dumps({"id": run_id, "task": "detect", **job}))
+        return folder
+
+    def test_stop_ends_the_worker_tree_and_is_not_reported_as_a_failure(self):
+        folder = self.run_folder("live", status="running")
+        job = folder / "job.json"
+        ready = self.root / "child.pid"
+        worker = (
+            "import pathlib, subprocess, sys, time\n"
+            "child = subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)'])\n"
+            "ready = pathlib.Path(sys.argv[1])\n"
+            "ready.with_suffix('.tmp').write_text(str(child.pid))\n"
+            "ready.with_suffix('.tmp').replace(ready)\n"
+            "time.sleep(60)\n")
+        with patch.multiple(processes, _job=None, _workers={}, _closing=False):
+            process = processes.start_process([sys.executable, "-c", worker, str(ready)], job_path=job)
+            watcher = threading.Thread(target=processes.watch_job, args=(process, job))
+            watcher.start()
+            try:
+                deadline = time.monotonic() + 15
+                while not ready.exists() and process.poll() is None and time.monotonic() < deadline:
+                    time.sleep(0.025)
+                child = int(ready.read_text())
+                with self.assertRaisesRegex(ValueError, "Stop the run"):
+                    run_results.delete_run(self.root, "live")
+                self.assertEqual(run_results.stop_run(self.root, "live"), {"id": "live", "status": "stopped"})
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                watcher.join(timeout=10)
+            self.assertIsNotNone(process.poll())
+            if sys.platform == "win32":
+                import psutil
+                self.assertFalse(psutil.pid_exists(child))
+        saved = json.loads(job.read_text())
+        self.assertEqual(saved["status"], "stopped")
+        self.assertNotIn("error", saved)
+        self.assertTrue((folder / "output" / "weights" / "best.pt").is_file())
+        with self.assertRaisesRegex(ValueError, "not training"):
+            run_results.stop_run(self.root, "live")
+
+    def test_stop_clears_a_stale_status_and_keeps_a_just_completed_run(self):
+        stale = self.run_folder("stale", status="running") / "job.json"
+        self.assertEqual(run_results.stop_run(self.root, "stale")["status"], "stopped")
+        stale.write_text(json.dumps({"id": "stale", "status": "completed"}))
+        self.assertEqual(processes.stop_job(stale), "completed")
+        self.assertEqual(json.loads(stale.read_text())["status"], "completed")
+
+    def test_delete_removes_only_that_run(self):
+        self.run_folder("old", status="completed")
+        kept = self.run_folder("kept", status="completed")
+        broken = self.run_folder("broken")
+        (broken / "job.json").write_text("{")
+        original = self.root.parent / "elsewhere"
+        original.mkdir()
+        (original / "best.pt").write_bytes(b"weights")
+        self.run_folder("import-1", status="imported", external_output=str(original))
+        image = self.root / "images" / "a.png"
+        image.write_bytes(b"image")
+        for run_id in ("old", "broken", "import-1"):
+            self.assertEqual(run_results.delete_run(self.root, run_id), {"deleted": run_id})
+        self.assertEqual([item.name for item in kept.parent.iterdir()], ["kept"])
+        self.assertTrue((kept / "output" / "weights" / "best.pt").is_file())
+        self.assertTrue((original / "best.pt").is_file())
+        self.assertTrue(image.is_file())
+        for bad in ("old", "..", "../..", "", None):
+            with self.assertRaises(ValueError):
+                run_results.delete_run(self.root, bad)
+
+    def test_delete_waits_for_predictions_and_can_be_repeated_after_a_locked_file(self):
+        folder = self.run_folder("busy", status="completed")
+        worker = Mock()
+        worker.poll.return_value = None
+        with patch.dict(processes._workers, {worker: folder / "inference" / "x" / "job.json"}, clear=True):
+            with self.assertRaisesRegex(ValueError, "prediction"):
+                run_results.delete_run(self.root, "busy")
+        with patch("aikensa_trainer.run_results.remove_contents", side_effect=PermissionError("in use")):
+            with self.assertRaisesRegex(OSError, "Could not finish"):
+                run_results.delete_run(self.root, "busy")
+        self.assertTrue((folder / "job.json").is_file())
+        run_results.delete_run(self.root, "busy")
+        self.assertFalse(folder.exists())
 
 
 if __name__ == "__main__":

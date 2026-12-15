@@ -55,7 +55,7 @@ def project_entry(value):
     return {"name": path.name or str(path), "path": str(root), "deletable": deletable}
 
 
-def _remove_contents(directory, keep):
+def remove_contents(directory, keep):
     for child in directory.iterdir():
         if child == keep:
             continue
@@ -80,8 +80,8 @@ def delete_project(value):
         marker = metadata / "project.json"
         try:
             # Keep the project recognizable if a locked file interrupts deletion.
-            _remove_contents(path, metadata)
-            _remove_contents(metadata, marker)
+            remove_contents(path, metadata)
+            remove_contents(metadata, marker)
             marker.unlink()
             metadata.rmdir()
             path.rmdir()

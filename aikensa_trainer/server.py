@@ -27,7 +27,7 @@ PROJECT_WRITES = {
     "/labels/save", "/labels/predict", "/labels/export-crops", "/labels/infer-crops",
     "/train", "/crops/start", "/crops/assign", "/crops/export",
     "/classification/import", "/classification/assign", "/classification/export", "/classification/prepare",
-    "/runs/export", "/experiments/create", "/runs/experiment",
+    "/runs/export", "/experiments/create", "/runs/experiment", "/runs/delete",
 }
 PAGE = Path(__file__).with_name("index.html").read_bytes()
 FAVICON = Path(__file__).with_name("favicon.svg").read_bytes()
@@ -161,6 +161,11 @@ class Handler(BaseHTTPRequestHandler):
                 body = {"runs": training.runs(data["project"])}
             elif self.path == "/augment/preview":
                 body = augmentation.preview(data)
+            elif self.path == "/runs/stop":
+                # Not a project write: stopping must not wait behind a long export.
+                body = run_results.stop_run(data["project"], data["run"])
+            elif self.path == "/runs/delete":
+                body = run_results.delete_run(data["project"], data["run"])
             elif self.path == "/runs/histories":
                 body = run_results.run_histories(data["project"], data["runs"])
             elif self.path == "/experiments/list":

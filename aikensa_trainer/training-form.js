@@ -39,7 +39,7 @@ var trainingFormText = {
     useWeightsDone: "These weights are now the starting point for training, crop generation and label suggestions.",
     runStatus_starting: "Starting", runStatus_preparing: "Preparing data", runStatus_running: "Training",
     runStatus_completed: "Completed", runStatus_failed: "Failed", runStatus_imported: "Imported",
-    runStatus_unreadable: "Unreadable",
+    runStatus_unreadable: "Unreadable", runStatus_stopped: "Stopped",
     metricPrecision: "Precision", metricRecall: "Recall", metricTop1: "Top-1 accuracy", metricTop5: "Top-5 accuracy",
     metricPose: "Pose", metricMask: "Mask"
   },
@@ -81,7 +81,7 @@ var trainingFormText = {
     useWeightsDone: "この重みを学習・切り出し・ラベル提案の開始点に設定しました。",
     runStatus_starting: "開始中", runStatus_preparing: "データ準備中", runStatus_running: "学習中",
     runStatus_completed: "完了", runStatus_failed: "失敗", runStatus_imported: "取り込み済み",
-    runStatus_unreadable: "読み取り不可",
+    runStatus_unreadable: "読み取り不可", runStatus_stopped: "停止済み",
     metricPrecision: "適合率", metricRecall: "再現率", metricTop1: "Top-1 正解率", metricTop5: "Top-5 正解率",
     metricPose: "姿勢", metricMask: "マスク"
   }
