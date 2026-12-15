@@ -58,6 +58,27 @@ class DatasetTests(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[0].split()[5:], ["0.100000", "0.200000", "2", "0.400000", "0.300000", "2"])
 
+    def test_pose_box_padding_is_adjustable_and_clipped_to_the_image(self):
+        point = {"label": "item", "shape_type": "point", "points": [[50, 4]]}
+        self.add("a", [point], size=(200, 100))
+        self.add("b", [point], size=(200, 100))
+        boxes = {}
+        for padding in (0.03, 0.1):
+            output = self.root / f"out-{padding}"
+            export_labelme(self.source, output, "pose", ["item"], box_padding=padding)
+            row = next((output / "labels" / "train").iterdir()).read_text().split()
+            boxes[padding] = [float(value) for value in row[1:5]]
+            self.assertEqual(json.loads((output / "manifest.json").read_text())["box_padding"], padding)
+        # 3% of 200 x 100 px: x 44-56, y 1-7.
+        self.assertEqual(boxes[0.03], [0.25, 0.04, 0.06, 0.06])
+        # 10%: x 30-70, y 0-14.
+        self.assertEqual(boxes[0.1], [0.25, 0.07, 0.2, 0.14])
+        # Without a margin a single point (or a level line) would have no area.
+        for invalid in (0, 0.0, -0.01, 0.51, float("nan"), True, "3"):
+            with self.assertRaisesRegex(ValueError, "box padding"):
+                export_labelme(self.source, self.root / "invalid", "pose", ["item"], box_padding=invalid)
+        self.assertFalse((self.root / "invalid").exists())
+
     def test_three_way_split_is_source_separated_and_excludes_project_files(self):
         for i in range(10):
             self.add(str(i), [self.rectangle(10, 10, 20, 20)])

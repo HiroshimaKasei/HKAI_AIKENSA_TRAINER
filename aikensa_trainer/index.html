@@ -306,7 +306,7 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 </div></template>
 <div id="preparedInputs" class="hidden"><label for="trainDataset" data-i="datasetPath">Dataset path</label><div class="row"><div><input id="trainDataset" disabled required></div><button type="button" class="btn browse" data-target="trainDataset" data-kind="file" id="datasetBrowse" data-i="browse">Browse…</button></div><p class="small" id="preparedHelp"></p></div>
 <div id="labeledInputs"><label for="trainSource" data-i="trainSource">Labeled image folder</label><div class="row"><div><input id="trainSource" required></div><button type="button" class="btn browse" data-target="trainSource" data-kind="folder" data-i="browse">Browse…</button><button type="button" class="btn" id="scanLabels" data-i="scanLabels">Find classes</button></div><p class="small" id="labelSummary" data-i="directHelp">Saved annotations are prepared automatically. Unlabeled images are excluded.</p>
-<div class="grid"><div><label for="trainClasses" data-i="classes">Classes (comma separated)</label><input id="trainClasses" value="item" required></div><div id="trainKeypointField"><label for="trainKeypoints" data-i="keypoints">Keypoints per instance</label><input id="trainKeypoints" type="number" min="1" value="1" required></div></div>
+<div class="grid"><div><label for="trainClasses" data-i="classes">Classes (comma separated)</label><input id="trainClasses" value="item" required></div><div id="trainKeypointField"><label for="trainKeypoints" data-i="keypoints">Keypoints per instance</label><input id="trainKeypoints" type="number" min="1" value="1" required></div><div id="trainBoxPaddingField"><label for="trainBoxPadding" data-i="boxPadding">Keypoint box margin (% of image)</label><input id="trainBoxPadding" type="number" min="0.5" max="50" step="0.5" value="3" aria-describedby="trainBoxPaddingHelp" required><p class="small" id="trainBoxPaddingHelp" data-i="boxPaddingHelp">Pose labels need a box around each object. It is made from the keypoints, widened on each side by this percentage of the image width and height (3% by default, 0.5% to 50%).</p></div></div>
 <details class="train-advanced"><summary data-i="advancedTiling">Advanced: image tiling</summary><div class="grid"><div><label for="trainTile" data-i="tile">Optional tile size in pixels</label><input id="trainTile" type="number" min="1" placeholder="1920"></div><div><label for="trainOverlap" data-i="overlap">Tile overlap fraction</label><input id="trainOverlap" type="number" min="0" max=".99" step=".01" value=".2" required></div></div></details></div>
 <div id="splitInputs" class="split-block"><div class="split-head"><h3 data-i="splitTitle">Train / validation split</h3><div class="chip-group" role="group" data-ui-aria="splitPresets"><button type="button" class="chip" data-split="80,20,0">80 / 20</button><button type="button" class="chip" data-split="70,30,0">70 / 30</button><button type="button" class="chip" data-split="70,20,10">70 / 20 / 10</button></div></div>
 <div class="split-grid"><div><label for="trainPercent" data-i="trainPercent">Train %</label><input id="trainPercent" type="number" min="0.01" max="99.99" step="0.01" value="80" required></div><div><label for="valPercent" data-i="valPercent">Validation %</label><input id="valPercent" type="number" min="0.01" max="99.99" step="0.01" value="20" required></div><div><label for="testPercent" data-i="testPercent">Test %</label><input id="testPercent" type="number" min="0" max="99.99" step="0.01" value="0" required></div></div>
@@ -429,6 +429,8 @@ Object.assign(text.en, {
   tileHelp: "Split an image or folder into tiles and open them for annotation in a new workspace.",
   tileSource: "Source image or folder", tileBrowseImage: "Browse image…", tileBrowseFolder: "Browse folder…",
   tileWidth: "Tile width (px)", tileHeight: "Tile height (px)",
+  boxPadding: "Keypoint box margin (% of image)", boxMarginShort: "box margin {value}%",
+  boxPaddingHelp: "Pose labels need a box around each object. It is made from the keypoints, widened on each side by this percentage of the image width and height (3% by default, 0.5% to 50%).",
   tileOverlap: "Overlap (%)", tileCreate: "Create tiles and annotate", tileWorking: "Creating image tiles…",
   tileDone: "Created {tiles} tiles from {sources} source images.",
   closeApp: "Close", appClosed: "AIKENSA Trainer is closed", appClosedHelp: "You can close this tab.",
@@ -440,6 +442,8 @@ Object.assign(text.ja, {
   tileHelp: "画像またはフォルダー内の画像を分割し、新しい作業領域でラベル付けを開始します。",
   tileSource: "元画像またはフォルダー", tileBrowseImage: "画像を参照…", tileBrowseFolder: "フォルダーを参照…",
   tileWidth: "タイルの幅 (px)", tileHeight: "タイルの高さ (px)",
+  boxPadding: "キーポイント枠の余白 (画像に対する %)", boxMarginShort: "枠の余白 {value}%",
+  boxPaddingHelp: "ポーズのラベルには各対象を囲む枠が必要です。枠はキーポイントから作成し、各辺を画像の幅・高さに対するこの割合だけ広げます (既定は 3%、0.5%〜50%)。",
   tileOverlap: "重なり (%)", tileCreate: "タイルを作成してラベル付け", tileWorking: "画像を分割中…",
   tileDone: "元画像 {sources} 枚からタイル {tiles} 枚を作成しました。",
   closeApp: "閉じる", appClosed: "AIKENSA Trainer を終了しました", appClosedHelp: "このタブを閉じてください。",
@@ -728,7 +732,11 @@ function updateSourceMode(){
   help.dataset.i=$("trainTask").value==="classify"?"classSplitHelp":"directSplitHelp";
   help.textContent=t(help.dataset.i);
   $("trainKeypointField").classList.toggle("hidden",$("trainTask").value!=="pose");
+  $("trainBoxPaddingField").classList.toggle("hidden",$("trainTask").value!=="pose");
 }
+// The pose box margin is remembered in this browser; changing it refreshes the Train summary.
+$("trainBoxPadding").value=localStorage.getItem("aikensa-box-padding")||"3";
+$("trainBoxPadding").onchange=()=>{localStorage.setItem("aikensa-box-padding",$("trainBoxPadding").value);updateRisk()};
 $("trainSourceMode").onchange=updateSourceMode;
 var labelScanResult=null;
 function renderLabelSummary(){$("labelSummary").textContent=`${labelScanResult.images} ${t("summaryImages")}: ${labelScanResult.classes.join(", ") || "—"}`}
@@ -762,7 +770,7 @@ $("trainForm").onsubmit=e=>{e.preventDefault();perform(async()=>{
   const data={project,task:$("trainTask").value,dataset:$("trainDataset").value,model:$("trainModel").value,device:$("device").value,epochs:$("epochs").value,imgsz:$("imgsz").value,batch:$("batch").value};
   const split={train_percent:$("trainPercent").value,val_percent:$("valPercent").value,test_percent:$("testPercent").value};
   if(mode!=="prepared"&&Math.abs(Object.values(split).reduce((sum,value)=>sum+Number(value),0)-100)>.001)throw Error(t("classSplitHelp"));
-  if(labeled)data.labeled={source:$("trainSource").value,classes:$("trainClasses").value,keypoints:$("trainKeypoints").value,...split,tile_size:$("trainTile").value,overlap:$("trainOverlap").value};
+  if(labeled)data.labeled={source:$("trainSource").value,classes:$("trainClasses").value,keypoints:$("trainKeypoints").value,box_padding:$("trainBoxPadding").value,...split,tile_size:$("trainTile").value,overlap:$("trainOverlap").value};
   if(mode==="folders"){
     const folders=Array.from($("classFolderRows").children,row=>({
       label:row.querySelector(".class-folder-name").value.trim(),

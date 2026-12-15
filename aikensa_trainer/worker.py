@@ -75,7 +75,7 @@ def main(run_dir):
     job = json.loads(path.read_text(encoding="utf-8"))
     try:
         if "labeled" in job:
-            from aikensa_trainer.dataset import export_labelme
+            from aikensa_trainer.dataset import DEFAULT_BOX_PADDING, export_labelme
 
             job["status"] = "preparing"
             write_job(path, job)
@@ -84,7 +84,8 @@ def main(run_dir):
                 source=settings["source"], destination=directory / "dataset", task=job["task"],
                 classes=settings["classes"], keypoints=settings["keypoints"],
                 validation_fraction=settings["validation_fraction"], test_fraction=settings["test_fraction"],
-                tile_size=settings["tile_size"], overlap=settings["overlap"], excluded_dir=settings["excluded_dir"])
+                tile_size=settings["tile_size"], overlap=settings["overlap"], excluded_dir=settings["excluded_dir"],
+                box_padding=settings.get("box_padding", DEFAULT_BOX_PADDING))
             write_job(path, job)
         elif "class_folders" in job:
             from aikensa_trainer.classification import prepare_folder_dataset

@@ -141,6 +141,17 @@ The user asked for a tiling option for both-end keypoint detection that crops th
 
 Verification: Python 96 passed (two new end-crop tests); Node 54 passed (two new tests). Browser check on an isolated server at 1920 × 950: in the Demo project's shared Images, the mode row appeared, ranges defaulted to 0-512 / 328-840 for 840 × 300 sample images, and importing part_left_01, part_right_01 and whole_01 gave four 512 × 300 crops with the expected originals in image-tiles.json; the Japanese labels displayed. Not checked: labeling and training a pose model on the crops, and the import from inside a pose workspace (covered by the Node test only).
 
+## Session 2026-12-15 (later): adjustable keypoint box margin
+
+The user asked whether pose training has a box option and then asked to make it adjustable in the training settings. Pose boxes were, and still are, generated from the keypoints (dataset._box: tight box plus a margin of the image size per side, clipped), previously a fixed 3% matching the reference notebook's BBOX_TIGHT_PADDING = 0.03.
+
+- dataset.py: `export_labelme(..., box_padding=DEFAULT_BOX_PADDING)` (fraction, 0 < value <= 0.5); recorded as `box_padding` in manifest.json for pose.
+- training.py: `labeled.box_padding` in percent (optional, default 3; must be > 0 and <= 50), stored in job.json as a fraction; worker.py passes it (older jobs without it use 3%).
+- Train page: **Keypoint box margin (% of image)** under Keypoints per instance, pose only, 0.5-50 in 0.5 steps, remembered in localStorage (`aikensa-box-padding`); the Before you start summary shows "box margin N%". EN/JA text added.
+- Tests: three Python tests (dataset margins and clipping, request validation, worker builds labels with a 10% margin). Also patched `processes.watch_job` in two older training tests that faked Popen, which occasionally printed a harmless "Could not update an AIKENSA worker's job status" traceback after the temp folder was removed.
+
+Verification: Python 98 passed; Node 54 passed. Browser check on an isolated server at 1920 × 950 with the Demo project set to pose: the field appears below Keypoints per instance, entering 8 shows "box margin 8%" in the summary, the field hides for detection, and 8 is restored after reload. Not checked: a real pose training run with a changed margin, and the Japanese layout of the new field.
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.

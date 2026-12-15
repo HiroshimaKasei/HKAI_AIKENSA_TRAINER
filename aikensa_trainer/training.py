@@ -2,6 +2,7 @@
 
 import csv
 import json
+import math
 import subprocess
 import sys
 import threading
@@ -101,9 +102,15 @@ def start_training(data):
         overlap = float(labeled["overlap"])
         if keypoints < 1 or (tile_size is not None and tile_size < 1) or not 0 <= overlap < 1:
             raise ValueError("Invalid keypoint count, tile size, or overlap")
+        # Pose boxes come from the keypoints plus a margin, given in percent of the image size.
+        padding = labeled.get("box_padding")
+        box_padding = 3.0 if padding in (None, "") else float(padding)
+        if not math.isfinite(box_padding) or not 0 < box_padding <= 50:
+            raise ValueError("Keypoint box padding must be more than 0% and at most 50% of the image size")
         labeled = {"source": str(source), "classes": classes, "keypoints": keypoints,
                    "validation_fraction": val_percent / 100, "test_fraction": test_percent / 100,
-                   "tile_size": tile_size, "overlap": overlap, "excluded_dir": str(excluded)}
+                   "tile_size": tile_size, "overlap": overlap, "excluded_dir": str(excluded),
+                   "box_padding": box_padding / 100}
     elif class_folders is not None:
         if task != "classify":
             raise ValueError("Class folders support classification training")

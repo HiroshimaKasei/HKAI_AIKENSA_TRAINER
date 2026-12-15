@@ -351,7 +351,9 @@ With Node.js installed, run the dependency-free navigation tests:
    folder, including its subfolders; for other folders it selects the current
    folder. The app finds class names in saved annotations recursively.
    Choose detection or pose, model, keypoint count when applicable, and
-   train/validation/test percentages totaling 100. Optionally set a tile
+   train/validation/test percentages totaling 100. For pose, **Keypoint box
+   margin (% of image)** sets the box YOLO pose needs around each object (see
+   below). Optionally set a tile
    size and overlap. Press **Start training**; preparation and training run
    in the background, with progress and errors under **Results**.
 
@@ -480,6 +482,18 @@ or lines/polylines with the specified number of points. Give points on the
 same multi-keypoint instance the same group ID and class; grouped points are
 ordered by x, then y. For two independent skeleton lines, draw two separate
 lines and set the keypoint count to 2; the exporter does not enforce exactly
-two lines per image. Polygon and circle shapes can be saved for LabelMe
+two lines per image.
+
+Pose boxes are not drawn; rectangles are ignored for pose. Each object's box is
+the tightest box around its keypoints, widened on each side by the **Keypoint
+box margin** percentage of the image width and height and clipped to the image.
+The default is 3%, as in the original pose notebook; the Train page accepts 0.5%
+to 50% (a single point or a level line would have no area at 0%) and
+remembers the value in this browser. With one keypoint and 3%, a 512 × 300 image
+gets a box of about 31 × 18 px around the point. The Train summary shows the
+margin, and each run's job.json and dataset manifest.json record it. The manual
+LabelMe conversion under advanced dataset tools always uses 3%.
+
+Polygon and circle shapes can be saved for LabelMe
 exchange, but cannot be exported to YOLO by this app. Unsupported shapes
 cause an explicit conversion error rather than being skipped.

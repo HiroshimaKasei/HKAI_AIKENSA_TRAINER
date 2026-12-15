@@ -8,6 +8,8 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 
+# Pose boxes are not drawn: they enclose the keypoints plus this fraction of the image size per side.
+DEFAULT_BOX_PADDING = 0.03
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
 
 
@@ -23,7 +25,7 @@ def _box(points, width, height, padding):
     return x1, y1, x2, y2
 
 
-def _load_pair(path, task, classes, keypoints):
+def _load_pair(path, task, classes, keypoints, box_padding=DEFAULT_BOX_PADDING):
     data = json.loads(path.read_text(encoding="utf-8"))
     candidates = [p for p in path.parent.iterdir()
                   if p.is_file() and p.stem == path.stem
@@ -61,21 +63,21 @@ def _load_pair(path, task, classes, keypoints):
             objects.append((class_id, _box(points, width, height, 0), []))
         elif kind == "point" and len(points) == 1:
             if keypoints == 1:
-                objects.append((class_id, _box(points, width, height, 0.03), points))
+                objects.append((class_id, _box(points, width, height, box_padding), points))
             else:
                 group = shape.get("group_id")
                 if group is None:
                     raise ValueError(f"{path}: multi-point annotations need group_id or a line")
                 groups.setdefault((class_id, group), []).extend(points)
         elif kind in {"line", "linestrip", "polyline"} and len(points) == keypoints:
-            objects.append((class_id, _box(points, width, height, 0.03), points))
+            objects.append((class_id, _box(points, width, height, box_padding), points))
         else:
             raise ValueError(f"{path}: unsupported pose shape or incorrect point count")
     for (class_id, _), points in groups.items():
         if len(points) != keypoints:
             raise ValueError(f"{path}: grouped points do not match keypoint count")
         points.sort(key=lambda p: (p[0], p[1]))
-        objects.append((class_id, _box(points, width, height, 0.03), points))
+        objects.append((class_id, _box(points, width, height, box_padding), points))
     return image_path, width, height, objects
 
 
@@ -159,7 +161,7 @@ def label_summary(source, excluded_dir=None):
 
 def export_labelme(source, destination, task, classes, keypoints=1,
                    validation_fraction=0.1, seed=42, tile_size=None, overlap=0.2,
-                   test_fraction=0.0, excluded_dir=None):
+                   test_fraction=0.0, excluded_dir=None, box_padding=DEFAULT_BOX_PADDING):
     """Write a new YOLO dataset, splitting source images before tiling."""
     source, destination = Path(source).resolve(), Path(destination).resolve()
     if not source.is_dir():
@@ -183,11 +185,14 @@ def export_labelme(source, destination, task, classes, keypoints=1,
         raise ValueError("Tile size must be a positive integer")
     if not 0 <= overlap < 1:
         raise ValueError("Overlap must be at least zero and less than one")
+    if (isinstance(box_padding, bool) or not isinstance(box_padding, (int, float))
+            or not math.isfinite(box_padding) or not 0 < box_padding <= 0.5):
+        raise ValueError("Keypoint box padding must be more than 0% and at most 50% of the image size")
     paths = annotation_paths(source, excluded)
     minimum_sources = 3 if test_fraction else 2
     if len(paths) < minimum_sources:
         raise ValueError("At least two labeled source images are needed, or three when using a test split")
-    pairs = [_load_pair(path, task, classes, keypoints) for path in paths]
+    pairs = [_load_pair(path, task, classes, keypoints, box_padding) for path in paths]
     by_source, manifests = {}, {}
     for index, (image, _, _, _) in enumerate(pairs):
         by_source.setdefault(original_image(image, manifests), []).append(index)
@@ -257,6 +262,7 @@ def export_labelme(source, destination, task, classes, keypoints=1,
                 "keypoints": keypoints if task == "pose" else None,
                 "seed": seed, "validation_fraction": validation_fraction, "test_fraction": test_fraction,
                 "tile_size": tile_size, "overlap": overlap, "counts": counts,
+                "box_padding": box_padding if task == "pose" else None,
                 "validation_sources": [str(paths[i].relative_to(source)) for i in sorted(validation)],
                 "test_sources": [str(paths[i].relative_to(source)) for i in sorted(test)]}
     (destination / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")

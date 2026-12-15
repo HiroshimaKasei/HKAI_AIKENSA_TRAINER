@@ -69,7 +69,8 @@ class TrainingTests(unittest.TestCase):
                             "train_percent": 60, "val_percent": 20, "test_percent": 20,
                             "tile_size": "", "overlap": .2}}
         with patch("aikensa_trainer.training.gpu_status", return_value={"available": False}), \
-                patch("aikensa_trainer.training.subprocess.Popen", return_value=Mock(pid=123)):
+                patch("aikensa_trainer.training.subprocess.Popen", return_value=Mock(pid=123)), \
+                patch("aikensa_trainer.processes.watch_job"):
             result = start_training(data)
         run_dir = self.root / ".aikensa" / "runs" / result["id"]
         model = Mock(task="detect")
@@ -81,6 +82,39 @@ class TrainingTests(unittest.TestCase):
         self.assertEqual([job["dataset_counts"][k] for k in ("train", "val", "test")], [3, 1, 1])
         self.assertEqual(model.train.call_args.kwargs["data"], str(run_dir / "dataset" / "dataset.yaml"))
         self.assertTrue((run_dir / "dataset" / "images" / "test").is_dir())
+
+    def test_pose_box_padding_is_stored_as_a_fraction_and_validated(self):
+        base = {"project": str(self.root), "task": "pose", "model": "yolo-pose.pt",
+                "epochs": 1, "imgsz": 64, "batch": 1, "device": "cpu"}
+        labeled = {"source": str(self.root), "classes": "item", "keypoints": 1,
+                   "train_percent": 80, "val_percent": 20, "test_percent": 0, "tile_size": "", "overlap": .2}
+        for i in range(4):
+            Image.new("RGB", (200, 100)).save(self.root / f"{i}.png")
+            (self.root / f"{i}.json").write_text(json.dumps({
+                "imageWidth": 200, "imageHeight": 100,
+                "shapes": [{"label": "item", "shape_type": "point", "points": [[100, 50]]}]}))
+        for padding, expected in (("10", 0.1), (None, 0.03), ("", 0.03)):
+            settings = dict(labeled) if padding is None else {**labeled, "box_padding": padding}
+            with patch("aikensa_trainer.training.gpu_status", return_value={"available": False}), \
+                    patch("aikensa_trainer.training.subprocess.Popen", return_value=Mock(pid=123)), \
+                    patch("aikensa_trainer.processes.watch_job"):
+                result = start_training({**base, "labeled": settings})
+            job = json.loads((self.root / ".aikensa" / "runs" / result["id"] / "job.json").read_text())
+            self.assertAlmostEqual(job["labeled"]["box_padding"], expected)
+            if padding == "10":
+                # The worker builds the dataset with that margin: 10% of 200 x 100 px each side.
+                run_dir = self.root / ".aikensa" / "runs" / result["id"]
+                model = Mock(task="pose")
+                with patch.dict(sys.modules, {"ultralytics": types.SimpleNamespace(YOLO=Mock(return_value=model))}), \
+                        patch.dict(os.environ):
+                    run_worker(run_dir)
+                row = next((run_dir / "dataset" / "labels" / "train").iterdir()).read_text().split()
+                self.assertEqual(row[:5], ["0", "0.500000", "0.500000", "0.200000", "0.200000"])
+        runs = len(list((self.root / ".aikensa" / "runs").iterdir()))
+        for padding in ("0", "-1", "51", "nan", "wide"):
+            with self.assertRaises(ValueError):
+                start_training({**base, "labeled": {**labeled, "box_padding": padding}})
+        self.assertEqual(len(list((self.root / ".aikensa" / "runs").iterdir())), runs)
 
     def test_rejects_bad_split_before_creating_run(self):
         data = {"project": str(self.root), "task": "detect",
@@ -105,7 +139,8 @@ class TrainingTests(unittest.TestCase):
                 "augmentation": {"policy": "off", "horizontal": 25, "vertical": 10,
                                  "erasing": 5, "crop": 20, "color": 15}}
         with patch("aikensa_trainer.training.gpu_status", return_value={"available": False}), \
-                patch("aikensa_trainer.training.subprocess.Popen", return_value=Mock(pid=123)):
+                patch("aikensa_trainer.training.subprocess.Popen", return_value=Mock(pid=123)), \
+                patch("aikensa_trainer.processes.watch_job"):
             result = start_training(data)
         run_dir = self.root / ".aikensa" / "runs" / result["id"]
         model = Mock(task="classify")

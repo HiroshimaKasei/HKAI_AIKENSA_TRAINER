@@ -58,7 +58,10 @@
   reject a complicated grouping even if a valid split theoretically exists.
 - Pose supports configurable keypoint count. Two independent lines are two
   separate two-point instances, each ordered consistently. LabelMe grouped
-  points are sorted by x as in the original pose notebook.
+  points are sorted by x as in the original pose notebook. Pose boxes are
+  generated from the keypoints with an adjustable margin (Train page, default
+  3% of the image size per side, 0.5-50%); drawn rectangles are not used as
+  pose boxes.
 - The browser editor saves LabelMe JSON alongside source images and retains
   existing sidecar metadata and shape attributes. It rejects unsupported
   masks, invalid coordinates, ambiguous image basenames, mismatched image
