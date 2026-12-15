@@ -476,3 +476,15 @@ body.light .card { box-shadow:0 1px 2px #1b2b3a0d; }
   #labeling.explorer-collapsed .label-workspace { grid-template-columns:minmax(0,1fr) 320px; }
 }
 
+
+/* Import tiling: grid tiles or left/right end crops for both-end keypoints. */
+.tile-mode { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin:0 0 12px; }
+.tile-mode .choice-caption { margin:0; flex-basis:100%; }
+.tile-mode-option { display:inline-flex; align-items:center; gap:8px; margin:0; font-weight:500; font-size:13px; cursor:pointer; }
+.tile-mode-option input { margin:0; }
+.tile-ends { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 24px; max-width:760px; }
+.tile-end .choice-caption { display:block; margin:0 0 2px; }
+.tile-end-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.tile-end-fields label { margin-top:4px; }
+#importTileEnds > p { margin:10px 0 0; max-width:84ch; }
+@media (max-width:700px) { .tile-ends { grid-template-columns:1fr; } }

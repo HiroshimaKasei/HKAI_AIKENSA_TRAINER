@@ -222,20 +222,82 @@ def source_image_size(source):
 
 
 def create_tiled_workflow(project, source, name, task, width, height, overlap_percent):
-    root = project_root(project)
-    if task not in {"detect", "pose"}:
-        raise ValueError("Choose detection or pose for the tiled workspace")
     if type(width) is not int or type(height) is not int or min(width, height) < 1:
         raise ValueError("Tile width and height must be positive whole numbers")
     if (type(overlap_percent) not in {int, float} or not 0 <= overlap_percent < 100):
         raise ValueError("Overlap must be at least 0% and less than 100%")
+    overlap = overlap_percent / 100
+
+    def fit(inputs):
+        nonlocal width, height
+        largest = _largest_image_size(inputs)
+        if largest["count"]:
+            # Tile size follows the largest source image; anything bigger would only be padding.
+            width, height = min(width, largest["width"]), min(height, largest["height"])
+
+    def crops(path, image, index):
+        for y in tile_starts(image.height, height, overlap):
+            for x in tile_starts(image.width, width, overlap):
+                yield f"{path.stem[:60]}_{index:06d}_y{y:06d}_x{x:06d}.png", (x, y, x + width, y + height)
+
+    result = _create_cropped_workflow(project, source, name, task, crops, fit,
+                                      lambda: {"width": width, "height": height, "overlap_percent": overlap_percent})
+    result.update(width=width, height=height)
+    return result
+
+
+END_SIDES = ("left", "right")
+
+
+def _end_range(value, side):
+    if (not isinstance(value, (list, tuple)) or len(value) != 2 or
+            any(type(item) is not int for item in value) or not 0 <= value[0] < value[1]):
+        raise ValueError(f"The {side} crop needs whole-number pixels with 0 <= from < to")
+    return int(value[0]), int(value[1])
+
+
+def image_side(path):
+    """'left' or 'right' when the file name names exactly one side, None when it names neither."""
+    name = Path(path).stem.casefold()
+    sides = [side for side in END_SIDES if side in name]
+    if len(sides) > 1:
+        raise ValueError(f"The file name contains both left and right: {Path(path).name}")
+    return sides[0] if sides else None
+
+
+def create_end_cropped_workflow(project, source, name, task, left, right):
+    """Crop each image to a horizontal x range: [from, to) like image[:, from:to].
+
+    Images named with "left" keep the left range and "right" images the right range;
+    images naming neither side give one crop of each, recorded with the same original.
+    """
+    ranges = {"left": _end_range(left, "left"), "right": _end_range(right, "right")}
+
+    def crops(path, image, index):
+        side = image_side(path)
+        for current in [side] if side else END_SIDES:
+            start, end = ranges[current]
+            if end > image.width:
+                raise ValueError(f"The {current} crop {start}-{end} px is outside the image width "
+                                 f"{image.width} px: {path.name}")
+            yield (f"{path.stem[:60]}_{index:06d}_{current}_x{start:06d}.png",
+                   (start, 0, end, image.height))
+
+    return _create_cropped_workflow(project, source, name, task, crops, None,
+                                    lambda: {"mode": "ends", "left": list(ranges["left"]),
+                                             "right": list(ranges["right"])})
+
+
+def _create_cropped_workflow(project, source, name, task, crops, fit, settings):
+    """Write the crops of every source image into a new workspace and record their originals."""
+    root = project_root(project)
+    if task not in {"detect", "pose"}:
+        raise ValueError("Choose detection or pose for the tiled workspace")
     source, source_folder, inputs = _tile_inputs(source)
     if not inputs:
         raise ValueError("No supported images found in the selected folder")
-    largest = _largest_image_size(inputs)
-    if largest["count"]:
-        # Tile size follows the largest source image; anything bigger would only be padding.
-        width, height = min(width, largest["width"]), min(height, largest["height"])
+    if fit:
+        fit(inputs)
     list_workflows(str(root))
     directory = root / "workflows"
     directory.mkdir(exist_ok=True)
@@ -246,24 +308,18 @@ def create_tiled_workflow(project, source, name, task, width, height, overlap_pe
         if destination.exists() or destination.is_symlink():
             raise ValueError("A workspace with this name already exists")
         tiles, manifests = {}, {}
-        overlap = overlap_percent / 100
         for index, path in enumerate(inputs, start=1):
             source_name = path.relative_to(source_folder).as_posix()
             original = str(original_image(path, manifests))
             try:
                 with Image.open(path) as image:
                     image = ImageOps.exif_transpose(image).convert("RGB")
-                    xs = tile_starts(image.width, width, overlap)
-                    for y in tile_starts(image.height, height, overlap):
-                        for x in xs:
-                            tile_name = f"{path.stem[:60]}_{index:06d}_y{y:06d}_x{x:06d}.png"
-                            bounds = (x, y, x + width, y + height)
-                            image.crop(bounds).save(Path(staged["images"]) / tile_name)
-                            tiles[tile_name] = {"source": source_name, "original": original, "bounds": bounds}
+                    for tile_name, bounds in crops(path, image, index):
+                        image.crop(bounds).save(Path(staged["images"]) / tile_name)
+                        tiles[tile_name] = {"source": source_name, "original": original, "bounds": bounds}
             except Image.DecompressionBombError as exc:
                 raise ValueError(f"Source image or tile exceeds the pixel limit: {source_name}") from exc
-        metadata = {"source": str(source), "width": width, "height": height,
-                    "overlap_percent": overlap_percent, "tiles": tiles}
+        metadata = {"source": str(source), **settings(), "tiles": tiles}
         manifest = Path(staged["path"]) / ".aikensa" / "image-tiles.json"
         manifest.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
         with IMPORT_LOCK:
@@ -271,20 +327,24 @@ def create_tiled_workflow(project, source, name, task, width, height, overlap_pe
                 raise ValueError("A workspace with this name already exists")
             Path(staged["path"]).rename(destination)
     return {"name": name, "task": task, "path": str(destination), "images": str(destination / "images"),
-            "source_count": len(inputs), "tile_count": len(tiles), "width": width, "height": height}
+            "source_count": len(inputs), "tile_count": len(tiles), "width": None, "height": None}
 
 
 @contextmanager
 def tiled_import_source(source, tiling):
-    """Prepare tiles off-workspace; callers publish only a completed import."""
-    if not isinstance(tiling, dict) or set(tiling) != {"width", "height", "overlap_percent"}:
-        raise ValueError("Specify tile width, height and overlap percentage")
+    """Prepare tiles or end crops off-workspace; callers publish only a completed import."""
+    grid = isinstance(tiling, dict) and set(tiling) == {"width", "height", "overlap_percent"}
+    ends = isinstance(tiling, dict) and set(tiling) == {"mode", "left", "right"} and tiling["mode"] == "ends"
+    if not grid and not ends:
+        raise ValueError("Specify tile width, height and overlap percentage, or left and right crop ranges")
     if not isinstance(source, str) or not source.strip() or not Path(source).expanduser().is_dir():
         raise ValueError("Choose an existing source image folder")
     with tempfile.TemporaryDirectory(prefix="aikensa-import-tiles-") as temporary:
         staging = create_project(temporary, "staging")["project"]
-        result = create_tiled_workflow(staging, source, "tiles", "detect", **tiling)
-        yield result
+        if ends:
+            yield create_end_cropped_workflow(staging, source, "tiles", "pose", tiling["left"], tiling["right"])
+        else:
+            yield create_tiled_workflow(staging, source, "tiles", "detect", **tiling)
 
 
 def import_images(project, source, tiling=None):

@@ -307,6 +307,55 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual(before, after)
         self.assertFalse((Path(project) / ".aikensa" / "image-tiles.json").exists())
 
+    def test_end_crop_import_keeps_each_side_range_and_groups_by_original(self):
+        ends = self.root / "ends"
+        ends.mkdir()
+        # Column x is painted with value x so each crop's first and last columns show its range.
+        gradient = Image.new("L", (40, 6))
+        gradient.putdata([x for _ in range(6) for x in range(40)])
+        for name in ("part_LEFT_1.png", "part_right_1.png", "whole.png"):
+            gradient.convert("RGB").save(ends / name)
+        before = (ends / "whole.png").read_bytes()
+        project = create_project(str(self.root), "project")["project"]
+        tiling = {"mode": "ends", "left": [0, 16], "right": [30, 40]}
+        result = import_images(project, str(ends), tiling)
+        self.assertEqual((result["count"], result["tile_count"], result["source_count"]), (4, 4, 3))
+        self.assertEqual((ends / "whole.png").read_bytes(), before)
+        images = Path(result["images"])
+        crops = {}
+        for image in images.iterdir():
+            with Image.open(image) as crop:
+                crops[image.name] = (crop.size, crop.getpixel((0, 0))[0], crop.getpixel((crop.width - 1, 5))[0])
+        self.assertEqual(sorted(crops.values()), sorted([
+            ((16, 6), 0, 15), ((10, 6), 30, 39), ((16, 6), 0, 15), ((10, 6), 30, 39)]))
+        whole = [name for name in crops if name.startswith("whole_")]
+        self.assertEqual(sorted(name.split("_")[2] for name in whole), ["left", "right"])
+        self.assertEqual({original_image(images / name, {}) for name in whole}, {ends / "whole.png"})
+        self.assertEqual(len({original_image(p, {}) for p in images.iterdir()}), 3)
+        manifest = json.loads((Path(project) / ".aikensa" / "image-tiles.json").read_text(encoding="utf-8"))
+        self.assertEqual(len(manifest["tiles"]), 4)
+
+    def test_end_crop_validation_leaves_images_unchanged(self):
+        ends = self.root / "ends"
+        ends.mkdir()
+        Image.new("RGB", (40, 6)).save(ends / "a_left.png")
+        project = create_project(str(self.root), "project")["project"]
+        for left, right in (([0, 0], [30, 40]), ([5, 3], [30, 40]), ([-1, 4], [30, 40]),
+                            ([0, 16.5], [30, 40]), ([0, True], [30, 40]), ([0, 41], [30, 40])):
+            with self.assertRaises(ValueError):
+                import_images(project, str(ends), {"mode": "ends", "left": left, "right": right})
+        # A right image is checked only against the right range.
+        Image.new("RGB", (40, 6)).save(ends / "b_right.png")
+        with self.assertRaisesRegex(ValueError, "outside the image width"):
+            import_images(project, str(ends), {"mode": "ends", "left": [0, 16], "right": [30, 41]})
+        Image.new("RGB", (40, 6)).save(ends / "left_and_right.png")
+        with self.assertRaisesRegex(ValueError, "both left and right"):
+            import_images(project, str(ends), {"mode": "ends", "left": [0, 16], "right": [30, 40]})
+        with self.assertRaises(ValueError):
+            import_images(project, str(ends), {"mode": "grid", "left": [0, 16], "right": [30, 40]})
+        self.assertFalse(list((Path(project) / "images").iterdir()))
+        self.assertFalse((Path(project) / ".aikensa" / "image-tiles.json").exists())
+
     def test_classification_tiled_import_publishes_reviewable_tiles_with_original_sources(self):
         from aikensa_trainer import classification, crops
         project = create_project(str(self.root), "project")["project"]

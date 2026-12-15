@@ -13,7 +13,7 @@ Startup is Start AIKENSA Trainer.bat → Launch AIKENSA Trainer.ps1 → Run AIKE
 | server.py | HTTP handlers, static assets, request authentication/origin checks, application lifecycle. |
 | instance.py, processes.py | Per-user instance reuse and managed worker process lifecycle. `processes.watch_job` runs in a thread for every training, crop and prediction worker and marks the job failed (pointing to worker.log) if the process exits while its status is still starting/preparing/running. |
 | settings.py, dialog.py | User preferences and native folder/file selection. |
-| projects.py | Project/task creation, image import, tiling, project listing/deletion. |
+| projects.py | Project/task creation, image import, tiling, project listing/deletion. Grid tiles (`create_tiled_workflow`) and left/right end crops for both-end keypoints (`create_end_cropped_workflow`, side from the file name) share `_create_cropped_workflow`, which writes crops and the image-tiles.json provenance; import tiling accepts `{width, height, overlap_percent}` or `{mode: "ends", left: [from, to], right: [from, to]}`. |
 | dataset.py | LabelMe-to-YOLO conversion, shape validation/export rules, source grouping and tiling provenance. |
 | labeling.py | Image/sidecar access, validation, revision-aware saves, label summaries. |
 | label_crops.py | Class-folder PNG crops from annotations, fixed-size cropping, provenance manifest. |

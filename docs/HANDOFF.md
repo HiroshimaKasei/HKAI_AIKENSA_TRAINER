@@ -132,6 +132,15 @@ Verification: Python 94 passed; Node 52 passed. Browser check on an isolated ser
 
 Not fixed (recorded in DECISIONS.md): the server process keeps a CUDA context after the GPU status check; an original and its tiles in the same workspace can still be split apart.
 
+## Session 2026-12-15 (later): left/right end crops for both-end keypoints
+
+The user asked for a tiling option for both-end keypoint detection that crops the left and right images by x pixel values. This follows ref/03_Keypoint_edit.ipynb (LEFT_X_RANGE (0, 512), RIGHT_X_RANGE (328, 840), side taken from "left"/"right" in the file name). The user chose: crop at image import (label afterwards; existing labels are not carried over), and images naming neither side give one crop of each.
+
+- projects.py: `create_end_cropped_workflow` and `image_side`; grid tiling and end crops share `_create_cropped_workflow`. Ranges are `[from, to)` whole pixels; a range outside an image's width, or a name with both words, fails the whole import with the file name. Crop names end in `_<index>_<side>_x<from>.png`, and the tile manifest records each crop's original, so both crops of one image share a split.
+- Images page: **How to split** (Grid tiles / Left / right ends) appears in pose workspaces and for project-level shared images; From x / To x fields for each side, defaulting to 0-512 and the last 512 px of the widest image until edited; the last ranges are kept in localStorage (`aikensa-end-crop`). EN/JA text added.
+
+Verification: Python 96 passed (two new end-crop tests); Node 54 passed (two new tests). Browser check on an isolated server at 1920 × 950: in the Demo project's shared Images, the mode row appeared, ranges defaulted to 0-512 / 328-840 for 840 × 300 sample images, and importing part_left_01, part_right_01 and whole_01 gave four 512 × 300 crops with the expected originals in image-tiles.json; the Japanese labels displayed. Not checked: labeling and training a pose model on the crops, and the import from inside a pose workspace (covered by the Node test only).
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.
@@ -144,6 +153,7 @@ Not fixed (recorded in DECISIONS.md): the server process keeps a CUDA context af
 - Run details (metrics, curves, plots), interactive trained-model inference on dataset splits or other images, and weights/related-file export.
 - Data augmentation presets with Ultralytics position/color settings and Albumentations robustness effects (blur, noise, compression, lighting), with previews.
 - One-click English/Japanese and dark/light switching from the header, saved per user; layout tuned for 1920 × 1080.
+- Left/right end crops at import for both-end keypoints (x ranges per side, side from the file name).
 - Per-user preferences, single-instance reuse, managed Close, guarded project deletion, and guarded fast-forward startup updates.
 
 ## Verification performed for this handoff

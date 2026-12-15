@@ -10,6 +10,12 @@ Object.assign(text.en, {
   importTiles: "Tile and import images", importingImages: "Importing images…", invalidImportTiles: "Enter positive whole numbers for tile width and height, and an overlap from 0 to less than 100%.",
   tileLimit: "Largest image: {width} × {height} px. Tile width and height follow it and cannot be larger.",
   tileLimitChecking: "Checking image sizes…", tileLimitNone: "No readable images found in this folder.",
+  tileMode: "How to split", tileModeGrid: "Grid tiles", tileModeEnds: "Left / right ends (both-end keypoints)",
+  endLeft: "Left images", endRight: "Right images", endFrom: "From x (px)", endTo: "To x (px)",
+  endHelp: "Images with “left” in the file name keep the left range, and images with “right” keep the right range. Other images give one crop of each. A range keeps columns from x up to (not including) to x.",
+  endLimit: "Largest image: {width} × {height} px. Each range must fit inside the width of the images it applies to.",
+  importEnds: "Crop and import images", endWorking: "Cropping images…",
+  invalidImportEnds: "Enter whole numbers for each range, with From x at least 0 and less than To x.",
   stepProject: "Training setup", trainingApproach: "TRAINING WORKFLOW",
   multiTitle: "Multi AI training", singleTitle: "Single AI training",
   multiDescription: "One source dataset. Multiple models in one project.",
@@ -41,6 +47,12 @@ Object.assign(text.ja, {
   importTiles: "分割して画像を取り込む", importingImages: "画像を取り込み中…", invalidImportTiles: "幅と高さは正の整数、重なりは 0% 以上 100% 未満で指定してください。",
   tileLimit: "最大の画像: {width} × {height} px。タイルの幅と高さはこのサイズに合わせ、これを超えることはできません。",
   tileLimitChecking: "画像サイズを確認中…", tileLimitNone: "このフォルダーに読み込める画像がありません。",
+  tileMode: "分割の方法", tileModeGrid: "格子状のタイル", tileModeEnds: "左右の端 (両端キーポイント)",
+  endLeft: "左側の画像", endRight: "右側の画像", endFrom: "開始 x (px)", endTo: "終了 x (px)",
+  endHelp: "ファイル名に「left」を含む画像は左の範囲、「right」を含む画像は右の範囲を切り出します。どちらも含まない画像からは両方を 1 枚ずつ切り出します。範囲は開始 x から終了 x の手前までの列です。",
+  endLimit: "最大の画像: {width} × {height} px。各範囲は、対象となる画像の幅に収まる必要があります。",
+  importEnds: "切り出して画像を取り込む", endWorking: "画像を切り出し中…",
+  invalidImportEnds: "各範囲に整数を入力してください。開始 x は 0 以上で、終了 x より小さくしてください。",
   stepProject: "学習のセットアップ", trainingApproach: "学習ワークフロー",
   multiTitle: "マルチ AI 学習", singleTitle: "シングル AI 学習",
   multiDescription: "1 つの元データから、複数のモデルを学習します。",
@@ -94,9 +106,49 @@ Object.assign(text.ja, {
     $("importTileOptions").disabled = !tiled || scopeBusy;
     $("importTileEnabled").setAttribute("aria-expanded", String(!!tiled));
     $("importTileEnabled").disabled = scopeBusy;
-    $("importImages").textContent = t(tiled ? "importTiles" : "importImages");
+    const allowed = endsAllowed(), ends = tiled && tileMode() === "ends";
+    if (!allowed) { $("importTileModeGrid").checked = true; $("importTileModeEnds").checked = false; }
+    $("importTileModeRow").classList.toggle("hidden", !allowed);
+    $("importTileGrid").classList.toggle("hidden", ends);
+    $("importTileEnds").classList.toggle("hidden", !ends);
+    $("importImages").textContent = t(ends ? "importEnds" : tiled ? "importTiles" : "importImages");
     renderTileLimit();
   }
+  // Left/right end crops are for both-end keypoints: offered in pose workspaces and for shared project images.
+  function endsAllowed() {
+    return (mode() === "multi" && !currentWorkflow) || $("trainTask").value === "pose";
+  }
+  function tileMode() {
+    return $("importTileModeEnds").checked && endsAllowed() ? "ends" : "grid";
+  }
+  // Crop ranges are remembered per browser; until edited, the right range follows the widest image.
+  const endKey = "aikensa-end-crop";
+  let endEdited = false;
+  try {
+    const saved = JSON.parse(localStorage.getItem(endKey) || "null");
+    if (saved && Array.isArray(saved.left) && Array.isArray(saved.right)) {
+      for (const [side, name] of [["left", "Left"], ["right", "Right"]]) {
+        $(`importEnd${name}From`).valueAsNumber = saved[side][0];
+        $(`importEnd${name}To`).valueAsNumber = saved[side][1];
+      }
+      endEdited = true;
+    }
+  } catch { /* Ignore unreadable saved ranges. */ }
+  function endRanges() {
+    const read = id => $(id).valueAsNumber;
+    return {left: [read("importEndLeftFrom"), read("importEndLeftTo")],
+            right: [read("importEndRightFrom"), read("importEndRightTo")]};
+  }
+  function followWidestImage() {
+    const width = tileLimit && tileLimit.count ? tileLimit.width : 0;
+    if (endEdited || !width) return;
+    const span = Math.min(512, width);
+    $("importEndLeftFrom").valueAsNumber = 0; $("importEndLeftTo").valueAsNumber = span;
+    $("importEndRightFrom").valueAsNumber = width - span; $("importEndRightTo").valueAsNumber = width;
+  }
+  const endInputs = ["importEndLeftFrom", "importEndLeftTo", "importEndRightFrom", "importEndRightTo"];
+  for (const id of endInputs) $(id).onchange = () => { endEdited = true; };
+  for (const id of ["importTileModeGrid", "importTileModeEnds"]) $(id).onchange = renderImport;
   // Tile width and height follow the largest image in the import source: a tile larger than
   // every image would only be padding. Each field shows min(requested, largest), where requested is
   // the last value the user typed (1024 by default), so it follows the size back up for larger images.
@@ -107,7 +159,7 @@ Object.assign(text.ja, {
     const limit = tileLimit;
     $("importTileLimit").textContent = !limit ? "" : limit.checking ? t("tileLimitChecking")
       : limit.error ? `${t("error")}: ${limit.error}` : !limit.count ? t("tileLimitNone")
-      : t("tileLimit").replace("{width}", limit.width).replace("{height}", limit.height);
+      : t(tileMode() === "ends" ? "endLimit" : "tileLimit").replace("{width}", limit.width).replace("{height}", limit.height);
   }
   function applyTileLimit() {
     for (const [field, key] of tileFields) {
@@ -117,6 +169,7 @@ Object.assign(text.ja, {
       // An empty or invalid entry is left for the import validation to report.
       if (Number.isFinite(wanted)) input.valueAsNumber = max ? Math.min(wanted, max) : wanted;
     }
+    followWidestImage();
     renderTileLimit();
   }
   async function refreshTileLimit() {
@@ -174,7 +227,16 @@ Object.assign(text.ja, {
       if (scopeBusy) return;
       const classify = !shared && $("trainTask").value === "classify";
       const data = {project: shared ? rootProject : project, source: $("importSource").value};
-      if (tiled) {
+      const ends = tiled && tileMode() === "ends";
+      if (ends) {
+        const ranges = endRanges();
+        const valid = [ranges.left, ranges.right].every(([from, to]) => Number.isInteger(from) && Number.isInteger(to) && from >= 0 && from < to);
+        if (!valid) {
+          $("imageImportStatus").textContent = t("invalidImportEnds");
+          throw Error(t("invalidImportEnds"));
+        }
+        data.tiling = {mode: "ends", ...ranges};
+      } else if (tiled) {
         const width = $("importTileWidth").valueAsNumber, height = $("importTileHeight").valueAsNumber;
         const overlap = $("importTileOverlap").valueAsNumber;
         if (!Number.isInteger(width) || width < 1 || !Number.isInteger(height) || height < 1 || !Number.isFinite(overlap) || overlap < 0 || overlap >= 100) {
@@ -184,9 +246,10 @@ Object.assign(text.ja, {
         data.tiling = {width, height, overlap_percent: overlap};
       }
       scopeBusy = true; $("importImages").disabled = true; renderImport();
-      $("imageImportStatus").textContent = t(tiled ? "tileWorking" : "importingImages");
+      $("imageImportStatus").textContent = t(ends ? "endWorking" : tiled ? "tileWorking" : "importingImages");
       try {
         const result = await api(classify ? "/classification/import" : "/projects/import", data);
+        if (ends) { localStorage.setItem(endKey, JSON.stringify({left: data.tiling.left, right: data.tiling.right})); endEdited = true; }
         $("imageImportStatus").textContent = `${result.count} ${t("importedImages")}`;
         toast($("imageImportStatus").textContent);
         if (classify) await window.classificationReview.refresh(result.id);

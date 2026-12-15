@@ -69,6 +69,20 @@ to that workspace's `images` folder, and the training task is fixed to its type.
   1024 px height becomes 600 px for 1600 × 600 images). Each field remembers
   the value you entered (1024 px by default), so it goes back up when you
   choose a folder with larger images.
+- **Left / right end crops for both-end keypoints:** in a pose workspace, or
+  when importing the project's shared source images, **How to split** also
+  offers **Left / right ends**. Set a From x / To x range for left images and
+  one for right images; a range keeps the columns from From x up to, but not
+  including, To x (like `image[:, from:to]` in the earlier keypoint notebook).
+  Images whose file name contains "left" keep the left range, "right" images
+  keep the right range, and images naming neither side give one crop of each.
+  A name containing both words, or a range wider than an image it applies to,
+  stops the import with the file name and nothing is imported. The ranges
+  start at 0-512 and the last 512 px of the widest image (328-840 for 840 px
+  images) until you edit them, and the last ranges used are remembered in this
+  browser. Crops are imported unlabeled: label the cropped images afterwards.
+  Both crops of one image stay in the same training split. The option is not
+  shown in detection or classification workspaces.
 
 ### Export annotation crops
 

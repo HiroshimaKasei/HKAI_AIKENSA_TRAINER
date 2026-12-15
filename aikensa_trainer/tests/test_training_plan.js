@@ -361,3 +361,58 @@ test("failed tile imports leave settings available for retry and show an inline 
   assert.equal(s.element("imageImportStatus").textContent, "error: Unreadable image");
   assert.deepEqual(s.calls.navigation, []);
 });
+
+test("pose workspaces can crop left and right ends; the right range follows the widest image", async () => {
+  const s = setup();
+  s.context.currentWorkflow = {task: "pose"};
+  s.element("trainTask").value = "pose";
+  s.state.sizes = {"C:\\ends": {count: 4, width: 840, height: 300}};
+  s.element("importSource").value = "C:\\ends";
+  s.element("importTileEnabled").checked = true;
+  await s.element("importTileEnabled").onchange();
+  assert.equal(s.element("importTileModeRow").classList.contains("hidden"), false);
+  assert.equal(s.element("importTileEnds").classList.contains("hidden"), true);
+  s.element("importTileModeEnds").checked = true;
+  s.element("importTileModeEnds").onchange();
+  assert.equal(s.element("importTileEnds").classList.contains("hidden"), false);
+  assert.equal(s.element("importTileGrid").classList.contains("hidden"), true);
+  assert.equal(s.element("importImages").textContent, "importEnds");
+  assert.equal(s.element("importTileLimit").textContent, "endLimit");
+  const values = ["LeftFrom", "LeftTo", "RightFrom", "RightTo"].map(id => s.element("importEnd" + id).valueAsNumber);
+  assert.deepEqual(values, [0, 512, 328, 840]);
+  await s.element("importImages").onclick();
+  const call = s.calls.api.find(item => item.path === "/projects/import");
+  assert.deepEqual(JSON.parse(JSON.stringify(call.data.tiling)), {mode: "ends", left: [0, 512], right: [328, 840]});
+  assert.equal(s.element("imageImportStatus").textContent, "12 importedImages");
+  assert.deepEqual(JSON.parse(s.storage.get("aikensa-end-crop")), {left: [0, 512], right: [328, 840]});
+  // Edited ranges are kept when another folder is checked.
+  s.element("importEndRightFrom").valueAsNumber = 300; s.element("importEndRightFrom").onchange();
+  s.state.sizes["C:\\other"] = {count: 1, width: 1200, height: 300};
+  s.element("importSource").value = "C:\\other";
+  await s.element("importSource").onchange();
+  assert.equal(s.element("importEndRightFrom").valueAsNumber, 300);
+});
+
+test("end crops are not offered in detection workspaces and invalid ranges do not import", async () => {
+  const s = setup();
+  s.context.currentWorkflow = {task: "detect"};
+  s.element("trainTask").value = "detect";
+  s.element("importTileEnabled").checked = true;
+  s.element("importTileModeEnds").checked = true;
+  await s.element("importTileEnabled").onchange();
+  assert.equal(s.element("importTileModeRow").classList.contains("hidden"), true);
+  assert.equal(s.element("importTileModeEnds").checked, false);
+  await s.element("importImages").onclick();
+  assert.deepEqual(JSON.parse(JSON.stringify(s.calls.api.at(-1).data.tiling)), {width: 1024, height: 1024, overlap_percent: 20});
+  for (const [from, to] of [[-1, 10], [10, 10], [1.5, 10], [0, NaN]]) {
+    const p = setup();
+    p.context.currentWorkflow = {task: "pose"};
+    p.element("trainTask").value = "pose";
+    p.element("importTileEnabled").checked = true;
+    p.element("importTileModeEnds").checked = true;
+    for (const [id, value] of [["LeftFrom", from], ["LeftTo", to], ["RightFrom", 0], ["RightTo", 10]]) p.element("importEnd" + id).valueAsNumber = value;
+    await assert.rejects(p.element("importImages").onclick(), /invalidImportEnds/);
+    assert.equal(p.calls.api.filter(item => item.path === "/projects/import").length, 0);
+    assert.equal(p.context.scopeBusy, false);
+  }
+});
