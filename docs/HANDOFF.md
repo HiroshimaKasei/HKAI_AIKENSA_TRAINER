@@ -152,6 +152,17 @@ The user asked whether pose training has a box option and then asked to make it 
 
 Verification: Python 98 passed; Node 54 passed. Browser check on an isolated server at 1920 × 950 with the Demo project set to pose: the field appears below Keypoints per instance, entering 8 shows "box margin 8%" in the summary, the field hides for detection, and 8 is restored after reload. Not checked: a real pose training run with a changed margin, and the Japanese layout of the new field.
 
+## Session 2026-12-15 (later): sub-projects and run comparison
+
+The user found Results mixed every run of a task together and wanted to train a task several times and compare. They chose sub-projects as named groups of runs sharing the task's images and labels, compared with a table plus an overlay chart.
+
+- training.py: `experiment` on /train and /runs/import (default "Default", reuses existing spelling case-insensitively), `experiments`, `create_experiment`, `move_run` (refused for active runs). Runs without the field are shown under Default; files are unchanged.
+- run_results.py: `run_histories` for up to 12 runs. server.py: POST /experiments/list, /experiments/create (write lock), /runs/histories, /runs/experiment (write lock); GET /run-groups.js.
+- run-groups.js (new): tabs, table, chart, Train page picker, EN/JA text. The old table in index.html was removed. Starting training is blocked while a new name is still being typed.
+- Run details: titled like the table ("Run 2 · Baseline"), and a stray "null" line (an older bug) is gone.
+
+Verification: Python 102 passed; Node 61 passed. Browser check on an isolated server with the Demo project (synthetic runs) at 1920 × 950: creating sub-projects from both pages, moving a run, tabs, All runs, chart, run details, an empty task, Japanese, and light mode. The training request was captured with the right sub-project, not sent, so no real training run was started. Moving runs in a real project and pose/classification tables were not checked in the browser.
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.

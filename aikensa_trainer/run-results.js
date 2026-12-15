@@ -366,10 +366,11 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     const cards = L.headline(run.task, history, run.metrics);
     const counts = run.dataset_counts && typeof run.dataset_counts === "object"
       ? Object.entries(run.dataset_counts).filter(([, value]) => typeof value === "number").map(([key, value]) => `${key} ${value}`).join(" · ") : "";
-    root.replaceChildren(
+    // replaceChildren would print a null as text, so absent blocks are left out first.
+    root.replaceChildren(...[
       el("div", {class: "run-detail-head"},
         el("div", {},
-          el("h2", {class: "app-card-heading", text: fill(t("runDetailTitle"), {id: run.id})}),
+          el("h2", {class: "app-card-heading", title: run.id, text: (window.runGroups && window.runGroups.label && window.runGroups.label(run.id)) || fill(t("runDetailTitle"), {id: run.id})}),
           el("p", {class: "small", text: fill(t("runDetailMeta"), {task: t(run.task || "—"), model: String(run.model || "—").split(/[\\/]/).pop(),
             epochs: run.epochs ?? "—", device: run.device === "0" ? t("deviceGpu") : run.device === "cpu" ? t("deviceCpu") : (run.device || "—")})}),
           window.augmentationForm && window.augmentationForm.describeRun(run)
@@ -392,7 +393,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
         : el("p", {class: "small", text: t("metricsMissing")}),
       el("p", {class: "small muted", text: cards.length ? t("metricsHelp") + (counts ? " " + fill(t("datasetCounts"), {counts}) : "") : ""}),
       el("div", {class: "run-detail-grid"}, chartBlock(history), plotsBlock(plots)),
-      tryBlock(run, sources || {}));
+      tryBlock(run, sources || {})].filter(Boolean));
     drawChart();
     renderViewer();
   }
@@ -860,9 +861,10 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
   window.renderRuns = runs => {
     originalRenderRuns(runs);
     if (view.detail && view.project !== project) closeRun();
-    const rows = $("runsBody").children;
-    runs.forEach((run, index) => {
-      const row = rows[index];
+    // Rows follow the selected sub-project, so find each run's row by its id.
+    const rows = new Map([...$("runsBody").children].map(row => [row.dataset.run, row]));
+    runs.forEach(run => {
+      const row = rows.get(run.id);
       if (row && (run.best || run.metrics || L.isLive(run.status))) {
         const button = el("button", {class: "btn primary", type: "button", text: t("runDetails"), onclick: () => perform(() => openRun(run.id))});
         row.lastElementChild.prepend(button);

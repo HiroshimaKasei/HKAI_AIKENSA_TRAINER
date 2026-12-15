@@ -488,3 +488,43 @@ body.light .card { box-shadow:0 1px 2px #1b2b3a0d; }
 .tile-end-fields label { margin-top:4px; }
 #importTileEnds > p { margin:10px 0 0; max-width:84ch; }
 @media (max-width:700px) { .tile-ends { grid-template-columns:1fr; } }
+
+/* Results: sub-projects and run comparison */
+.run-groups { margin:4px 0 14px; }
+.group-head h3 { margin:0; font-size:13px; }
+.group-head p { margin:2px 0 8px; color:var(--muted); }
+.group-tabs { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.group-tab { display:inline-flex; align-items:center; gap:8px; }
+.group-count { min-width:20px; padding:0 6px; border-radius:9px; background:var(--border); font-size:11px; font-weight:600; text-align:center; font-variant-numeric:tabular-nums; }
+.group-all { margin-left:6px; border-style:dashed; }
+.group-new { min-height:30px; padding:4px 12px; font-size:12px; }
+.group-create { display:flex; flex-wrap:wrap; align-items:center; gap:6px; }
+.group-create input { width:220px; }
+.runs-table th.num, .runs-table td.num { text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.runs-table th { white-space:nowrap; }
+.runs-table td { vertical-align:middle; }
+.runs-table .run-pick { width:1%; text-align:center; }
+.runs-table .run-name, .runs-table .run-model { white-space:nowrap; }
+.runs-table .run-name strong { display:block; }
+.runs-table .run-settings { color:var(--muted); min-width:160px; }
+.runs-table .run-state { min-width:110px; }
+.runs-table .run-state .run-progress { display:block; width:100%; margin-top:4px; }
+.runs-table .run-error { max-width:260px; color:var(--bad); }
+.runs-table td.metric-best { color:var(--ok); font-weight:700; }
+.runs-table .run-actions { white-space:nowrap; }
+.runs-table .run-actions > * { margin:2px 4px 2px 0; }
+.runs-table .run-actions .btn { min-height:28px; padding:3px 10px; font-size:12px; }
+.run-move { width:auto; max-width:130px; min-height:28px; padding:2px 6px; font-size:12px; }
+.run-compare { margin-top:16px; padding-top:14px; border-top:1px solid var(--border); }
+.compare-metric { display:flex; align-items:center; gap:8px; font-size:12px; color:var(--muted); }
+.compare-metric { flex:none; white-space:nowrap; }
+.compare-metric select { width:auto; min-width:150px; }
+.compare-chart svg { width:100%; height:auto; max-height:300px; }
+.compare-legend { display:flex; flex-wrap:wrap; gap:6px 18px; margin:8px 0 0; padding:0; list-style:none; font-size:12px; }
+.compare-legend li { display:flex; align-items:center; gap:6px; }
+.compare-legend small { color:var(--muted); }
+.compare-swatch { width:14px; height:3px; border-radius:2px; }
+/* Train action bar: which sub-project the run joins */
+.train-experiment { display:flex; flex-direction:column; gap:4px; min-width:190px; max-width:260px; }
+.train-experiment label { color:var(--muted); font-size:11px; font-weight:600; letter-spacing:.04em; text-transform:uppercase; }
+.train-experiment .group-create input { width:100%; }

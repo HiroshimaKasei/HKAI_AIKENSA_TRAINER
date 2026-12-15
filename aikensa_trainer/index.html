@@ -141,7 +141,7 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <div id="cropInputOption" class="card hidden"><h2 data-i="optionalCrops">Optional: classify detected parts</h2><p data-i="optionalCropsHelp">Use a detection checkpoint to crop parts instead of classifying whole images. Crops enter the same review explorer.</p><button class="btn" data-page="crops" data-i="generate">Generate crops</button></div>
 </section>
 <section id="results" class="hidden"><h1 data-i="stepResults">Results</h1>
-<div class="card"><div class="row"><div><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-results"/></svg><span data-i="runs">Training runs &amp; model comparison</span></h2><p data-i="runsHelp">Latest validation metrics are shown side by side. Compare runs using the same dataset and split.</p></div><button class="btn" id="importRun"><svg class="app-icon " aria-hidden="true" focusable="false"><use href="#app-icon-upload"/></svg><span data-i="importRun">Import previous run…</span></button><button class="btn" id="refreshRuns"><svg class="app-icon " aria-hidden="true" focusable="false"><use href="#app-icon-refresh"/></svg><span data-i="refresh">Refresh</span></button></div><div class="scroll"><table><thead><tr><th data-i="run">Run</th><th data-i="task">Task</th><th data-i="model">Model</th><th data-i="status">Status</th><th data-i="metrics">Final metrics</th><th data-i="weights">Weights</th></tr></thead><tbody id="runsBody"></tbody></table></div><div id="emptyRuns" class="runs-empty"><p data-i="noRuns">Open a project to see its runs.</p><button class="btn primary icon-btn" data-page="training"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-train"/></svg><span data-i="goTrain">Go to training</span></button></div><pre id="runLog" class="hidden"></pre></div>
+<div class="card"><div class="row"><div><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-results"/></svg><span data-i="runs">Training runs &amp; model comparison</span></h2><p data-i="runsHelp">Latest validation metrics are shown side by side. Compare runs using the same dataset and split.</p></div><button class="btn" id="importRun"><svg class="app-icon " aria-hidden="true" focusable="false"><use href="#app-icon-upload"/></svg><span data-i="importRun">Import previous run…</span></button><button class="btn" id="refreshRuns"><svg class="app-icon " aria-hidden="true" focusable="false"><use href="#app-icon-refresh"/></svg><span data-i="refresh">Refresh</span></button></div><div id="runGroupBar" class="run-groups"></div><div class="scroll"><table class="runs-table"><thead id="runsHead"></thead><tbody id="runsBody"></tbody></table></div><div id="emptyRuns" class="runs-empty"><p data-i="noRuns">Open a project to see its runs.</p><button class="btn primary icon-btn" data-page="training"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-train"/></svg><span data-i="goTrain">Go to training</span></button></div><pre id="runLog" class="hidden"></pre><section id="runCompare" class="run-block run-compare hidden" aria-live="polite"></section></div>
 <div class="card run-detail hidden" id="runDetail" aria-live="polite"></div>
 <details class="card"><summary data-i="gpu">GPU status</summary><div class="metric" id="gpuName">—</div><p id="gpuDetail"></p><button class="btn" id="refreshGpu"><svg class="app-icon " aria-hidden="true" focusable="false"><use href="#app-icon-refresh"/></svg><span data-i="refresh">Refresh</span></button></details>
 </section>
@@ -341,7 +341,7 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 </fieldset>
 </div>
 <div class="card train-step aug-step" role="group" id="augmentationStep"></div>
-<div class="train-actionbar"><div class="train-actionbar-text"><small data-i="trainSummaryLabel">Ready to start</small><strong id="trainSummary">—</strong><p id="trainBlocker" class="small warning hidden" role="status"></p><p id="trainingStatus" class="small" role="status"></p></div><button class="btn primary train-start" id="startTraining"><svg class="app-icon " aria-hidden="true" focusable="false"><use href="#app-icon-train"/></svg><span data-i="startTraining">Start training</span></button></div>
+<div class="train-actionbar"><div class="train-actionbar-text"><small data-i="trainSummaryLabel">Ready to start</small><strong id="trainSummary">—</strong><p id="trainBlocker" class="small warning hidden" role="status"></p><p id="trainingStatus" class="small" role="status"></p></div><div class="train-experiment"><label for="trainExperiment" data-i="trainExperiment">Sub-project</label><select id="trainExperiment"></select><div id="trainExperimentCreate" class="group-create hidden"><input id="trainExperimentName" maxlength="60" data-ui-aria="groupNew" aria-label="New sub-project"><button class="btn primary" type="button" id="trainExperimentSave" data-i="groupCreate">Create</button><button class="btn" type="button" id="trainExperimentCancel" data-i="groupCancel">Cancel</button></div></div><button class="btn primary train-start" id="startTraining"><svg class="app-icon " aria-hidden="true" focusable="false"><use href="#app-icon-train"/></svg><span data-i="startTraining">Start training</span></button></div>
 </form>
 <details class="card"><summary data-i="advancedDatasets">Advanced: dataset tools</summary><p data-i="advancedDatasetHelp">Optional exports and external class-folder preparation. Not required for normal training.</p><button class="btn" data-page="dataset" data-i="dataset">Dataset preparation</button></details></section>
 <section id="settings" class="hidden"><h1 data-i="settings">Settings</h1><div class="card"><h2 data-i="settingsLocations">Default folders</h2><p data-i="settingsHelp">These preferences are saved for your Windows user and apply when the app restarts.</p><form id="settingsForm">
@@ -654,30 +654,10 @@ async function refreshGpu(){const g=await api("/gpu");gpu=g;$("gpuName").textCon
 function updateRisk(){const risk=$("device").value==="0"&&gpu&&(!gpu.available||gpu.free_mib<3000||Number($("imgsz").value)>=1280||Number($("batch").value)>=8||["l","x"].includes($("modelSize").value));$("risk").textContent=risk?(lang==="ja"?"警告：VRAM が不足する可能性があります。モデル・画像サイズまたはバッチ数を下げてください。":"Warning: VRAM may be insufficient. Reduce model size, image size, or batch size."):""}
 ["device","imgsz","batch"].forEach(id=>$(id).addEventListener("input",updateRisk));
 $("refreshGpu").onclick=()=>perform(refreshGpu);
-function renderRuns(runs){
-  const body=$("runsBody");body.replaceChildren();$("emptyRuns").classList.toggle("hidden",!!runs.length);
-  const view=window.trainingForm;
-  for(const r of runs){
-    const row=document.createElement("tr");
-    const id=document.createElement("td");id.textContent=r.id;id.className="run-id";row.append(id);
-    for(const value of [r.task?t(r.task):"—",r.model?r.model.split(/[\\/]/).pop():"—"]){const cell=document.createElement("td");cell.textContent=value;row.append(cell)}
-    const state=document.createElement("td"),badge=document.createElement("span");
-    badge.className=`run-status run-${r.status||"unknown"}`;badge.textContent=view?view.statusLabel(r.status):(r.status||"—");state.append(badge);
-    const progress=view?view.runProgress(r):null;
-    if(progress){const bar=document.createElement("progress"),note=document.createElement("small");bar.max=progress.total;bar.value=progress.done;bar.className="run-progress";note.textContent=`${t("epochs")} ${progress.done} / ${progress.total}`;state.append(bar,note)}
-    if(r.status==="failed"&&r.error){const note=document.createElement("small");note.className="run-error";note.textContent=r.error.length>160?r.error.slice(0,157)+"…":r.error;note.title=r.error;state.append(note)}
-    row.append(state);
-    const metrics=document.createElement("td");
-    const entries=view?view.metricEntries(r.metrics):Object.entries(r.metrics||{}).filter(([k])=>k.includes("metrics/"));
-    if(entries.length){const list=document.createElement("dl");list.className="run-metrics";for(const [name,value] of entries){const term=document.createElement("dt"),data=document.createElement("dd");term.textContent=name;data.textContent=value;list.append(term,data)}metrics.append(list)}else metrics.textContent="—";
-    row.append(metrics);
-    const cell=document.createElement("td");
-    if(r.best){const use=document.createElement("button");use.className="btn";use.textContent=t("use");use.title=r.best;use.onclick=()=>{$("trainModel").value=r.best;$("cropModel").value=r.best;$("autoModel").value=r.best;toast(`${t("useWeightsDone")}\n${r.best}`)};cell.append(use)}
-    const log=document.createElement("button");log.className="btn";log.textContent=t("log");log.onclick=()=>{$("runLog").textContent=r.error||r.log_tail||"—";$("runLog").classList.remove("hidden")};cell.append(log);row.append(cell);body.append(row)
-  }
-}
+// The Results table is drawn by run-groups.js (sub-project tabs, comparison table and chart).
+function renderRuns(runs){if(window.runGroups&&window.runGroups.render)window.runGroups.render(runs)}
 async function refreshRuns(){requireProject();const requested=project;const result=await api("/runs",{project:requested});if(project===requested)renderRuns(result.runs)}$("refreshRuns").onclick=()=>perform(refreshRuns);
-$("importRun").onclick=()=>perform(async()=>{requireProject();const selected=await api("/browse",{kind:"folder"});if(!selected.path)return;const r=await api("/runs/import",{project,folder:selected.path});toast(`${t("saved")}: ${r.id}`);await refreshRuns()});
+$("importRun").onclick=()=>perform(async()=>{requireProject();const selected=await api("/browse",{kind:"folder"});if(!selected.path)return;const r=await api("/runs/import",{project,folder:selected.path,experiment:window.runGroups&&window.runGroups.trainTarget?window.runGroups.trainTarget():undefined});toast(`${t("saved")}: ${r.id}`);await refreshRuns()});
 $("exportForm").onsubmit=e=>{e.preventDefault();perform(async()=>{const requested=project;const data=Object.fromEntries(["source","destination","task","classes","keypoints","tile_size","overlap"].map(id=>[id,$(id).value]));const r=await api("/export",data);if(project!==requested)return;toast(`${t("done")}: ${JSON.stringify(r.counts)}`);$("trainTask").value=data.task;updateTask();$("trainSourceMode").value="prepared";updateSourceMode();$("trainDataset").value=data.destination+"\\dataset.yaml";await navigateTo("training")})};
 function updateClassFolderButtons(){
   const buttons=$("classFolderRows").querySelectorAll(".class-folder-remove");
@@ -767,7 +747,8 @@ $("trainForm").onsubmit=e=>{e.preventDefault();perform(async()=>{
   requireProject();if(scopeBusy)return;
   const mode=$("trainSourceMode").value,labeled=mode==="labeled";
   if(window.labelEditor&&window.labelEditor.hasUnsaved())throw Error(t("saveBeforeTrain"));
-  const data={project,task:$("trainTask").value,dataset:$("trainDataset").value,model:$("trainModel").value,device:$("device").value,epochs:$("epochs").value,imgsz:$("imgsz").value,batch:$("batch").value};
+  if(window.runGroups&&window.runGroups.pending&&window.runGroups.pending())throw Error(t("trainExperimentPending"));
+  const data={project,task:$("trainTask").value,dataset:$("trainDataset").value,model:$("trainModel").value,device:$("device").value,epochs:$("epochs").value,imgsz:$("imgsz").value,batch:$("batch").value,experiment:window.runGroups&&window.runGroups.trainTarget?window.runGroups.trainTarget():undefined};
   const split={train_percent:$("trainPercent").value,val_percent:$("valPercent").value,test_percent:$("testPercent").value};
   if(mode!=="prepared"&&Math.abs(Object.values(split).reduce((sum,value)=>sum+Number(value),0)-100)>.001)throw Error(t("classSplitHelp"));
   if(labeled)data.labeled={source:$("trainSource").value,classes:$("trainClasses").value,keypoints:$("trainKeypoints").value,box_padding:$("trainBoxPadding").value,...split,tile_size:$("trainTile").value,overlap:$("trainOverlap").value};
@@ -816,5 +797,5 @@ window.addEventListener("DOMContentLoaded",()=>{
   if(rootProject)perform(async()=>{const result=await api("/workflows/list",{project:rootProject});const selected=result.workflows.find(item=>item.path.toLocaleLowerCase()===project.toLocaleLowerCase())||null;const missing=project.toLocaleLowerCase()!==rootProject.toLocaleLowerCase()&&!selected;await switchScope(result.project.path,selected,result.workflows,false,result.project);if(missing)toast(t("workflowMissing"))});
 });
 setInterval(()=>{if(scopeReady&&!scopeBusy&&!$("results").classList.contains("hidden"))perform(refreshRuns)},10000);
-</script><script src="/label-autosave.js"></script><script src="/labeling.js"></script><script src="/classification.js"></script><script src="/workflow.js"></script><script src="/training-plan.js"></script><script src="/training-form.js"></script><script src="/run-results.js"></script>
+</script><script src="/label-autosave.js"></script><script src="/labeling.js"></script><script src="/classification.js"></script><script src="/workflow.js"></script><script src="/training-plan.js"></script><script src="/training-form.js"></script><script src="/run-groups.js"></script><script src="/run-results.js"></script>
 <script src="/augmentation-form.js"></script></body></html>

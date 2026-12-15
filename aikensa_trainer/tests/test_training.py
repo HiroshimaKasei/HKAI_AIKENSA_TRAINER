@@ -10,7 +10,9 @@ from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from aikensa_trainer.training import import_run, runs, start_training
+from aikensa_trainer.run_results import run_histories
+from aikensa_trainer.training import (create_experiment, experiment_name, experiments, import_run, move_run, runs,
+                                      start_training)
 from aikensa_trainer.worker import main as run_worker
 
 
@@ -160,3 +162,91 @@ class TrainingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SubProjectTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.root = Path(self.temp.name)
+
+    def tearDown(self):
+        self.temp.cleanup()
+
+    def run_folder(self, run_id, **job):
+        folder = self.root / ".aikensa" / "runs" / run_id
+        (folder / "output").mkdir(parents=True)
+        (folder / "job.json").write_text(json.dumps({"id": run_id, "task": "detect", **job}))
+        return folder
+
+    def test_old_runs_show_under_default_without_changing_files(self):
+        folder = self.run_folder("20260101-000000-aaaa", status="completed")
+        before = (folder / "job.json").read_text()
+        self.assertEqual(experiments(self.root), [{"name": "Default", "runs": 1, "created": None}])
+        self.assertEqual(runs(self.root)[0]["experiment"], "Default")
+        self.assertEqual((folder / "job.json").read_text(), before)
+        self.assertFalse((self.root / ".aikensa" / "experiments.json").exists())
+
+    def test_create_list_and_name_rules(self):
+        self.assertEqual([item["name"] for item in experiments(self.root)], ["Default"])
+        create_experiment(self.root, "  Box   margin 8% ")
+        create_experiment(self.root, "Baseline")
+        listed = experiments(self.root)
+        self.assertEqual([item["name"] for item in listed], ["Box margin 8%", "Baseline"])
+        self.assertTrue(all(item["runs"] == 0 and item["created"] for item in listed))
+        for name in ("baseline", "", "   ", "x" * 61, "bell\x07", 5):
+            with self.assertRaises(ValueError):
+                create_experiment(self.root, name)
+        self.assertEqual(experiment_name(None), "Default")
+        self.run_folder("20260101-000000-bbbb", status="completed", experiment="baseline run")
+        self.run_folder("20260101-000000-cccc", status="completed")
+        self.assertEqual([(item["name"], item["runs"]) for item in experiments(self.root)],
+                         [("Default", 1), ("Box margin 8%", 0), ("Baseline", 0), ("baseline run", 1)])
+
+    def test_training_and_imports_join_the_existing_spelling(self):
+        create_experiment(self.root, "Baseline")
+        for i in range(2):
+            Image.new("RGB", (40, 40)).save(self.root / f"{i}.png")
+            (self.root / f"{i}.json").write_text(json.dumps({"imageWidth": 40, "imageHeight": 40, "shapes": [
+                {"label": "item", "shape_type": "rectangle", "points": [[5, 5], [20, 20]]}]}))
+        data = {"project": str(self.root), "task": "detect", "model": "yolo.pt", "epochs": 1, "imgsz": 64,
+                "batch": 1, "device": "cpu", "experiment": " baseline ",
+                "labeled": {"source": str(self.root), "classes": "item", "keypoints": 1, "train_percent": 50,
+                            "val_percent": 50, "test_percent": 0, "tile_size": "", "overlap": .2}}
+        with patch("aikensa_trainer.training.gpu_status", return_value={"available": False}), \
+                patch("aikensa_trainer.training.subprocess.Popen", return_value=Mock(pid=1)), \
+                patch("aikensa_trainer.processes.watch_job"):
+            started = start_training(data)
+            with self.assertRaises(ValueError):
+                start_training({**data, "experiment": "x" * 61})
+        job = json.loads((self.root / ".aikensa" / "runs" / started["id"] / "job.json").read_text())
+        self.assertEqual(job["experiment"], "Baseline")
+        source = self.root / "old"
+        (source / "weights").mkdir(parents=True)
+        (source / "weights" / "best.pt").write_bytes(b"w")
+        (source / "args.yaml").write_text("task: detect\nmodel: yolo.pt\n")
+        imported = import_run(self.root, source, "New idea")
+        self.assertEqual(next(r for r in runs(self.root) if r["id"] == imported["id"])["experiment"], "New idea")
+        self.assertEqual([(item["name"], item["runs"]) for item in experiments(self.root)],
+                         [("Baseline", 1), ("New idea", 1)])
+
+    def test_move_finished_runs_only_and_read_histories(self):
+        done = self.run_folder("20260101-000000-dddd", status="completed", experiment="Default")
+        self.run_folder("20260101-000000-eeee", status="running")
+        create_experiment(self.root, "Margin")
+        self.assertEqual(move_run(self.root, "20260101-000000-dddd", "margin")["experiment"], "Margin")
+        self.assertEqual(json.loads((done / "job.json").read_text())["experiment"], "Margin")
+        with self.assertRaisesRegex(ValueError, "finishes"):
+            move_run(self.root, "20260101-000000-eeee", "Margin")
+        for bad in ("../outside", "missing"):
+            with self.assertRaisesRegex(ValueError, "not found"):
+                move_run(self.root, bad, "Margin")
+        with (done / "output" / "results.csv").open("w", newline="") as stream:
+            csv.writer(stream).writerows([["epoch", " metrics/mAP50(B)"], ["1", "0.5"], ["2", "0.7"]])
+        histories = run_histories(self.root, ["20260101-000000-dddd", "20260101-000000-eeee"])["histories"]
+        self.assertEqual(histories["20260101-000000-dddd"], {"columns": ["epoch", "metrics/mAP50(B)"],
+                                                             "rows": [[1.0, 0.5], [2.0, 0.7]]})
+        self.assertEqual(histories["20260101-000000-eeee"], {"columns": [], "rows": []})
+        for bad in ("one", ["x"] * 13, [1], ["missing"], ["../outside"]):
+            with self.assertRaises(ValueError):
+                run_histories(self.root, bad)
+

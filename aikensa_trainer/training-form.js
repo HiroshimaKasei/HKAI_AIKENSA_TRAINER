@@ -235,7 +235,8 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     return [t(task()), data.short || data.value, basename($("trainModel").value),
       `${$("epochs").value} ${t("epochs")}`, `${t("imageSize")} ${$("imgsz").value}`,
       task() === "pose" && mode() === "labeled" ? fill(t("boxMarginShort"), {value: $("trainBoxPadding").value}) : "",
-      hardware.short].filter(Boolean).join(" · ");
+      hardware.short,
+      window.runGroups && window.runGroups.trainTarget ? fill(t("summaryExperiment"), {name: window.runGroups.trainTarget()}) : ""].filter(Boolean).join(" · ");
   }
 
   function render() {

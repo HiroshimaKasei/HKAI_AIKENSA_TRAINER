@@ -41,6 +41,10 @@
   (RTX 5060). Each machine still needs a compatible NVIDIA driver, and the app
   runs a small CUDA operation before starting GPU work. Hardware validation
   has only been performed on the RTX 5060.
+- A sub-project is a named group of runs inside one task, not a copy of its
+  images or labels. Runs without an `experiment` in job.json are shown under
+  Default at read time; their files are not migrated. Renaming and deleting
+  sub-projects are not implemented.
 - Results lists app runs and their latest metrics. Use **Import previous
   run** for an existing Ultralytics run containing `args.yaml` and
   `weights/best.pt`; this adds a reference without copying the run. If it is

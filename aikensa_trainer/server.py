@@ -27,7 +27,7 @@ PROJECT_WRITES = {
     "/labels/save", "/labels/predict", "/labels/export-crops", "/labels/infer-crops",
     "/train", "/crops/start", "/crops/assign", "/crops/export",
     "/classification/import", "/classification/assign", "/classification/export", "/classification/prepare",
-    "/runs/export",
+    "/runs/export", "/experiments/create", "/runs/experiment",
 }
 PAGE = Path(__file__).with_name("index.html").read_bytes()
 FAVICON = Path(__file__).with_name("favicon.svg").read_bytes()
@@ -77,6 +77,9 @@ class Handler(BaseHTTPRequestHandler):
             content_type = "text/javascript; charset=utf-8"
         elif self.path == "/augmentation-form.js":
             content = Path(__file__).with_name("augmentation-form.js").read_bytes()
+            content_type = "text/javascript; charset=utf-8"
+        elif self.path == "/run-groups.js":
+            content = Path(__file__).with_name("run-groups.js").read_bytes()
             content_type = "text/javascript; charset=utf-8"
         elif self.path == "/run-results.js":
             content = Path(__file__).with_name("run-results.js").read_bytes()
@@ -158,6 +161,14 @@ class Handler(BaseHTTPRequestHandler):
                 body = {"runs": training.runs(data["project"])}
             elif self.path == "/augment/preview":
                 body = augmentation.preview(data)
+            elif self.path == "/runs/histories":
+                body = run_results.run_histories(data["project"], data["runs"])
+            elif self.path == "/experiments/list":
+                body = {"experiments": training.experiments(data["project"])}
+            elif self.path == "/experiments/create":
+                body = training.create_experiment(data["project"], data["name"])
+            elif self.path == "/runs/experiment":
+                body = training.move_run(data["project"], data["run"], data["experiment"])
             elif self.path == "/runs/detail":
                 body = run_results.run_detail(data["project"], data["run"])
             elif self.path == "/runs/plot":
@@ -172,7 +183,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/runs/prediction-image":
                 body = run_results.inference_image(data["project"], data["run"], data["job"], data["index"])
             elif self.path == "/runs/import":
-                body = training.import_run(data["project"], data["folder"])
+                body = training.import_run(data["project"], data["folder"], data.get("experiment"))
             elif self.path == "/projects/create":
                 body = projects.create_project(data["parent"], data["name"])
             elif self.path == "/projects/list":

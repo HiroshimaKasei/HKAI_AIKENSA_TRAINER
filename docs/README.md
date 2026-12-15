@@ -162,7 +162,8 @@ folders are not migrated.
    progress bar, failed runs show the error inline, and metrics use readable
    names (Precision, Recall, mAP50, mAP50-95, Top-1 accuracy). **Use weights**
    sets a run's best.pt as the starting point for training, crop generation and
-   label suggestions. Compare runs using the same dataset and split.
+   label suggestions. Compare runs using the same dataset and split; see
+   **Compare runs with sub-projects** below.
    When a run finishes, a notice appears (also while you stay on Train) and
    Results opens its details. If a training, crop or prediction worker stops
    unexpectedly (for example its console window is closed), the run or job is
@@ -200,6 +201,26 @@ The effects need the albumentations package, which the launcher installs. If
 it is missing, a run with effects fails with a message instead of training
 without them. Results → **View results** shows each run's augmentation level
 and effects, and **Export…** records them in model-info.json.
+
+### Compare runs with sub-projects
+
+A sub-project is a named group of training runs inside one task, for example
+"Baseline" or "Box margin 8%". All sub-projects of a task use the same images
+and labels; only the runs are grouped.
+
+- **Train:** choose the **Sub-project** next to **Start training**, or select
+  **+ New sub-project…**. The app remembers the last choice for each task.
+- **Results:** select a sub-project tab to see only its runs, one row per run
+  with its settings and metrics. The best finished value in each column is
+  highlighted. Runs are numbered from the oldest within their sub-project;
+  hover over a run to see its full ID. **All runs** shows everything.
+- **Compare runs:** tick runs to overlay their curves, and choose the metric.
+  Up to 12 runs are drawn; the five newest with results are ticked at first.
+- **Move to…** puts a finished run into another sub-project. This can change
+  run numbers, because each sub-project counts its own runs.
+
+Runs from before this feature appear under **Default**. Sub-projects cannot be
+renamed or deleted in the app.
 
 ### Review a run and try the trained model
 
@@ -288,6 +309,7 @@ Project/
     images/                 independent imported images and label JSON
     .aikensa/workflow.json  workflow name and task
     .aikensa/runs/          workflow training runs and weights
+    .aikensa/experiments.json  named sub-projects (created when first needed)
     .aikensa/crops/         workflow crop batches
     classification/organized/  exported class-folder snapshots
     classification/datasets/   prepared classification datasets

@@ -57,6 +57,7 @@ def _classification_augmentation(data):
 def start_training(data):
     root = project_root(data["project"])
     task = data["task"]
+    experiment = _resolve_experiment(root, data.get("experiment"))
     if task not in {"detect", "pose", "classify"}:
         raise ValueError("Unsupported training task")
     workflow_file = root / ".aikensa" / "workflow.json"
@@ -147,7 +148,8 @@ def start_training(data):
     run_dir.mkdir(parents=True)
     job = {"id": run_id, "task": task, "dataset": str(dataset), "model": model,
            "epochs": epochs, "imgsz": imgsz, "batch": batch, "device": device,
-           "status": "starting", "created": datetime.now(timezone.utc).isoformat()}
+           "status": "starting", "created": datetime.now(timezone.utc).isoformat(),
+           "experiment": experiment}
     if labeled is not None:
         job["labeled"] = labeled
     if class_folders is not None:
@@ -185,6 +187,9 @@ def runs(project):
     for path in sorted(root.glob("*/job.json"), reverse=True):
         try:
             job = json.loads(path.read_text(encoding="utf-8"))
+            # Runs from before sub-projects existed are shown under Default; their files are not changed.
+            if not isinstance(job.get("experiment"), str) or not job["experiment"]:
+                job["experiment"] = DEFAULT_EXPERIMENT
             output = Path(job["external_output"]) if "external_output" in job else path.parent / "output"
             best = output / "weights" / "best.pt"
             job["best"] = str(best) if best.is_file() else None
@@ -200,14 +205,16 @@ def runs(project):
                     job["log_tail"] = "".join(stream.readlines()[-12:])
             result.append(job)
         except (OSError, ValueError, json.JSONDecodeError) as exc:
-            result.append({"id": path.parent.name, "status": "unreadable", "error": str(exc)})
+            result.append({"id": path.parent.name, "status": "unreadable", "error": str(exc),
+                           "experiment": DEFAULT_EXPERIMENT})
     return result
 
 
-def import_run(project, folder):
+def import_run(project, folder, experiment=None):
     import yaml
 
     root = project_root(project)
+    experiment = _resolve_experiment(root, experiment)
     source = Path(folder).resolve()
     if not (source / "weights" / "best.pt").is_file() or not (source / "args.yaml").is_file():
         raise ValueError("Select an Ultralytics run folder containing args.yaml and weights/best.pt")
@@ -225,9 +232,127 @@ def import_run(project, folder):
     directory.mkdir(parents=True)
     job = {"id": run_id, "status": "imported", "task": args.get("task", "unknown"),
            "model": str(args.get("model", "unknown")), "dataset": str(args.get("data", "unknown")),
-           "external_output": str(source)}
+           "external_output": str(source), "experiment": experiment}
     for key in ("imgsz", "epochs", "batch"):
         if type(args.get(key)) is int:
             job[key] = args[key]
     (directory / "job.json").write_text(json.dumps(job, indent=2), encoding="utf-8")
     return {"id": run_id}
+
+
+# ---- Sub-projects: named groups of runs that share one task's images and labels ----
+DEFAULT_EXPERIMENT = "Default"
+ACTIVE_STATUSES = {"starting", "preparing", "running"}
+
+
+def experiment_name(value):
+    """Normalise a sub-project name: 1-60 printable characters, inner whitespace collapsed."""
+    if value is None or value == "":
+        return DEFAULT_EXPERIMENT
+    if not isinstance(value, str):
+        raise ValueError("Sub-project names must be text")
+    name = " ".join(value.split())
+    if not 1 <= len(name) <= 60 or any(ord(character) < 32 or ord(character) == 127 for character in name):
+        raise ValueError("Sub-project names need 1 to 60 characters")
+    return name
+
+
+def _experiments_path(root):
+    return root / ".aikensa" / "experiments.json"
+
+
+def _saved_experiments(root):
+    path = _experiments_path(root)
+    if not path.is_file():
+        return []
+    data = json.loads(path.read_text(encoding="utf-8"))
+    if (not isinstance(data, dict) or not isinstance(data.get("experiments"), list) or
+            any(not isinstance(item, dict) or not isinstance(item.get("name"), str) for item in data["experiments"])):
+        raise ValueError(f"Invalid sub-project list: {path}")
+    return data["experiments"]
+
+
+def _run_experiments(root):
+    """Sub-project of each run, read from job.json alone (no metrics or logs)."""
+    names = []
+    for path in sorted((root / ".aikensa" / "runs").glob("*/job.json")):
+        try:
+            job = json.loads(path.read_text(encoding="utf-8"))
+            name = job.get("experiment") if isinstance(job, dict) else None
+            names.append(name if isinstance(name, str) and name else DEFAULT_EXPERIMENT)
+        except (OSError, ValueError):
+            names.append(DEFAULT_EXPERIMENT)
+    return names
+
+
+def experiments(project):
+    """Saved sub-projects in creation order, then any only known from runs; Default when nothing else exists."""
+    root = project_root(project)
+    counts = {}
+    for name in _run_experiments(root):
+        counts[name] = counts.get(name, 0) + 1
+    result, seen = [], set()
+
+    def add(name, created=None):
+        if name.casefold() in seen:
+            return
+        seen.add(name.casefold())
+        runs_count = sum(count for key, count in counts.items() if key.casefold() == name.casefold())
+        result.append({"name": name, "runs": runs_count, "created": created})
+
+    if any(name.casefold() == DEFAULT_EXPERIMENT.casefold() for name in counts):
+        add(DEFAULT_EXPERIMENT)
+    for item in _saved_experiments(root):
+        add(item["name"], item.get("created"))
+    for name in counts:
+        add(name)
+    if not result:
+        add(DEFAULT_EXPERIMENT)
+    return result
+
+
+def _resolve_experiment(root, value):
+    """Reuse the existing spelling of a sub-project name, so "baseline" joins "Baseline"."""
+    name = experiment_name(value)
+    known = [item["name"] for item in _saved_experiments(root)] + _run_experiments(root)
+    return next((item for item in known if item.casefold() == name.casefold()), name)
+
+
+def create_experiment(project, name):
+    root = project_root(project)
+    if not isinstance(name, str) or not name.strip():
+        raise ValueError("Enter a sub-project name")
+    name = experiment_name(name)
+    if any(item["name"].casefold() == name.casefold() for item in experiments(project)):
+        raise ValueError("A sub-project with this name already exists")
+    saved = _saved_experiments(root)
+    saved.append({"name": name, "created": datetime.now(timezone.utc).isoformat()})
+    from aikensa_trainer.worker import replace_file
+
+    path = _experiments_path(root)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps({"experiments": saved}, ensure_ascii=False, indent=2), encoding="utf-8")
+    replace_file(temporary, path)
+    return {"name": name, "experiments": experiments(project)}
+
+
+def move_run(project, run_id, experiment):
+    """Put a finished run into another sub-project; active runs are left to their worker."""
+    root = project_root(project)
+    runs_root = (root / ".aikensa" / "runs").resolve()
+    directory = (runs_root / str(run_id)).resolve()
+    path = directory / "job.json"
+    if directory.parent != runs_root or not path.is_file():
+        raise ValueError("Training run not found")
+    job = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(job, dict):
+        raise ValueError("Training run is unreadable")
+    if job.get("status") in ACTIVE_STATUSES:
+        raise ValueError("Wait until the run finishes before moving it")
+    job["experiment"] = _resolve_experiment(root, experiment)
+    from aikensa_trainer.worker import write_job
+
+    write_job(path, job)
+    return {"id": job.get("id", run_id), "experiment": job["experiment"]}
+

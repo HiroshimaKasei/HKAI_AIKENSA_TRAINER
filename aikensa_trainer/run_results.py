@@ -187,6 +187,24 @@ def run_detail(project, run_id):
             "inference": _inference_jobs(directory)}
 
 
+def run_histories(project, run_ids):
+    """Per-epoch results of several runs, for the Results comparison chart."""
+    if not isinstance(run_ids, list) or len(run_ids) > 12 or any(not isinstance(item, str) for item in run_ids):
+        raise ValueError("Choose up to 12 runs to compare")
+    # List the runs once; _run() would read every run again for each id.
+    root = project_root(project)
+    known = {entry.get("id"): entry for entry in runs(project) if entry.get("status") != "unreadable"}
+    histories = {}
+    for run_id in run_ids:
+        job = known.get(run_id)
+        if job is None:
+            raise ValueError("Training run not found")
+        output = (Path(job["external_output"]) if "external_output" in job
+                  else root / ".aikensa" / "runs" / run_id / "output")
+        histories[run_id] = _history(output)
+    return {"histories": histories}
+
+
 def _data_url(image, quality=90):
     buffer = io.BytesIO()
     image.save(buffer, format="JPEG", quality=quality)

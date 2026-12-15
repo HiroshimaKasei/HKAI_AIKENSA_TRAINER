@@ -29,12 +29,13 @@ Startup is Start AIKENSA Trainer.bat → Launch AIKENSA Trainer.ps1 → Run AIKE
 | training-form.js | Guided Train page: source/size choice cards over hidden selects, readiness strip, split and epoch presets, start blockers, run summary, Results status/progress/metric helpers. Pure helpers are exported for Node tests. |
 | labeling.js, classification.js | Annotation editor and classification review UI. |
 | augmentation-form.js | Train page step 4: augmentation presets, built-in settings, effect table, preview grid; stores settings per task type in localStorage and adds them to the /train request. Exported logic for Node tests. |
+| run-groups.js | Results page run list: sub-project tabs, comparison table, overlay chart, and the Train page sub-project picker. index.html's renderRuns delegates to it; it must load before run-results.js, which adds View results buttons to the rows by `data-run`. Pure helpers exported for Node tests. |
 | run-results.js | Results page run detail: metric cards, SVG training curve, plots, Try the model panel and interactive viewer (threshold, ground-truth matching, filters). Wraps renderRuns and translate; pure helpers exported for Node tests. |
 | label-autosave.js | Debounced auto-save timer for the annotation editor (loaded before labeling.js; labeling.js decides when saving is allowed). Exported for Node tests. |
 | ui.css, labeling.css | General and focused-editor styling; index.html also contains base styles. Dark is the default; `body.light` overrides form the light theme, and a small inline script at the top of `<body>` applies a saved light theme before first paint. `--content-max` (1600 px) sets the page width for the 1920 × 1080 target. |
 | tests/ | Python unit/integration tests and Node frontend behavior tests. |
 
-Frontend scripts share globals and layer handlers/render hooks. Check script load order and handler wrapping before refactoring; index.html alone is not the complete UI behavior. training-form.js loads last and wraps the global updateRisk, updateSourceMode, scanLabels and perform functions so every path that changes training state re-renders the Train page; keep those names if refactoring index.html. Tests for workflow.js, training-plan.js, training-form.js, label-autosave.js, run-results.js and augmentation-form.js exercise guards and orchestration without proving real-browser layout.
+Frontend scripts share globals and layer handlers/render hooks. Check script load order and handler wrapping before refactoring; index.html alone is not the complete UI behavior. training-form.js loads last and wraps the global updateRisk, updateSourceMode, scanLabels and perform functions so every path that changes training state re-renders the Train page; keep those names if refactoring index.html. Tests for workflow.js, training-plan.js, training-form.js, label-autosave.js, run-groups.js, run-results.js and augmentation-form.js exercise guards and orchestration without proving real-browser layout.
 
 ## Data ownership
 
@@ -56,6 +57,7 @@ Project/
     images/                       independent task images/labels
     .aikensa/workflow.json         name and task marker
     .aikensa/                     equivalent task-local outputs/metadata
+    .aikensa/experiments.json      named sub-projects; each run's job.json holds its "experiment"
     classification/organized/     exported class-folder snapshots
     classification/datasets/      prepared datasets
 ~~~
