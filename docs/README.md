@@ -62,8 +62,10 @@ to that workspace's `images` folder, and the training task is fixed to its type.
 “Project & task” in some older instructions below).
 
 - **Multi AI training:** open/create a project, import common source images,
-  then add named model tasks. Detection, both-end keypoints, and whole-image
-  classification tasks copy the project images into independent workspaces.
+  then add named model tasks. Detection and both-end keypoint tasks copy the
+  project images into independent workspaces. A whole-image classification task
+  starts empty, because its images come from your class folders (see
+  [Classification with OK and NG folders](#classification-with-ok-and-ng-folders)).
   Both-end keypoints default to two keypoints. Part classification instead
   starts with detector-generated crops. Copies do not synchronize later edits.
 - **Single AI training:** open/create a project for the run, choose the task,
@@ -116,8 +118,8 @@ as a troubleshooting step for an ordinary startup or training error.
 
 ## One workflow for every task
 
-Follow the same five steps: **Training setup → Images → Annotate / classify →
-Train → Results**. Project and workspace selectors stay visible outside the
+Follow the same five steps: **Training setup → Images → Annotate (Check classes
+for classification) → Train → Results**. Project and workspace selectors stay visible outside the
 annotation editor. Annotation uses a focused, viewport-sized workspace; **Back
 to images** restores project navigation.
 Opening or creating a project returns to Training setup. Training setup is
@@ -135,17 +137,14 @@ folders are not migrated.
 2. **Images:** choose a source folder and select **Import images**. For detection
    and pose, supported images are copied into `images`, preserving subfolders.
    Existing annotation JSON is not copied, and conflicting names are refused.
-   For classification, images are copied directly into a review batch, without
-   a second import. Originals stay unchanged in both cases. **Open images /
+   Classification has its own Images page, described below. Originals stay
+   unchanged in both cases. **Open images /
    continue review** resumes existing work.
-3. **Annotate / classify:** detection and pose use the annotation canvas; their
+3. **Annotate:** detection and pose use the annotation canvas; their
    main drawing tools match the task. The **Annotations** and **Assist** buttons
    switch the right-hand panel without moving the canvas. The drawing tools
-   stay visible in the canvas toolbar. Classification uses one explorer for imported images and
-   detector crops, with assigned results grouped on the right. Filter images
-   by filename/class or show only unassigned images. Assign, reassign, unassign,
-   or discard images; classification changes save immediately. Save canvas
-   annotations before training.
+   stay visible in the canvas toolbar. Save canvas annotations before training.
+   In a classification task this step is **Check classes**, described below.
 4. **Train:** the page is laid out as three numbered steps, with a readiness
    strip above them and a pinned summary bar with **Start training** below.
    The readiness strip shows the task and workspace, how many saved labels
@@ -162,8 +161,8 @@ folders are not migrated.
    (the app does not switch to CPU for you). The start confirmation repeats the
    run summary and the augmentation level. Saved detection/pose
    labels are converted automatically. Classification defaults to **Assigned
-   images in this workspace**, automatically creating a class-folder snapshot
-   and a prepared dataset before starting training. Unassigned/discarded images
+   images in this workspace**, shows the number of images per class, and
+   prepares a new dataset when training starts. Unassigned/discarded images
    are excluded. Each source remains in one split; every class must occur in
    every nonzero classification split. Small datasets may need a larger
    validation percentage. Training defaults to 80% train, 20% validation and
@@ -297,6 +296,52 @@ width and height; images smaller than the tile are padded. A manifest records ea
 tile's original image and crop coordinates. When you train from the saved labels,
 tiles from the same original go into the same train, validation, or test split.
 
+### Classification with OK and NG folders
+
+In classification each image gets one class; there are no boxes or points to
+draw. If you already have one folder with OK images and one with NG images, the
+folders are the annotation:
+
+1. **Training setup:** create a task with the type **Whole-image classification**.
+   The project needs no source images for this.
+2. **Images → Images already sorted into folders:** choose the folder for OK and
+   the folder for NG, then **Import**. Subfolders are included. Add more classes
+   with **Add class**, or use **Fill from a parent folder…** to make one class
+   from each subfolder. Class names use A–Z, 0–9, `_` and `-`.
+   - Images are copied; your folders are not changed.
+   - A picture that is already in the task is not copied again. If it had no
+     class, it gets the class of its folder; a class you already gave it is kept.
+   - A picture that is in both folders is imported without a class and shown
+     first, so that you can decide.
+   - You can import more folders later in the same way.
+3. **Check classes:** look through each class and correct mistakes. Click an image
+   and press the class button, or use the keyboard: **1–9** class, **0** no class,
+   **X** discard, arrows to move, **Ctrl+A** select all, **Ctrl+Z** undo. Ctrl or
+   Shift + click selects several images. **Full size** shows the image at its
+   original size. Changes save immediately. The line below the class tabs says
+   whether training can start.
+4. **Train:** the Assigned images source is already chosen. Every class needs at
+   least two source images (three with a test split). The split is made within
+   each class, so a small NG class keeps its share of the validation images.
+
+Images that are not sorted yet go through **Images not sorted yet**; they arrive
+without a class and you choose it in Check classes.
+
+**Part of the image the model sees** (Train, step 3) is **Whole image** by default:
+the image is resized to a square and nothing is cut off. **Centered square only**
+is what YOLO classification does on its own; on a 4472 × 423 image it sees only
+the middle tenth. With Whole image the random crop augmentation is off, because
+it could cut the defect out of an NG image. Long images lose detail when they are
+made square, so use a larger image size for small defects. A `.pt` trained with
+Whole image keeps this behaviour when Ultralytics loads it elsewhere. Other
+export formats do not contain it: there, resize the whole image to the square
+image size yourself.
+
+If one class has far more images than the other, top-1 accuracy is misleading:
+with 1,500 OK and 100 NG images, always answering OK is already 94% correct.
+Check the NG images in Results, and add NG images if you can. The app does not
+balance the classes.
+
 ### Optional classification inputs and exports
 
 In a classification workspace, **Images → Optional: classify detected parts**
@@ -306,12 +351,12 @@ SAHI defaults to 1920 × 512 pixels with horizontal overlap 0.2 and vertical
 overlap 0, and merges class-agnostically with GREEDYNMM/IoS 0.05. Inspect crops:
 nearby parts can be merged. Larger slices may require more GPU memory.
 
-Generated crops open in the same classification explorer as imported images.
+Generated crops open in Check classes like imported images.
 Running batches refresh automatically; failures are shown beside the batch.
 There is no separate crop-review or crop-export workflow.
 
 For reusable class folders, expand **Advanced: export class folders** in the
-classification review. The export selects its output in **Advanced: dataset
+Check classes step. The exported folder is filled in under **Advanced: dataset
 tools**, where you can prepare it or browse to external class folders. Manual
 LabelMe conversion is also available under Train's advanced dataset tools.
 These tools are optional; normal training does not require an export step.
@@ -356,7 +401,7 @@ With Node.js installed, run the dependency-free navigation tests:
 
 ## Labeling workflow
 
-1. Open **Annotate / classify**. The editor opens the first image without a saved
+1. Open **Annotate**. The editor opens the first image without a saved
    sidecar in the current folder, or the first image if all have sidecars.
    Use the thumbnail explorer to choose another image; **Images** toggles that
    explorer, and **Folder options** contains Browse, Parent and Refresh.

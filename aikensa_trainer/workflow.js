@@ -1,5 +1,7 @@
 Object.assign(text.en, {
-  stepProject: "Project & task", stepImages: "Images", stepReview: "Annotate / classify",
+  stepProject: "Project & task", stepImages: "Images", stepReview: "Annotate",
+  stepReviewClass: "Check classes", hintImagesClass: "Choose your OK and NG folders, or import images that are not sorted yet.",
+  hintReviewClass: "Check that every image is in the right class. You can return to any step.",
   stepTrain: "Train", stepResults: "Results", manageProject: "Manage project",
   continueImages: "Continue to images", continueReview: "Open images / continue review",
   continueTrain: "Continue to training", addImages: "Add images", backImages: "Back to images",
@@ -24,13 +26,14 @@ Object.assign(text.en, {
   emptyBatches: "No images or crops yet. Use Images to import a folder or generate crops.",
   emptyAssignments: "No classified images yet. Select an image on the left and assign a class.",
   labelToTrain: "Continue to training",
-  classWorkspaceHelp: "Choose an image or crop batch on the left; assigned results appear on the right. Changes save immediately. Continue to training when ready.",
   batchFailed: "Crop generation failed", working: "Working…",
   selectBatch: "No image batches yet.", allImages: "All images",
   noRuns: "No training runs in this workspace yet."
 });
 Object.assign(text.ja, {
-  stepProject: "プロジェクト・タスク", stepImages: "画像", stepReview: "ラベル付け・分類",
+  stepProject: "プロジェクト・タスク", stepImages: "画像", stepReview: "ラベル付け",
+  stepReviewClass: "クラスの確認", hintImagesClass: "OK と NG のフォルダーを選ぶか、まだ分類していない画像を取り込みます。",
+  hintReviewClass: "すべての画像が正しいクラスにあるか確認します。どの手順にも戻れます。",
   stepTrain: "学習", stepResults: "結果", manageProject: "プロジェクト管理",
   continueImages: "画像へ進む", continueReview: "画像を開く・確認を続ける",
   continueTrain: "学習へ進む", addImages: "画像を追加", backImages: "画像へ戻る",
@@ -55,7 +58,6 @@ Object.assign(text.ja, {
   emptyBatches: "画像がありません。「画像」で取り込み、または切り出しを行ってください。",
   emptyAssignments: "分類結果がありません。左の画像を選んでクラスを割り当ててください。",
   labelToTrain: "学習へ進む",
-  classWorkspaceHelp: "左で画像・切り出し結果を選び、右で分類結果を確認します。変更は即時保存されます。完了したら学習へ進みます。",
   batchFailed: "切り出しに失敗しました", working: "処理中…", selectBatch: "画像がまだありません。", allImages: "すべての画像",
   noRuns: "この作業領域には学習履歴がありません。"
 });
@@ -85,7 +87,16 @@ Object.assign(text.ja, {
       if (hidden && button.classList.contains("active")) document.querySelector('#labelTools [data-tool="select"]').click();
       button.classList.toggle("hidden", hidden);
     }
-    $("workflowHint").textContent = t(hints[stages[page]] || "hintProject");
+    // Classification has its own wording: folders and classes instead of boxes and labels.
+    const copy = {reviewStepLabel: ["stepReview", "stepReviewClass"], plainImportTitle: ["importImages", "classPlainTitle"],
+      plainImportHelp: ["unifiedImportHelp", "classPlainHelp"]};
+    for (const [id, keys] of Object.entries(copy)) {
+      $(id).dataset.i = keys[classify ? 1 : 0];
+      $(id).textContent = t($(id).dataset.i);
+    }
+    $("classProjectImages").classList.toggle("hidden", !classify || !currentWorkflow);
+    const hint = hints[stages[page]] || "hintProject";
+    $("workflowHint").textContent = t(classify && ["images", "review"].includes(stages[page]) ? `${hint}Class` : hint);
     document.querySelectorAll("[data-page]").forEach(button => {
       button.disabled = !scopeReady && !["dashboard", "settings"].includes(button.dataset.page);
     });
@@ -119,6 +130,7 @@ Object.assign(text.ja, {
       if (page === "labeling") window.labelEditor.resize();
       if (page === "classifyImages") await window.classificationReview.refresh();
       if (page === "training" && $("trainSourceMode").value === "labeled") await scanLabels();
+      if (page === "training" && task === "classify" && window.trainingForm) await window.trainingForm.loadClasses();
       if (page === "results") await refreshRuns();
       return true;
     } finally { navigating = false; }

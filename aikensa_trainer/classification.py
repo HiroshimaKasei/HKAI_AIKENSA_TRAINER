@@ -1,5 +1,6 @@
 """Organize reviewed images and prepare source-separated classification datasets."""
 
+import hashlib
 import json
 import random
 import re
@@ -27,6 +28,156 @@ def assign(project, batch, item, label):
     if label is not None and label != "__discard__":
         _class_name(label)
     crops.assign(project, batch, item, label)
+
+
+def assign_many(project, changes):
+    """Set the class of many images at once: [{"batch", "item", "label"}]. Everything is checked before writing."""
+    if not isinstance(changes, list) or not changes:
+        raise ValueError("Select at least one image")
+    batches = {}
+    for change in changes:
+        if not isinstance(change, dict) or not isinstance(change.get("batch"), str) or type(change.get("item")) is not int:
+            raise ValueError("Invalid image selection")
+        label = change.get("label")
+        if label is not None and label != "__discard__":
+            _class_name(label)
+        batches.setdefault(change["batch"], {})[change["item"]] = label
+    for batch, labels in batches.items():
+        items = crops.load_batch(project, batch)["items"]
+        if any(not 0 <= item < len(items) for item in labels):
+            raise ValueError("Image not found")
+    for batch, labels in batches.items():
+        crops.assign_items(project, batch, labels)
+    return {"count": len(changes)}
+
+
+def suggested_class(name, taken=()):
+    """A valid class name close to a folder name."""
+    base = re.sub(r"[^A-Za-z0-9_-]+", "_", name).strip("_")[:50]
+    if not base or base.upper() in RESERVED_NAMES:
+        base = "class"
+    taken, label, number = {item.casefold() for item in taken}, base, 2
+    while label.casefold() in taken:
+        label, number = f"{base}_{number}", number + 1
+    return label
+
+
+def _count_images(folder):
+    return sum(1 for path in folder.rglob("*") if path.suffix.lower() in IMAGE_SUFFIXES and path.is_file())
+
+
+def scan_class_folders(folder, parent=False):
+    """Class folders to import: the folder itself, or with parent=True each direct subfolder that has images."""
+    if not isinstance(folder, str) or not folder.strip():
+        raise ValueError("Choose an image folder")
+    root = Path(folder.strip()).expanduser().resolve()
+    if not root.is_dir():
+        raise ValueError(f"Folder does not exist: {root}")
+    candidates = (sorted((path for path in root.iterdir() if path.is_dir() and not path.name.startswith(".")),
+                         key=lambda path: path.name.casefold()) if parent else [root])
+    folders = []
+    for path in candidates:
+        count = _count_images(path)
+        if count or not parent:
+            folders.append({"label": suggested_class(path.name, [row["label"] for row in folders]),
+                            "folder": str(path), "count": count})
+    return {"folders": folders}
+
+
+def _digest(path):
+    result = hashlib.sha256()
+    with path.open("rb") as stream:
+        while block := stream.read(1 << 20):
+            result.update(block)
+    return result.hexdigest()
+
+
+def import_class_folders(project, rows):
+    """Copy already sorted images into the workspace with their folder's class assigned.
+
+    A picture that is already in the workspace is not copied again: without a class it gets the class of
+    its folder, and a class that a person gave it is kept. The same picture in two of the class folders
+    is imported once without a class, so that a person decides.
+    """
+    root = project_root(project)
+    folders = _class_rows(rows, root, minimum=1)
+    items = _folder_items(folders)
+    if not items:
+        raise ValueError("No supported images found in the class folders")
+    existing = {}  # file size -> images already in the workspace; only equal sizes need comparing
+    for batch in crops.list_batches(project):
+        if batch["status"] != "completed":
+            continue
+        for index, item in enumerate(batch["items"]):
+            file = crops.batch_path(project, batch["id"]) / Path(item["file"]).name
+            if file.is_file():
+                existing.setdefault(file.stat().st_size, []).append((file, batch["id"], index, item.get("label")))
+    batch = uuid.uuid4().hex
+    directory = root / ".aikensa" / "crops" / batch
+    directory.mkdir(parents=True)
+    try:
+        result, seen, digests = [], {}, {}
+        for item in items:
+            file = item["file"]
+            digest = _digest(file)
+            entry = seen.get(digest)
+            if entry is not None:
+                if entry["label"] not in (None, item["label"]):
+                    entry["label"], entry["conflict"] = None, True
+                continue
+            entry = seen[digest] = {"label": item["label"]}
+            for stored, stored_batch, index, label in existing.get(file.stat().st_size, []):
+                if stored not in digests:
+                    digests[stored] = _digest(stored)
+                if digests[stored] == digest:
+                    entry.setdefault("stored", []).append((stored_batch, index, label))
+            if "stored" in entry:
+                continue
+            name = f"image_{len(result):08d}{file.suffix.lower()}"
+            shutil.copy2(file, directory / name)
+            entry["item"] = {"file": name, "source": item["source"], "label": None}
+            result.append(entry)
+        for entry in result:
+            entry["item"]["label"] = entry["label"]
+        if result:
+            data = {"id": batch, "source": " + ".join(row["folder"] for row in folders), "method": "import",
+                    "status": "completed", "items": [entry["item"] for entry in result]}
+            (directory / "batch.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+        else:
+            directory.rmdir()
+    except Exception:
+        shutil.rmtree(directory, ignore_errors=True)
+        raise
+    changes = [{"batch": stored_batch, "item": index, "label": entry["label"]} for entry in seen.values()
+               if entry["label"] for stored_batch, index, label in entry.get("stored", []) if not label]
+    if changes:
+        assign_many(project, changes)
+    return {"id": batch if result else None, "count": len(result), "assigned": len(changes),
+            "skipped": len(items) - len(result) - len(changes),
+            "conflicts": sum(1 for entry in seen.values() if entry.get("conflict")),
+            "classes": dict(Counter(entry["label"] for entry in result if entry["label"]))}
+
+
+def class_summary(project):
+    """What training would use: images and distinct source images per class."""
+    classes, unassigned, discarded = {}, 0, 0
+    for batch in crops.list_batches(project):
+        if batch["status"] != "completed":
+            continue
+        for item in batch["items"]:
+            label = item.get("label")
+            if not label:
+                unassigned += 1
+            elif label == "__discard__":
+                discarded += 1
+            else:
+                entry = classes.setdefault(label, {"images": 0, "sources": set()})
+                entry["images"] += 1
+                entry["sources"].add(item["source"])
+    return {"classes": [{"label": label, "images": entry["images"], "sources": len(entry["sources"])}
+                        for label, entry in sorted(classes.items(), key=lambda pair: ({"OK": 0, "NG": 1}.get(pair[0].upper(), 2),
+                                                                                  pair[0].casefold()))],
+            "unassigned": unassigned, "discarded": discarded}
 
 
 def import_images(project, source, tiling=None, *, _source_label=None):
@@ -84,8 +235,8 @@ def _destination(project, kind, value):
             else root / "classification" / kind / uuid.uuid4().hex)
 
 
-def export_organized(project, destination=""):
-    target = _destination(project, "organized", destination)
+def _assigned_items(project, target):
+    """Assigned images of all completed batches, and how many still have no class."""
     items = []
     unreviewed = 0
     labels = {}
@@ -115,7 +266,13 @@ def export_organized(project, destination=""):
             items.append({"source": item["source"], "label": label,
                           "path": f"{label}/{batch['id']}_{filename}", "file": file})
     if not items:
-        raise ValueError("Assign at least one image to a class before exporting")
+        raise ValueError("Assign at least one image to a class first")
+    return items, unreviewed
+
+
+def export_organized(project, destination=""):
+    target = _destination(project, "organized", destination)
+    items, unreviewed = _assigned_items(project, target)
     if target.exists():
         raise ValueError("Choose a new output folder; existing folders are never overwritten")
     target.mkdir(parents=True)
@@ -175,11 +332,17 @@ def _split_percentages(train, val, test):
 
 
 def folder_config(data, workspace):
-    if not isinstance(data, dict) or not isinstance(data.get("folders"), list) or len(data["folders"]) < 2:
-        raise ValueError("Choose image folders for at least two classes")
+    folders = _class_rows(data.get("folders") if isinstance(data, dict) else None, workspace, minimum=2)
+    percentages = _split_percentages(data["train_percent"], data["val_percent"], data["test_percent"])
+    return {"folders": folders, "percentages": percentages}
+
+
+def _class_rows(rows, workspace, minimum):
+    if not isinstance(rows, list) or len(rows) < minimum:
+        raise ValueError("Choose image folders for at least two classes" if minimum > 1 else "Add at least one class folder")
     folders, paths, labels = [], [], set()
     storage = (workspace / ".aikensa").resolve()
-    for row in data["folders"]:
+    for row in rows:
         if not isinstance(row, dict) or not isinstance(row.get("label"), str):
             raise ValueError("Enter a label for every class folder")
         label = _class_name(row["label"].strip())
@@ -197,8 +360,7 @@ def folder_config(data, workspace):
         paths.append(path)
         labels.add(label.casefold())
         folders.append({"label": label, "folder": str(path)})
-    percentages = _split_percentages(data["train_percent"], data["val_percent"], data["test_percent"])
-    return {"folders": folders, "percentages": percentages}
+    return folders
 
 
 def _folder_items(folders):
@@ -286,6 +448,18 @@ def prepare_folder_dataset(config, target):
     percentages = config["percentages"]
     assignment = _folder_assignment(items, labels, percentages)
     return _write_dataset(target, items, labels, percentages, assignment)
+
+
+def prepare_assigned(project, train_percent=80, val_percent=20, test_percent=0):
+    """Training snapshot of the images assigned in the workspace, split within each class."""
+    target = _destination(project, "datasets", "")
+    percentages = _split_percentages(train_percent, val_percent, test_percent)
+    items, unreviewed = _assigned_items(project, target)
+    labels = sorted({item["label"] for item in items})
+    if len(labels) < 2:
+        raise ValueError("Classification requires at least two classes")
+    assignment = _folder_assignment(items, labels, percentages)
+    return {**_write_dataset(target, items, labels, percentages, assignment), "unreviewed": unreviewed}
 
 
 def prepare_dataset(project, source, destination="", train_percent=80, val_percent=20, test_percent=0):

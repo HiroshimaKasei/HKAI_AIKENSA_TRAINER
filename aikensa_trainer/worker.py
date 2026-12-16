@@ -50,23 +50,36 @@ def effect_arguments(task, effects):
     if task != "classify":
         # Detection/pose: Ultralytics' own Albumentations step. An empty list disables its default effects.
         return {"augmentations": transforms}
-    if not transforms:
-        return {}
+    return {"trainer": classification_trainer(effects=transforms)} if transforms else {}
+
+
+def classification_trainer(effects=(), whole_image=False):
+    """Classification trainer with the robustness effects and/or the whole image as model input.
+
+    Ultralytics cuts a centered square out of validation and prediction images, so the ends of a long
+    part are never seen. With whole_image every image is resized to the square instead. The validation
+    transform is saved in the checkpoint and reused for prediction, also outside this app.
+    """
     from torchvision import transforms as T
     from ultralytics.models.yolo.classify import ClassificationTrainer
 
-    effect = augmentation.ImageEffects(transforms)
+    from aikensa_trainer import augmentation
 
-    class EffectsTrainer(ClassificationTrainer):
-        """Classification trainer that applies the effects before Ultralytics' torchvision transforms."""
+    effect = [augmentation.ImageEffects(effects)] if effects else []
 
+    class Trainer(ClassificationTrainer):
         def build_dataset(self, img_path, mode="train", batch=None):
             dataset = super().build_dataset(img_path, mode, batch)
+            steps = dataset.torch_transforms.transforms
+            resize = [T.Resize((self.args.imgsz, self.args.imgsz))] if whole_image else []
             if mode == "train":
-                dataset.torch_transforms = T.Compose([effect, *dataset.torch_transforms.transforms])
+                dataset.torch_transforms = T.Compose([*effect, *resize, *steps])
+            elif whole_image:
+                # Nested, so that prediction keeps this transform instead of rebuilding the centered square.
+                dataset.torch_transforms = T.Compose([T.Compose(resize), *steps[1:]])
             return dataset
 
-    return {"trainer": EffectsTrainer}
+    return Trainer
 
 
 def main(run_dir):
@@ -106,6 +119,11 @@ def main(run_dir):
         extra = dict(job.get("augmentation", {}))
         if job.get("effects") is not None:
             extra.update(effect_arguments(job["task"], job["effects"]))
+        if job.get("image_area") == "whole":
+            from aikensa_trainer import augmentation
+
+            extra["trainer"] = classification_trainer(augmentation.build_transforms(job.get("effects") or []), True)
+            extra["scale"] = 0.0  # no random crop: it could cut a defect out of an image labeled NG
         model.train(data=job["dataset"], epochs=job["epochs"], imgsz=job["imgsz"],
                     batch=job["batch"], device=job["device"], project=str(directory),
                     name="output", exist_ok=False, workers=0, plots=True, **extra)

@@ -53,6 +53,8 @@ test("blockers stop only clearly invalid starts", () => {
   assert.deepEqual(logic.blockers({...ok, labels: {images: 0}}), ["blockNoLabels"]);
   // Unchecked folders and missing GPU details are not treated as failures.
   assert.deepEqual(logic.blockers({...ok, labels: undefined, gpu: null}), []);
+  assert.deepEqual(logic.blockers({...ok, mode: "reviewed", classProblems: true}), ["blockClasses"]);
+  assert.deepEqual(logic.blockers({...ok, mode: "reviewed", classProblems: undefined}), []);
   // GPU failures are reported instead of falling back to CPU.
   assert.deepEqual(logic.blockers({...ok, gpu: {available: false}}), ["blockGpu"]);
   assert.deepEqual(logic.blockers({...ok, device: "cpu", gpu: {available: false}}), []);

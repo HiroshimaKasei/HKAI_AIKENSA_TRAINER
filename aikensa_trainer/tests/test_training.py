@@ -159,6 +159,24 @@ class TrainingTests(unittest.TestCase):
                         "scale": .20, "hsv_h": 0, "hsv_s": .15, "hsv_v": .15}
         self.assertEqual({key: model.train.call_args.kwargs[key] for key in augmentation}, augmentation)
 
+    def test_whole_image_classification_is_recorded_and_turns_random_crop_off(self):
+        dataset = self.root / "prepared"
+        for split in ("train", "val"):
+            (dataset / split).mkdir(parents=True)
+        data = {"project": str(self.root), "task": "classify", "dataset": str(dataset), "model": "yolo.pt",
+                "epochs": 1, "imgsz": 32, "batch": 2, "device": "cpu", "image_area": "whole",
+                "augmentation": {"policy": "off", "horizontal": 0, "vertical": 0, "erasing": 0, "crop": 50, "color": 0}}
+        with patch("aikensa_trainer.training.gpu_status", return_value={"available": False}), \
+                patch("aikensa_trainer.training.subprocess.Popen", return_value=Mock(pid=123)), \
+                patch("aikensa_trainer.processes.watch_job"):
+            run = start_training(data)["id"]
+            with self.assertRaisesRegex(ValueError, "whole image"):
+                start_training({**data, "image_area": "left"})
+            with self.assertRaisesRegex(ValueError, "whole image"):
+                start_training({**data, "task": "detect", "augmentation": None})
+        job = json.loads((self.root / ".aikensa" / "runs" / run / "job.json").read_text())
+        self.assertEqual((job["image_area"], job["augmentation"]["scale"]), ("whole", 0))
+
 
 if __name__ == "__main__":
     unittest.main()

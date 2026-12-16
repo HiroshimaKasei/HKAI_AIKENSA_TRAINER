@@ -15,7 +15,7 @@ var trainingFormText = {
     presetHelp: "Quick check: confirm the data and settings work. Standard: a typical first model. Thorough: longer training once the data is stable.",
     trainSummaryLabel: "Ready to start", trainSummaryBlocked: "Before you start",
     sourceLabeledHelp: "Use annotations saved in the Annotate step. The dataset is built automatically.",
-    sourceReviewedHelp: "Use the classes assigned in the Classify step.",
+    sourceReviewedHelp: "Use the images and classes from the Check classes step.",
     sourceFoldersHelp: "Each class comes from its own image folder.",
     sourcePreparedHelpDetect: "Use a YOLO dataset.yaml that already exists.",
     sourcePreparedHelpClassify: "Use a folder that already contains train and val subfolders.",
@@ -27,6 +27,7 @@ var trainingFormText = {
     dataLabeled: "{images} labeled images", dataClasses: "Classes: {classes}",
     dataNoLabels: "No saved labels found", dataNoLabelsHint: "Label and save images first.",
     dataReviewedHint: "Collected automatically when training starts.",
+    blockClasses: "The images are not ready for this training. See “Training data” above.",
     dataFolders: "{count} class folders", dataFoldersMissing: "Choose a folder for every class.",
     dataPreparedMissing: "Choose a dataset",
     hwCpu: "CPU", hwCpuHint: "CPU training works but is much slower.", hwChecking: "Checking GPU…",
@@ -57,7 +58,7 @@ var trainingFormText = {
     presetHelp: "動作確認：データと設定が動くかを確認します。標準：最初のモデルに適した長さです。じっくり：データが固まった後の長めの学習です。",
     trainSummaryLabel: "開始の準備ができました", trainSummaryBlocked: "開始する前に",
     sourceLabeledHelp: "「ラベル付け」で保存したラベルを使用します。データセットは自動で作成されます。",
-    sourceReviewedHelp: "「分類」で割り当てたクラスを使用します。",
+    sourceReviewedHelp: "「クラスの確認」の画像とクラスを使用します。",
     sourceFoldersHelp: "クラスごとに画像フォルダーを指定します。",
     sourcePreparedHelpDetect: "既存の YOLO dataset.yaml を使用します。",
     sourcePreparedHelpClassify: "train と val のサブフォルダーを含む既存のフォルダーを使用します。",
@@ -69,6 +70,7 @@ var trainingFormText = {
     dataLabeled: "ラベル付き画像 {images} 枚", dataClasses: "クラス：{classes}",
     dataNoLabels: "保存済みラベルがありません", dataNoLabelsHint: "先に画像にラベルを付けて保存してください。",
     dataReviewedHint: "学習開始時に自動で集めます。",
+    blockClasses: "画像の準備ができていません。上の「学習データ」を確認してください。",
     dataFolders: "クラスフォルダー {count} 件", dataFoldersMissing: "すべてのクラスにフォルダーを指定してください。",
     dataPreparedMissing: "データセットを選択してください",
     hwCpu: "CPU", hwCpuHint: "CPU でも学習できますが、大幅に時間がかかります。", hwChecking: "GPU を確認中…",
@@ -134,6 +136,7 @@ var trainingFormLogic = (() => {
     if (!state.scopeReady) return ["needProject"];
     if (state.mode !== "prepared" && !state.split.valid) list.push("blockSplit");
     if (state.mode === "labeled" && state.labels && state.labels.images === 0) list.push("blockNoLabels");
+    if (state.mode === "reviewed" && state.classProblems) list.push("blockClasses");
     if (state.mode === "prepared" && !String(state.dataset || "").trim()) list.push("blockNeedDataset");
     if (state.device === "0" && state.gpu && !state.gpu.available) list.push("blockGpu");
     return list;
@@ -147,7 +150,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
   Object.assign(text.ja, trainingFormText.ja);
   const logic = trainingFormLogic, fill = logic.fill;
   const sourceHelp = {labeled: "sourceLabeledHelp", reviewed: "sourceReviewedHelp", folders: "sourceFoldersHelp"};
-  let scannedFolder = null, rendering = false;
+  let scannedFolder = null, rendering = false, classSummary = null;
   const keys = {};
 
   const basename = value => String(value || "").split(/[\\/]/).filter(Boolean).pop() || "";
@@ -212,7 +215,15 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
       }
       return {state: "idle", value: t("dataNotChecked"), hint: t("dataNotCheckedHint")};
     }
-    if (current === "reviewed") return {state: "idle", value: t("sourceReviewed"), hint: t("dataReviewedHint"), action: true};
+    if (current === "reviewed") {
+      if (!classSummary || classSummary.project !== project) return {state: "idle", value: t("sourceReviewed"), hint: t("dataReviewedHint"), action: true};
+      const splits = Number($("testPercent").value) > 0 ? 3 : 2, ready = classReviewLogic.readiness(classSummary, splits);
+      const say = entry => fill(t(entry.key), entry.values);
+      const counts = classSummary.classes.map(entry => `${entry.label} ${entry.images}`).join(" · ") || "0";
+      const left = classSummary.unassigned ? [fill(t("classLeftOut"), {count: classSummary.unassigned})] : [];
+      return {state: ready.problems.length ? "bad" : ready.warnings.length ? "warn" : "ok", value: counts, short: counts, action: true,
+        hint: [...ready.problems.map(say), ...ready.warnings.map(say), ...left].join(" "), classProblems: ready.problems.length > 0};
+    }
     if (current === "folders") {
       const rows = Array.from($("classFolderRows").children);
       const ready = rows.length && rows.every(row => row.querySelector(".class-folder-name").value.trim() && row.querySelector(".class-folder-path").value.trim());
@@ -287,7 +298,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
       document.querySelectorAll("#training [data-epochs]").forEach(chip => chip.setAttribute("aria-pressed", String(chip.dataset.i === activePreset)));
 
       // Summary and blockers.
-      const blocked = logic.blockers({scopeReady, mode: current, split, labels: data.labels, dataset: $("trainDataset").value,
+      const blocked = logic.blockers({scopeReady, mode: current, split, labels: data.labels, classProblems: data.classProblems, dataset: $("trainDataset").value,
         device: $("device").value, gpu}).map(t);
       $("trainSummary").textContent = summary();
       $("trainBlocker").textContent = blocked.join(" ");
@@ -327,6 +338,13 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
 
   window.trainingForm = {
     render, summary,
+    // Image counts per class for the Assigned images source; refreshed whenever the Train page opens.
+    async loadClasses() {
+      const requested = project;
+      if (window.classificationReview.saved) await window.classificationReview.saved();
+      const result = await api("/classification/summary", {project: requested});
+      if (project === requested) { classSummary = {...result, project: requested}; render(); }
+    },
     statusLabel: status => status ? (text[lang]["runStatus_" + status] || status) : "—",
     runProgress: logic.runProgress,
     metricEntries: metrics => logic.metricEntries(metrics, t)

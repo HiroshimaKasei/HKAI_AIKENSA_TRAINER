@@ -16,7 +16,7 @@
   automatically; importing copies images only. Named-workflow labeling is
   restricted to its own images in the browser.
 - All task workspaces use one five-step UI: Project & task, Images,
-  Annotate / classify, Train, Results. Project and workspace selectors
+  Annotate (Check classes for classification), Train, Results. Project and workspace selectors
   remain visible outside the focused annotation editor. Storage boundaries are unchanged; this is not a migration
   to shared images or annotations. Classification import goes directly to a
   batch, and detector crops use that same review screen. Manual exports are
@@ -28,9 +28,9 @@
   empty-image confirmation, or wraps past the last image. Single-letter
   shortcuts do not intercept text input. Opening a folder selects its first
   image without a sidecar, not a guaranteed unreviewed image.
-- Classification training from assigned images orchestrates the existing
-  organized export and source-separated preparation endpoints before starting
-  a run. Each attempt creates fresh snapshots; a preparation or training
+- Classification training from assigned images prepares a new source-separated
+  dataset before starting a run, split within each class so that a small class
+  keeps its share of validation images. Each attempt creates a fresh snapshot; a preparation or training
   failure is reported and may leave a valid snapshot for inspection/reuse.
   Unassigned and discarded images are explicitly excluded.
 - Training uses Ultralytics YOLO, with explicit CPU or CUDA GPU 0. RTX 5060
@@ -137,9 +137,25 @@ commercial deployment.
 
 ## Classification review and dataset snapshots
 
-The classification review workspace shows the selected imported-image or crop
-batch on the left and assigned images grouped by class across completed batches
-on the right. Assignments are persisted in the existing batch metadata; imported
+Classification does not reuse the annotation flow (2026-12-16): a folder of
+sorted images already states the class, so importing class folders assigns it.
+A whole-image classification task therefore starts empty instead of copying the
+project images, which also failed when the project had none. Check classes shows
+all completed batches together, filtered by class. Changes are shown at once and
+saved one after another; a failed save reloads the stored state.
+
+Class folders are compared with the task by file content, not by path. A picture
+without a class receives its folder's class, a person's decision is never
+overwritten, and a picture in two class folders stays without a class.
+
+Training uses the whole image by default (`image_area` in job.json; runs without
+it used Ultralytics' centered square). The worker replaces the validation
+transform with a plain resize; it is stored in the checkpoint. It is nested in a
+Compose so that Ultralytics' predictor does not rebuild the centered square. Random
+crop is off in this mode. This is not available for exported formats, and the
+class imbalance is reported rather than corrected.
+
+Assignments are persisted in the existing batch metadata; imported
 images are copied into batches and originals are not modified. Exports are new
 class-folder snapshots of assigned images only, with source provenance in
 `aikensa-classification.json`; unassigned and discarded images are excluded.

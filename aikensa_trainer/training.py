@@ -77,6 +77,11 @@ def start_training(data):
         effects = augment_settings.validate_effects(effects)
         if effects:
             augment_settings.check_effects(effects)
+    image_area = data.get("image_area")
+    if image_area is not None and (task != "classify" or image_area not in {"whole", "center"}):
+        raise ValueError("Choose the whole image or the centered square for classification")
+    if image_area == "whole" and augmentation is not None:
+        augmentation["scale"] = 0.0  # A random crop could cut the defect out of an NG image.
     preset = data.get("augmentation_preset")
     if preset is not None and preset not in {"off", "light", "standard", "strong", "custom"}:
         raise ValueError("Unknown augmentation preset")
@@ -156,6 +161,8 @@ def start_training(data):
         job["class_folders"] = class_folders
     if augmentation is not None:
         job["augmentation"] = augmentation
+    if image_area is not None:
+        job["image_area"] = image_area
     if effects is not None:
         job["effects"] = effects
     if preset is not None:

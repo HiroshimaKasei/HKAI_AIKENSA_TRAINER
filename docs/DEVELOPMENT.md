@@ -25,10 +25,10 @@ The launcher installs torch/torchvision from the CUDA 12.8 wheel index when requ
 
 ~~~bat
 .aikensa-venv-cpython\Scripts\python.exe -m unittest discover -s aikensa_trainer\tests -v
-node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js aikensa_trainer/tests/test_run_results.js aikensa_trainer/tests/test_augmentation_form.js aikensa_trainer/tests/test_run_groups.js
+node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js aikensa_trainer/tests/test_run_results.js aikensa_trainer/tests/test_augmentation_form.js aikensa_trainer/tests/test_run_groups.js aikensa_trainer/tests/test_classification_page.js
 ~~~
 
-The Python suite covers project/storage behavior, annotation and crop export, dataset preparation, training configuration, model assistance, settings, and HTTP boundaries. Some error-path tests deliberately print tracebacks and HTTP failures; use the suite summary and exit code to assess success. Node tests use the built-in test runner and require no npm installation. Latest baseline: 120 Python and 61 JavaScript tests passed on 2026-12-16 after adding the desktop window; see HANDOFF.md for scope.
+The Python suite covers project/storage behavior, annotation and crop export, dataset preparation, training configuration, model assistance, settings, and HTTP boundaries. Some error-path tests deliberately print tracebacks and HTTP failures; use the suite summary and exit code to assess success. Node tests use the built-in test runner and require no npm installation. Latest baseline: 128 Python and 67 JavaScript tests passed on 2026-12-16 after the classification workflow; see HANDOFF.md for scope.
 
 ## Manual checks for future changes
 
@@ -37,7 +37,7 @@ Use disposable input copies and a disposable project. Verify only the flows affe
 1. Launch/reopen a single instance; check language and theme changes (one click each, applied on every page, kept after reload) at 1920 × 1080 and at a narrower window size.
 2. Create/open a project, import images, optionally tile, and create a named task. Confirm sources are unchanged.
 3. Draw/save/reopen labels; verify unsaved-change prompts and save-and-next behavior.
-4. For classification, assign images/crops, export class folders, and prepare a dataset with enough original sources per class.
+4. For classification, import an OK and an NG folder, correct a class by button and by key, undo it, and train. Also import unsorted images and check the class counts on the Train page.
 5. If training/inference changed, run a small job on the explicitly chosen device and inspect status, logs, metrics, and generated files. Automated tests do not prove model accuracy or GPU compatibility.
 6. Confirm Close stops managed workers. Test deletion only on a disposable project after reading the displayed confirmation.
 

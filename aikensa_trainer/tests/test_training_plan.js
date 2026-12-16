@@ -92,9 +92,10 @@ test("model tasks reuse project images and keypoints default to both ends", asyn
     const request = s.calls.api[0];
     assert.equal(request.path, "/workflows/create");
     assert.equal(request.data.task, task);
-    assert.equal(request.data.source, "C:\\project\\images");
+    // Classification starts empty: its images and classes come from the folders chosen next.
+    assert.equal(request.data.source, task === "classify" ? "" : "C:\\project\\images");
     assert.equal(request.data.name, "Inspection");
-    assert.deepEqual(s.calls.navigation, ["review"]);
+    assert.deepEqual(s.calls.navigation, [task === "classify" ? "images" : "review"]);
     assert.equal(s.context.scopeBusy, false);
     if (task === "pose") assert.equal(s.element("trainKeypoints").value, "2");
   }

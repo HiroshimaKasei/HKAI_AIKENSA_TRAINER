@@ -13,7 +13,7 @@ from PIL import Image
 
 from aikensa_trainer import augmentation
 from aikensa_trainer.training import start_training
-from aikensa_trainer.worker import effect_arguments, main as run_worker
+from aikensa_trainer.worker import classification_trainer, effect_arguments, main as run_worker
 
 HAS_ALBUMENTATIONS = importlib.util.find_spec("albumentations") is not None
 BUILTIN = {"hue": 1.5, "saturation": 70, "brightness": 40, "rotation": 10, "translate": 10, "scale": 50,
@@ -162,6 +162,30 @@ class AlbumentationsTests(unittest.TestCase):
         output = train.torch_transforms(image)
         self.assertEqual(tuple(output.shape), (3, 32, 32))
         self.assertGreater(int(output.max()) - int(output.min()), 0)
+
+    def test_whole_image_classification_keeps_both_ends_of_a_long_part(self):
+        from torchvision import transforms as T
+        from ultralytics.data.augment import classify_augmentations, classify_transforms
+        from ultralytics.models.yolo.classify import ClassificationTrainer
+
+        image = Image.new("RGB", (400, 40))
+        image.paste((255, 0, 0), (0, 0, 30, 40))
+        image.paste((0, 0, 255), (370, 0, 400, 40))
+        steps = lambda path, mode, batch: types.SimpleNamespace(torch_transforms=(
+            classify_augmentations(size=64, scale=(1.0, 1.0), hflip=0, hsv_h=0, hsv_s=0, hsv_v=0)
+            if mode == "train" else classify_transforms(size=64)))
+
+        def ends(whole_image, mode):
+            trainer = object.__new__(classification_trainer(whole_image=whole_image))
+            trainer.args = types.SimpleNamespace(imgsz=64)
+            with patch.object(ClassificationTrainer, "build_dataset", side_effect=steps):
+                output = trainer.build_dataset("x", mode).torch_transforms(image)
+            self.assertEqual(tuple(output.shape), (3, 64, 64))
+            return round(float(output[0, 32, 1]), 1), round(float(output[2, 32, 62]), 1)
+
+        self.assertEqual(ends(True, "val"), (1.0, 1.0))
+        self.assertEqual(ends(True, "train"), (1.0, 1.0))
+        self.assertEqual(ends(False, "val"), (0.0, 0.0))  # Ultralytics' centered square misses both ends.
 
 
 if __name__ == "__main__":

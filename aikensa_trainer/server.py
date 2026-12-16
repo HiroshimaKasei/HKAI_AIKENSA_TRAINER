@@ -28,6 +28,7 @@ PROJECT_WRITES = {
     "/labels/save", "/labels/predict", "/labels/export-crops", "/labels/infer-crops",
     "/train", "/crops/start", "/crops/assign", "/crops/export",
     "/classification/import", "/classification/assign", "/classification/export", "/classification/prepare",
+    "/classification/import-folders", "/classification/prepare-assigned",
     "/runs/export", "/experiments/create", "/runs/experiment", "/runs/delete",
 }
 PAGE = Path(__file__).with_name("index.html").read_bytes()
@@ -120,7 +121,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self.send_error(400, "Invalid request size")
             return
-        limit = 16 * 1024 * 1024 if self.path in {"/labels/save", "/labels/export-crops", "/train"} else 16384
+        limit = 16 * 1024 * 1024 if self.path in {"/labels/save", "/labels/export-crops", "/train", "/classification/assign"} else 16384
         if not 0 < length <= limit:
             self.send_error(400, "Invalid request size")
             return
@@ -249,6 +250,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = {"image": crops.item_image(data["project"], data["batch"], data["item"])}
             elif self.path == "/crops/thumbnail":
                 body = {"image": crops.item_thumbnail(data["project"], data["batch"], data["item"])}
+            elif self.path == "/crops/preview":
+                body = {"image": crops.item_thumbnail(data["project"], data["batch"], data["item"], (1600, 1200), 85)}
             elif self.path == "/crops/assign":
                 crops.assign(data["project"], data["batch"], data["item"], data["label"])
                 body = {"ok": True}
@@ -257,8 +260,20 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/classification/import":
                 body = classification.import_images(data["project"], data["source"], data.get("tiling"))
             elif self.path == "/classification/assign":
-                classification.assign(data["project"], data["batch"], data["item"], data["label"])
-                body = {"ok": True}
+                if "changes" in data:
+                    body = classification.assign_many(data["project"], data["changes"])
+                else:
+                    classification.assign(data["project"], data["batch"], data["item"], data["label"])
+                    body = {"ok": True}
+            elif self.path == "/classification/scan":
+                body = classification.scan_class_folders(data["folder"], data.get("parent") is True)
+            elif self.path == "/classification/import-folders":
+                body = classification.import_class_folders(data["project"], data["folders"])
+            elif self.path == "/classification/summary":
+                body = classification.class_summary(data["project"])
+            elif self.path == "/classification/prepare-assigned":
+                body = classification.prepare_assigned(
+                    data["project"], data["train_percent"], data["val_percent"], data["test_percent"])
             elif self.path == "/classification/export":
                 body = classification.export_organized(data["project"], data.get("destination", ""))
             elif self.path == "/classification/prepare":

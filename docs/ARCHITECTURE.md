@@ -23,7 +23,7 @@ The window's X presses the page's own Close button, so both ask the same questio
 | label_crops.py | Class-folder PNG crops from annotations, fixed-size cropping, provenance manifest. |
 | autolabel.py, autolabel_models.py, autolabel_worker.py | Prediction job orchestration, model catalog/cache, YOLO/SAM/YOLOE/World inference. |
 | crops.py, crop_worker.py | Detector-generated crop batches and associated background work. |
-| classification.py | Image batches, assignments, organized exports and classification dataset preparation. |
+| classification.py | Image batches, import of sorted class folders (duplicates found by content), single and bulk class changes, class counts, organized exports and classification dataset preparation. |
 | training.py, worker.py | Run configuration/validation, background dataset preparation and YOLO training, run results. |
 | augmentation.py | Augmentation settings: Ultralytics built-in arguments for detection/pose, the Albumentations robustness-effect catalog (image-only, label-safe), validation, the worker-side transform builder and the `/augment/preview` image previews. job.json stores `augmentation` (train arguments), `effects` and `augmentation_preset`; the worker passes effects as Ultralytics `augmentations` (detection/pose) or through a ClassificationTrainer subclass that prepends them to the training transforms (classification), and fails the run if albumentations is missing. |
 | run_results.py, inference_worker.py | Run details (results.csv history, plot list/images, dataset split discovery) and trained-model inference jobs stored under `.aikensa/runs/<run>/inference/<job>/` (job.json, images.json, results.json). The worker predicts down to a 5% confidence floor and records YOLO label / class-folder ground truth. export_run copies weights and related files into a new folder outside .aikensa. |
@@ -31,7 +31,7 @@ The window's X presses the page's own Close button, so both ask the same questio
 | workflow.js | Step navigation, scope guards, annotation/classification routing. |
 | training-plan.js | Multi/Single setup, task creation, shared-source import, optional tiling, prepared dataset entry. |
 | training-form.js | Guided Train page: source/size choice cards over hidden selects, readiness strip, split and epoch presets, start blockers, run summary, Results status/progress/metric helpers. Pure helpers are exported for Node tests. |
-| labeling.js, classification.js | Annotation editor and classification review UI. |
+| labeling.js, classification.js | Annotation editor; class-folder import and the Check classes page (classReviewLogic holds the tested rules). |
 | augmentation-form.js | Train page step 4: augmentation presets, built-in settings, effect table, preview grid; stores settings per task type in localStorage and adds them to the /train request. Exported logic for Node tests. |
 | run-groups.js | Results page run list: sub-project tabs, comparison table, overlay chart, and the Train page sub-project picker. index.html's renderRuns delegates to it; it must load before run-results.js, which adds View results buttons to the rows by `data-run`. Pure helpers exported for Node tests. |
 | run-results.js | Results page run detail: metric cards, SVG training curve, plots, Try the model panel and interactive viewer (threshold, ground-truth matching, filters). Wraps renderRuns and translate; pure helpers exported for Node tests. |

@@ -29,7 +29,7 @@ Object.assign(text.en, {
   openHandoff: "Set up handoff training", endKeypoints: "Both-end keypoints",
   wholeClassification: "Whole-image classification", partClassification: "Detection crops → classification",
   workflows: "Add a model task", workflowName: "Task name", createWorkflow: "Create task",
-  workflowHelp: "Choose a task and give it a name. Keypoint, detection and whole-image tasks copy the project source images. For part classification, create a task, then choose a trained detector to generate crops.",
+  workflowHelp: "Choose a task and give it a name. Keypoint and detection tasks copy the project source images. A whole-image classification task starts empty: choose your OK and NG folders in the next step. For part classification, choose a trained detector to generate crops.",
   legacyWorkflow: "Project source images", activeWorkflow: "Current task",
   sourceHint: "Import the shared source images here. Return to Training setup to create model tasks from them.",
   hintProject: "Choose your training workflow, then open or create a project.",
@@ -66,7 +66,7 @@ Object.assign(text.ja, {
   openHandoff: "引き継ぎ学習を設定", endKeypoints: "両端キーポイント",
   wholeClassification: "画像全体の分類", partClassification: "検出・切り出し → 部品分類",
   workflows: "モデルのタスクを追加", workflowName: "タスク名", createWorkflow: "タスクを作成",
-  workflowHelp: "タスクの種類と名前を指定します。キーポイント・検出・画像全体の分類には、プロジェクトの元画像をコピーします。部品分類は、タスク作成後に検出モデルを選び、画像を切り出します。",
+  workflowHelp: "タスクの種類と名前を指定します。キーポイント・検出には、プロジェクトの元画像をコピーします。画像全体の分類は空の状態で作成し、次の手順で OK と NG のフォルダーを選びます。部品分類は、検出モデルを選んで画像を切り出します。",
   legacyWorkflow: "プロジェクトの元画像", activeWorkflow: "現在のタスク",
   sourceHint: "ここで共通の元画像を取り込みます。「学習のセットアップ」に戻り、元画像から各モデルのタスクを作成してください。",
   hintProject: "学習ワークフローを選び、プロジェクトを開くか作成します。",
@@ -288,7 +288,7 @@ Object.assign(text.ja, {
       created = await api("/workflows/create", {
         project: parent, name: $("workflowName").value.trim(),
         task: recipe === "crops" ? "classify" : recipe,
-        source: recipe === "crops" ? "" : parent.replace(/[\\/]+$/, "") + "\\images"
+        source: ["crops", "classify"].includes(recipe) ? "" : parent.replace(/[\\/]+$/, "") + "\\images"
       });
       available = (await api("/workflows/list", {project: parent})).workflows;
     } finally { scopeBusy = false; $("createWorkflow").disabled = !scopeReady; }
@@ -298,7 +298,7 @@ Object.assign(text.ja, {
     if (recipe === "crops") {
       $("cropSource").value = parent.replace(/[\\/]+$/, "") + "\\images";
       await navigateTo("crops");
-    } else await navigateTo("review");
+    } else await navigateTo(recipe === "classify" ? "images" : "review");  // Classes come from the chosen folders.
   });
   translate();
   render();

@@ -1,6 +1,6 @@
 # Future-agent handoff
 
-Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-15.
+Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-16.
 
 ## User intent and current status
 
@@ -181,6 +181,16 @@ The user asked for the Trainer to run as an app like HKAI_AIKENSA, not in a brow
 - Remembered choices (end crops, box margin, sub-project) were lost at every restart because the port changed; they now persist.
 
 Verification: Python 120 passed; Node 61 passed. In the real window with an isolated LOCALAPPDATA: start, second start (also from minimised), X with Cancel and OK, close while starting, a real CPU training that continued while the window was killed and reconnected, server killed, connecting to the previous server version, folder picker, Japanese and light mode, both batch files. Not tried: first installation on a clean PC, an update that installs packages end to end, and a PC without WebView2.
+
+## Session 2026-12-16 (later): classification workflow
+
+The user had an OK folder and an NG folder and could not annotate them; classification should have its own workflow. Two causes were found: creating a whole-image classification task failed when the project had no source images, and imported folders arrived without a class, so every image had to be assigned one at a time.
+
+- classification.py: scan_class_folders, import_class_folders, assign_many, class_summary, prepare_assigned; new routes `/classification/scan`, `/import-folders`, `/summary`, `/prepare-assigned`, `/crops/preview`, and `changes` in `/classification/assign`.
+- classification.js rewritten: class-folder import on Images and the Check classes page. Existing batches open unchanged; nothing is migrated.
+- Train page: image counts per class, start blocked when a class is missing or too small, imbalance notice, and "Part of the image the model sees" (Whole image by default, see DECISIONS.md).
+
+Verification: Python 128 passed; Node 67 passed. Browser check on an isolated server with synthetic images at 1920 × 950: task creation without project images, OK/NG import, keys, undo, bulk change, unsorted import, parent folder, Japanese, light mode, and the unchanged detection pages. A real 25-epoch CPU training on 2236 × 211 images with defects only at the ends classified all 14 validation images correctly, also when the .pt was loaded with plain Ultralytics. 1,605 images of 4472 × 423 (7.9 GB) imported in 93 s; changing all of them at once took 0.2 s. Not tried: the user's own images, GPU classification training, the desktop window (only the browser), and exported formats with Whole image.
 
 ## Available functionality
 

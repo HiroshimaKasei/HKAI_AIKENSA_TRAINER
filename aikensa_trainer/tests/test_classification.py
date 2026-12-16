@@ -92,6 +92,82 @@ class ClassificationTests(unittest.TestCase):
             classification.folder_config({**options, "folders": [folders[0], {"label": "NG", "folder": str(export)}]},
                                          self.root)
 
+    def folder(self, name, colors):
+        path = self.root / "sorted" / name
+        (path / "sub").mkdir(parents=True, exist_ok=True)
+        for i, color in enumerate(colors):
+            Image.new("RGB", (20, 20), color).save((path / "sub" if i % 2 else path) / f"{i}.png")
+        return str(path)
+
+    def labels(self):
+        return sorted((Path(item["source"]).parts[-1], item["label"]) for batch in crops.list_batches(str(self.root))
+                      for item in batch["items"])
+
+    def test_class_folders_are_imported_with_their_class_and_train_at_once(self):
+        ok = self.folder("OK", [(0, i, 0) for i in range(8)])
+        ng = self.folder("NG", [(0, 0, i + 1) for i in range(4)])
+        scan = classification.scan_class_folders(str(self.root / "sorted"), parent=True)["folders"]
+        self.assertEqual([(row["label"], row["count"]) for row in scan], [("NG", 4), ("OK", 8)])
+        self.assertEqual(classification.scan_class_folders(ok)["folders"][0]["count"], 8)
+        result = classification.import_class_folders(str(self.root), [{"label": "OK", "folder": ok}, {"label": "NG", "folder": ng}])
+        self.assertEqual((result["count"], result["classes"], result["conflicts"]), (12, {"OK": 8, "NG": 4}, 0))
+        self.assertEqual(len(list(Path(ok).rglob("*.png"))), 8)
+        summary = classification.class_summary(str(self.root))
+        self.assertEqual(summary, {"classes": [{"label": "OK", "images": 8, "sources": 8}, {"label": "NG", "images": 4, "sources": 4}],
+                                   "unassigned": 0, "discarded": 0})
+        prepared = classification.prepare_assigned(str(self.root), 75, 25, 0)
+        dataset = Path(prepared["destination"])
+        self.assertEqual(prepared["counts"], {"train": 9, "val": 3})
+        # The split is made within each class, so a small class keeps its share of the validation images.
+        self.assertEqual([len(list((dataset / "val" / name).iterdir())) for name in ("OK", "NG")], [2, 1])
+        again = classification.import_class_folders(str(self.root), [{"label": "OK", "folder": ok}])
+        self.assertEqual((again["id"], again["count"], again["skipped"]), (None, 0, 8))
+        self.assertEqual(len(crops.list_batches(str(self.root))), 1)
+
+    def test_class_folders_give_a_class_to_unsorted_images_but_keep_decisions(self):
+        batch = classification.import_images(str(self.root), str(self.source))["id"]  # Five pictures without a class.
+        classification.assign(str(self.root), batch, 0, "NG")
+        classification.assign(str(self.root), batch, 1, "__discard__")
+        result = classification.import_class_folders(str(self.root), [{"label": "OK", "folder": str(self.source)}])
+        self.assertEqual((result["count"], result["assigned"], result["skipped"]), (0, 3, 2))
+        self.assertEqual([label for _, label in self.labels()], ["NG", "__discard__", "OK", "OK", "OK"])
+
+    def test_picture_in_two_class_folders_is_left_for_a_person_to_decide(self):
+        rows = [{"label": "OK", "folder": self.folder("OK", [(1, 1, 1), (2, 2, 2)])},
+                {"label": "NG", "folder": self.folder("NG", [(1, 1, 1), (3, 3, 3)])}]
+        result = classification.import_class_folders(str(self.root), rows)
+        self.assertEqual((result["count"], result["conflicts"], result["classes"]), (3, 1, {"OK": 1, "NG": 1}))
+        self.assertEqual(classification.class_summary(str(self.root))["unassigned"], 1)
+
+    def test_class_folder_problems_change_nothing(self):
+        ok = self.folder("OK", [(1, 1, 1)])
+        for rows, message in (([], "at least one"), ([{"label": "O K", "folder": ok}], "Invalid classification"),
+                              ([{"label": "OK", "folder": ok + "x"}], "does not exist"),
+                              ([{"label": "OK", "folder": ok}, {"label": "ok", "folder": str(self.source)}], "unique"),
+                              ([{"label": "OK", "folder": ok}, {"label": "NG", "folder": ok + "/sub"}], "non-overlapping")):
+            with self.assertRaisesRegex(ValueError, message):
+                classification.import_class_folders(str(self.root), rows)
+        (Path(ok) / "broken.png").write_bytes(b"no image")
+        with self.assertRaisesRegex(ValueError, "Could not read"):
+            classification.import_class_folders(str(self.root), [{"label": "OK", "folder": ok}])
+        self.assertEqual(crops.list_batches(str(self.root)), [])
+
+    def test_folder_names_become_valid_unique_classes(self):
+        self.assertEqual(classification.suggested_class("OK images"), "OK_images")
+        self.assertEqual(classification.suggested_class("\u826f\u54c1"), "class")
+        self.assertEqual(classification.suggested_class("ok", ["OK"]), "ok_2")
+        self.assertEqual(classification.suggested_class("CON"), "class")
+
+    def test_many_images_change_class_together_or_not_at_all(self):
+        batch = classification.import_images(str(self.root), str(self.source))["id"]
+        changes = [{"batch": batch, "item": i, "label": "OK"} for i in range(3)]
+        self.assertEqual(classification.assign_many(str(self.root), changes), {"count": 3})
+        for bad in ({"batch": batch, "item": 9, "label": "NG"}, {"batch": batch, "item": 1, "label": "N G"},
+                    {"batch": batch, "item": True, "label": "NG"}):
+            with self.assertRaises(ValueError):
+                classification.assign_many(str(self.root), [{"batch": batch, "item": 0, "label": "NG"}, bad])
+        self.assertEqual([item["label"] for item in crops.load_batch(str(self.root), batch)["items"]], ["OK"] * 3 + [None] * 2)
+
     def test_reassign_discard_invalid_names_and_empty_export(self):
         batch = classification.import_images(str(self.root), str(self.source))["id"]
         with self.assertRaisesRegex(ValueError, "Assign at least"):

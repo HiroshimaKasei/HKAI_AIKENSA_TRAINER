@@ -18,7 +18,8 @@ function workspace(task = "detect") {
     };
   }
   const ids = ["trainTask", "cropInputOption", "classFolderOption", "detectionExport", "classificationPrepare", "task",
-    "workflowPath", "workflowHint", "labelFolder", "trainSourceMode", "trainClasses"];
+    "workflowPath", "workflowHint", "labelFolder", "trainSourceMode", "trainClasses",
+    "reviewStepLabel", "plainImportTitle", "plainImportHelp", "classProjectImages"];
   const elements = Object.fromEntries(ids.map(id => [id, element(id)]));
   elements.trainTask.value = task;
   elements.trainSourceMode.value = task === "classify" ? "reviewed" : "labeled";
@@ -70,6 +71,21 @@ test("one review step routes classification to its shared batch explorer", async
   assert.equal(state.calls.folder, "");
   assert.equal(state.sections.find(section => section.id === "classifyImages").classList.contains("hidden"), false);
   assert.equal(state.steps.find(step => step.id === "review").attributes["aria-current"], "step");
+  assert.equal(state.elements.reviewStepLabel.textContent, "stepReviewClass");
+  assert.equal(state.elements.workflowHint.textContent, "hintReviewClass");
+});
+
+test("classification training shows current class counts; other tasks keep their wording", async () => {
+  const state = workspace("classify");
+  let loaded = 0;
+  state.context.window.trainingForm = {async loadClasses() { loaded++; }};
+  await state.ui.navigate("training");
+  assert.equal(loaded, 1);
+  const detect = workspace();
+  await detect.ui.navigate("review");
+  assert.equal(detect.elements.reviewStepLabel.textContent, "stepReview");
+  assert.equal(detect.elements.workflowHint.textContent, "hintReview");
+  assert.equal(detect.elements.classProjectImages.classList.contains("hidden"), true);
 });
 
 test("detection review opens workspace images and training discovers saved classes", async () => {

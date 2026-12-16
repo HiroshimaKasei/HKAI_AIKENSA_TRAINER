@@ -115,7 +115,7 @@ def item_image(project, batch, item):
     return base64.b64encode(output.getvalue()).decode("ascii")
 
 
-def item_thumbnail(project, batch, item):
+def item_thumbnail(project, batch, item, size=(480, 160), quality=75):
     path = batch_path(project, batch)
     data = load_batch(project, batch)
     if not isinstance(item, int) or item < 0 or item >= len(data["items"]):
@@ -125,23 +125,30 @@ def item_thumbnail(project, batch, item):
         raise ValueError("Invalid batch image filename")
     with Image.open(path / filename) as image:
         image = ImageOps.exif_transpose(image)
-        image.thumbnail((160, 120))
+        image.thumbnail(size)
         output = io.BytesIO()
-        image.convert("RGB").save(output, "JPEG", quality=75)
+        image.convert("RGB").save(output, "JPEG", quality=quality)
     return "data:image/jpeg;base64," + base64.b64encode(output.getvalue()).decode("ascii")
 
 
 def assign(project, batch, item, label):
-    if label is not None and (not isinstance(label, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,60}", label)):
-        raise ValueError("Class names must use letters, numbers, underscores, or hyphens")
+    assign_items(project, batch, {item: label})
+
+
+def assign_items(project, batch, labels):
+    """Set the class of several items of one batch ({item index: class or None}) in one write."""
+    for label in labels.values():
+        if label is not None and (not isinstance(label, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,60}", label)):
+            raise ValueError("Class names must use letters, numbers, underscores, or hyphens")
     with ASSIGN_LOCK:
         path = batch_path(project, batch)
         data = load_batch(project, batch)
         if data["status"] != "completed":
             raise ValueError("Crop generation has not completed")
-        if not isinstance(item, int) or item < 0 or item >= len(data["items"]):
+        if any(type(item) is not int or item < 0 or item >= len(data["items"]) for item in labels):
             raise ValueError("Crop not found")
-        data["items"][item]["label"] = label
+        for item, label in labels.items():
+            data["items"][item]["label"] = label
         temporary = path / "batch.tmp"
         temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
         replace_file(temporary, path / "batch.json")
