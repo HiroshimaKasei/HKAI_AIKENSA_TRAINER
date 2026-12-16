@@ -2,14 +2,18 @@
 
 ## Runtime
 
-AIKENSA Trainer is a Python local HTTP server with static HTML/CSS and plain JavaScript. There is no frontend package manager or build step. The server binds to 127.0.0.1 on an automatically selected port. A per-session token is passed to the browser in the URL fragment; state-changing requests also require the expected origin. Do not publish session tokens in logs or handoffs.
+AIKENSA Trainer is a desktop window (pywebview on Microsoft Edge WebView2, as in HKAI_AIKENSA) that shows a Python local HTTP server with static HTML/CSS and plain JavaScript. There is no frontend package manager or build step. The server binds to 127.0.0.1 on port 47615, or a free port when that one is taken; keeping the port keeps the page's localStorage between starts. A per-session token is passed to the page in the URL fragment; state-changing requests also require the expected origin. Do not publish session tokens in logs or handoffs.
 
-Startup is Start AIKENSA Trainer.bat → Launch AIKENSA Trainer.ps1 → Run AIKENSA Trainer.bat → python -m aikensa_trainer.server. The launcher first attempts to reuse the per-user instance, then conditionally updates a clean, correctly tracked checkout. Run creates/checks the private CPython environment and dependencies. Heavy training, crop inference, and annotation inference use separate worker processes. Managed shutdown terminates tracked workers.
+Startup is the desktop shortcut → pythonw -m aikensa_trainer.app. The app takes window.lock (a second start only focuses the open window), shows loading.html, and connects to a running server if there is one. Otherwise it updates a clean, correctly tracked checkout, checks the installed packages (update.py) and starts python -m aikensa_trainer.server --app as a hidden process. Start AIKENSA Trainer.bat → Launch AIKENSA Trainer.ps1 does the same on an installed PC; on a new PC it runs Run AIKENSA Trainer.bat, which creates the private CPython environment, installs dependencies and then opens the app. Without --app the server opens the default browser instead, for development.
+
+The window's X presses the page's own Close button, so both ask the same question; the window ends once the server has removed instance.json. The server owns the workers: a window that fails does not end training. Heavy training, crop inference, and annotation inference use separate worker processes. Managed shutdown terminates tracked workers.
 
 ## Source map
 
 | File(s) under aikensa_trainer/ | Responsibility |
 | --- | --- |
+| app.py, loading.html | Desktop window: one window per user, loading page, server start, reconnect, close, native message boxes. EN/JA text for the loading page is in app.py. |
+| update.py | Fast-forward update and package check used by the app and the setup batch file. |
 | server.py | HTTP handlers, static assets, request authentication/origin checks, application lifecycle. |
 | instance.py, processes.py | Per-user instance reuse and managed worker process lifecycle. `processes.watch_job` runs in a thread for every training, crop and prediction worker and marks the job failed (pointing to worker.log) if the process exits while its status is still starting/preparing/running. |
 | settings.py, dialog.py | User preferences and native folder/file selection. |
@@ -64,7 +68,7 @@ Project/
 
 Annotation crop exports use a new crops-* subfolder beneath the chosen destination. Their aikensa-classification.json manifest records source identities for later grouping. Keep manifests with exported data. Imported previous runs are references to external folders, not full copies.
 
-Windows per-user files live under %LOCALAPPDATA%\AIKENSA Trainer: settings.json, transient instance.json, and models/ for catalog checkpoints. Treat instance data as transient/authentication-sensitive; it is not a portable project configuration. Multi/Single workflow preference is stored in browser localStorage per project, rather than project metadata.
+Windows per-user files live under %LOCALAPPDATA%\AIKENSA Trainer: settings.json, transient instance.json/window.json and lock files, logs/ (app.log, server.log), webview/ (the window's WebView2 profile) and models/ for catalog checkpoints. Treat instance data as transient/authentication-sensitive; it is not a portable project configuration. Multi/Single workflow preference is stored in the window's localStorage per project, rather than project metadata.
 
 ## Invariants
 

@@ -21,6 +21,7 @@ from aikensa_trainer import (augmentation, autolabel, autolabel_models, classifi
                              processes, projects, run_results, settings, training)
 
 TOKEN = secrets.token_urlsafe(32)
+PREFERRED_PORT = 47615
 PROJECT_WRITES = {
     "/export", "/runs/import", "/runs/predict", "/projects/create", "/projects/delete",
     "/workflows/create", "/workflows/tile", "/projects/import",
@@ -38,8 +39,12 @@ WORKFLOW_JS = Path(__file__).with_name("workflow.js").read_bytes()
 
 
 class TrainerServer(ThreadingHTTPServer):
-    def __init__(self, address):
+    # On Windows, address reuse would let two servers share one port.
+    allow_reuse_address = os.name != "nt"
+
+    def __init__(self, address, browser=True):
         super().__init__(address, Handler)
+        self.browser = browser
         self.close_requested = threading.Event()
         self.views = threading.Condition()
         self.view_count = 0
@@ -47,6 +52,8 @@ class TrainerServer(ThreadingHTTPServer):
         self.project_writes = threading.Lock()
 
     def open_view(self):
+        if not self.browser:
+            return  # The desktop app shows its own window.
         with self.views:
             if self.view_count or self.close_requested.is_set() or time.monotonic() < self.open_after:
                 return
@@ -305,7 +312,15 @@ class Handler(BaseHTTPRequestHandler):
                 self.server.views.notify_all()
 
 
-def main():
+def create_server(browser):
+    # The page's remembered choices belong to its address, so keep the same port when it is free.
+    try:
+        return TrainerServer(("127.0.0.1", PREFERRED_PORT), browser)
+    except OSError:
+        return TrainerServer(("127.0.0.1", 0), browser)
+
+
+def main(browser=True):
     path = settings.SETTINGS_PATH.with_name("instance.json")
     path.parent.mkdir(parents=True, exist_ok=True)
     lock = FileLock(path.with_suffix(".lock"))
@@ -322,10 +337,10 @@ def main():
     temporary = None
     try:
         processes.initialize()
-        with TrainerServer(("127.0.0.1", 0)) as server:
+        with create_server(browser) as server:
             with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
                 temporary = Path(stream.name)
-                json.dump({"port": server.server_port, "token": TOKEN}, stream)
+                json.dump({"port": server.server_port, "token": TOKEN, "pid": os.getpid()}, stream)
             os.replace(temporary, path)
             print(f"AIKENSA Trainer is running on 127.0.0.1:{server.server_port}.", flush=True)
             server.open_view()
@@ -347,4 +362,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    main(browser="--app" not in sys.argv[1:])

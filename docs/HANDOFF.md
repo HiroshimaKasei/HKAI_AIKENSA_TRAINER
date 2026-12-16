@@ -171,6 +171,17 @@ Verification: Python 102 passed; Node 61 passed. Browser check on an isolated se
 
 Verification: Python 106 passed; Node 61 passed. Browser check on an isolated server: a real CPU detection training was stopped at epoch 6 (its worker ended, the saved best.pt loaded) and then deleted; cancelling the confirmation changed nothing. Stopping a GPU run was not tried.
 
+## Session 2026-12-16: desktop app window
+
+The user asked for the Trainer to run as an app like HKAI_AIKENSA, not in a browser.
+
+- app.py, loading.html, update.py (new); server.py `--app`, preferred port 47615 and no address reuse on Windows; instance.py shares session reading and adds the server's process id. The update check moved from Launch AIKENSA Trainer.ps1 to update.py and no longer waits for a key press.
+- The launchers open the app; Create AIKENSA Shortcut.ps1 points the shortcut at pythonw and migrates an existing one. The user's desktop shortcut was updated.
+- pywebview 6.2.1 and its dependencies (bottle, proxy_tools, pythonnet, clr_loader, cffi, pycparser) were installed into .aikensa-venv-cpython with the user's approval; no other package changed. The package check ignores upper bounds (filelock 4.1 is installed, above the stated <4) so working PCs do not reinstall.
+- Remembered choices (end crops, box margin, sub-project) were lost at every restart because the port changed; they now persist.
+
+Verification: Python 120 passed; Node 61 passed. In the real window with an isolated LOCALAPPDATA: start, second start (also from minimised), X with Cancel and OK, close while starting, a real CPU training that continued while the window was killed and reconnected, server killed, connecting to the previous server version, folder picker, Japanese and light mode, both batch files. Not tried: first installation on a clean PC, an update that installs packages end to end, and a PC without WebView2.
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.

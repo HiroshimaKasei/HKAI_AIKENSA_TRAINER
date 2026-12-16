@@ -1,8 +1,8 @@
 # AIKENSA Trainer
 
-Local Windows application for image annotation and YOLO detection, pose/keypoint, and classification training, with an English/Japanese browser interface.
+Windows desktop application for image annotation and YOLO detection, pose/keypoint, and classification training, with an English/Japanese interface in its own window.
 
-Double-click **Start AIKENSA Trainer.bat**. First-time setup needs standard Python 3.10 or newer with the Windows launcher, Git, internet access, and several GB for dependencies. CUDA use requires a compatible NVIDIA driver; CPU is an explicit option. Use **Close** in the app to stop its server and workers after saving labels.
+Double-click **Start AIKENSA Trainer.bat** the first time, then run **Create AIKENSA Shortcut.bat** and start the app from its desktop icon. First-time setup needs standard Python 3.10 or newer with the Windows launcher, Git, internet access, and several GB for dependencies. CUDA use requires a compatible NVIDIA driver; CPU is an explicit option. Use **Close** in the app to stop its server and workers after saving labels.
 
 ## Documentation
 

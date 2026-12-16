@@ -1,0 +1,28 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>AIKENSA Trainer</title>
+<style>
+:root{--bg:#202020;--panel:#292929;--border:#404040;--text:#d5d5d5;--muted:#92999f;--blue:#8eb4c9;--ok:#a7d4b0;--warn:#edc681;--bad:#e8848f}
+body.light{--bg:#f4f6f8;--panel:#fff;--border:#d5dbe0;--text:#25313a;--muted:#5d6a73;--blue:#27627e;--ok:#1f8a3d;--warn:#8a5c00;--bad:#b3323c}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--text);font:14px "Segoe UI","Yu Gothic UI",sans-serif;user-select:none}
+main{width:min(460px,90vw);padding:34px 38px;background:var(--panel);border:1px solid var(--border);border-radius:14px}
+header{display:flex;align-items:center;gap:16px;margin-bottom:24px}header svg{width:56px;height:56px}
+h1{margin:0;font-size:22px;font-weight:650}header p{margin:3px 0 0;color:var(--muted)}
+ul{list-style:none;margin:0;padding:0}li{display:grid;grid-template-columns:20px 1fr;gap:2px 12px;align-items:center;padding:9px 0;color:var(--muted)}
+li i{width:12px;height:12px;border-radius:50%;border:2px solid var(--border);justify-self:center}
+li small{grid-column:2;color:var(--muted)}li small:empty{display:none}
+li.running,li.done,li.warn,li.failed{color:var(--text)}
+li.running i{border-color:var(--blue);border-top-color:transparent;animation:spin .9s linear infinite}
+li.done i{background:var(--ok);border-color:var(--ok)}li.warn i{background:var(--warn);border-color:var(--warn)}li.failed i{background:var(--bad);border-color:var(--bad)}
+#error{margin-top:18px;padding:12px 14px;border:1px solid var(--bad);border-radius:8px;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}#error:empty{display:none}
+/* After an error only the failed step and its message matter. */
+body.stopped header p,body.stopped li:not(.failed){display:none}
+@keyframes spin{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){li.running i{animation-duration:4s}}
+</style></head>
+<body class="__THEME__"><main>
+<header>__LOGO__<div><h1>AIKENSA Trainer</h1><p>__STARTING__</p></div></header>
+<ul>__STEPS__</ul><div id="error" role="alert"></div>
+</main><script>
+function setStep(id,state,note){const row=document.getElementById(id);row.className=state;row.querySelector("small").textContent=note}
+function showError(message){document.getElementById("error").textContent=message;document.body.classList.add("stopped")}
+</script></body></html>

@@ -12,21 +12,32 @@ name; local trusted checkpoints work without a weights download.
 The CUDA build supports NVIDIA RTX 30, 40, and 50 series; GPU execution has
 been tested on this machine's RTX 5060 only. CPU remains an explicit option.
 
-When this folder is a clean Git checkout whose `origin` is the AIKENSA Trainer
-GitHub repository and whose current branch tracks `origin`, startup runs
-`git pull --ff-only`. If Git is missing, the checkout is dirty, the origin is
-different, or the update fails, startup explains the problem and asks before
-continuing with the local version. It never resets or overwrites local edits.
+After the first start, run `Create AIKENSA Shortcut.bat` once. Its desktop icon
+opens AIKENSA Trainer in its own window, without a browser or a console. Run it
+again on PCs whose shortcut was made earlier: the old shortcut still works, but
+shows a console for a moment. It does not replace a shortcut that points
+elsewhere. Dragging this icon to the taskbar pins it; pinning the open window
+does not work.
 
-Use `Create AIKENSA Shortcut.bat` to create a desktop shortcut with the
-AIKENSA icon, or update the icon on an existing shortcut to this installation.
-It will not replace a shortcut pointing elsewhere. AIKENSA Trainer runs one
-server per Windows user. Running the shortcut again uses the active server and
-opens a tab only when no Trainer tab is connected.
+The window opens with a loading page that shows three steps:
 
-Use **Close** in the app header to exit. Save labels first. Confirming Close
-stops training, predictions, crop jobs, and the local server. Connected tabs
-close where the browser allows it, or show the closed screen.
+- **Update:** a clean Git checkout of the AIKENSA Trainer repository is updated
+  with `git pull --ff-only`. If Git is missing, files were changed on this PC,
+  or the PC is offline, the page says so and the installed version starts.
+  Local edits are never reset or overwritten.
+- **Program packages:** if an update needs new packages, a setup window installs
+  them and then opens the app again.
+- **AIKENSA Trainer:** starts the hidden local server. If it cannot start, the
+  page shows where the log is.
+
+One Trainer runs per Windows user. Double-clicking the icon again brings the
+open window to the front.
+
+Use **Close** in the app header or the window's **X** to exit; both ask first.
+Save labels before closing. Closing stops training, predictions, crop jobs and
+the server. If only the window fails, training continues: start the app again to
+reconnect. The window needs the Microsoft Edge WebView2 Runtime, which is part
+of Windows 11. Logs are in `%LOCALAPPDATA%\AIKENSA Trainer\logs`.
 
 In **Settings**, choose a project parent folder and optionally a default image
 import folder, language and appearance, then save. Preferences are stored per
@@ -179,7 +190,7 @@ images are never augmented, and source images and labels are never changed.
 - **Level:** **Off**, **Light**, **Standard** (Ultralytics defaults plus
   occasional blur, noise and lighting changes; the default) or **Strong
   (robustness)**. Editing any value shows **Custom**. Settings are remembered
-  per task type (detection/pose or classification) in this browser.
+  per task type (detection/pose or classification) on this PC.
 - **Position and color (Ultralytics):** for detection and pose: hue,
   saturation, brightness, rotation, shift, zoom, horizontal/vertical flip,
   mosaic and MixUp. Boxes and keypoints move with the image. Ultralytics turns
@@ -521,7 +532,7 @@ the tightest box around its keypoints, widened on each side by the **Keypoint
 box margin** percentage of the image width and height and clipped to the image.
 The default is 3%, as in the original pose notebook; the Train page accepts 0.5%
 to 50% (a single point or a level line would have no area at 0%) and
-remembers the value in this browser. With one keypoint and 3%, a 512 × 300 image
+remembers the value on this PC. With one keypoint and 3%, a 512 × 300 image
 gets a box of about 31 × 18 px around the point. The Train summary shows the
 margin, and each run's job.json and dataset manifest.json record it. The manual
 LabelMe conversion under advanced dataset tools always uses 3%.

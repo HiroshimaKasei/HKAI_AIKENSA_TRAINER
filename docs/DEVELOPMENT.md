@@ -2,21 +2,24 @@
 
 ## Start and stop
 
-Run commands from the repository root. The normal user entry point is **Start AIKENSA Trainer.bat**. It can perform git pull --ff-only when the expected origin, upstream, and clean-checkout conditions hold. A dirty checkout, including untracked documentation, prompts before continuing locally. An already-running instance is reused before update/setup.
+Run commands from the repository root. Users start the app from the desktop shortcut or **Start AIKENSA Trainer.bat**. A dirty checkout, including untracked files, starts the local version without updating.
 
-**Run AIKENSA Trainer.bat** performs environment setup and startup without the Git update wrapper. For an already configured environment, direct local startup is:
+**Run AIKENSA Trainer.bat** sets up the environment and then opens the app without the update. For an already configured environment:
 
 ~~~bat
+.aikensa-venv-cpython\Scripts\python.exe -m aikensa_trainer.app --no-update
 .aikensa-venv-cpython\Scripts\python.exe -m aikensa_trainer.server
 ~~~
 
-This bypasses dependency setup and the Git update wrapper. The app opens its authenticated browser URL; do not invent a fixed port or share its token. Save labels and use **Close** to terminate the app and its managed jobs. Closing a browser tab alone is not the documented shutdown path.
+The first opens the app window with its messages in this console. The second runs only the server and opens it in the default browser, which is useful for browser developer tools. Do not share the session token. Save labels and use **Close** to terminate the app and its managed jobs; closing a browser tab alone does not stop the server.
+
+To test without touching a Trainer that is in use, set LOCALAPPDATA to a temporary folder first: locks, session, settings and logs then live there.
 
 ## Environment
 
 Use standard CPython 3.10 or newer; the launcher prefers 3.10 and rejects Anaconda for environment creation. The selected environment is .aikensa-venv-cpython. .aikensa-venv and .venv also exist in this checkout but are not the selected launcher environment.
 
-The launcher installs torch/torchvision from the CUDA 12.8 wheel index when required, then aikensa_trainer/requirements.txt. That file specifies Pillow, Ultralytics, SAHI, PyYAML, albumentations (with opencv-python-headless kept below 5 to match Ultralytics' opencv-python), filelock, psutil, and a Git-pinned CLIP dependency. The launcher reinstalls requirements when any of these imports fails, including albumentations. Git and internet access are needed for initial setup; model selection may trigger additional weight downloads. Version ranges are not an exact environment lockfile. Do not treat copying a Windows virtual environment to another machine as a supported installation method.
+The launcher installs torch/torchvision from the CUDA 12.8 wheel index when required, then aikensa_trainer/requirements.txt. That file specifies Pillow, Ultralytics, SAHI, PyYAML, albumentations (with opencv-python-headless kept below 5 to match Ultralytics' opencv-python), filelock, psutil, pywebview, and a Git-pinned CLIP dependency. The launcher reinstalls requirements when any of these imports fails, including albumentations. Git and internet access are needed for initial setup; model selection may trigger additional weight downloads. Version ranges are not an exact environment lockfile. Do not treat copying a Windows virtual environment to another machine as a supported installation method.
 
 ## Automated checks
 
@@ -25,7 +28,7 @@ The launcher installs torch/torchvision from the CUDA 12.8 wheel index when requ
 node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js aikensa_trainer/tests/test_run_results.js aikensa_trainer/tests/test_augmentation_form.js aikensa_trainer/tests/test_run_groups.js
 ~~~
 
-The Python suite covers project/storage behavior, annotation and crop export, dataset preparation, training configuration, model assistance, settings, and HTTP boundaries. Some error-path tests deliberately print tracebacks and HTTP failures; use the suite summary and exit code to assess success. Node tests use the built-in test runner and require no npm installation. Latest baseline: 106 Python and 61 JavaScript tests passed on 2026-12-15 after adding Stop and Delete for runs; see HANDOFF.md for scope.
+The Python suite covers project/storage behavior, annotation and crop export, dataset preparation, training configuration, model assistance, settings, and HTTP boundaries. Some error-path tests deliberately print tracebacks and HTTP failures; use the suite summary and exit code to assess success. Node tests use the built-in test runner and require no npm installation. Latest baseline: 120 Python and 61 JavaScript tests passed on 2026-12-16 after adding the desktop window; see HANDOFF.md for scope.
 
 ## Manual checks for future changes
 
@@ -44,6 +47,7 @@ Use disposable input copies and a disposable project. Verify only the flows affe
 | --- | --- |
 | Update skipped | Read Git status, origin and upstream; preserve local changes. Do not reset the checkout to make startup update. |
 | PowerShell fails with a CET error | This occurred in the handoff tool environment. cmd.exe worked for tests; try the direct Python entry point in an already configured environment. Desktop launcher behavior was not retested. |
+| App window does not open, or shows an error | Read %LOCALAPPDATA%\AIKENSA Trainer\logs\app.log (window) and server.log (server), then run the app from a console as above. |
 | Dependencies missing | Confirm the selected interpreter and launcher output. Use the setup batch file; avoid installing into an unrelated environment. |
 | GPU failure | Inspect worker logs and explicit device selection. Reduce model/image/batch size or explicitly select CPU; do not mask the failure. |
 | Export/split rejected | Check supported shapes, keypoint counts, positive labels, source groups, and enough sources per class in each requested split. |

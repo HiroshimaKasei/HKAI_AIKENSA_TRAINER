@@ -161,6 +161,12 @@ fixed-size crops are centered, not resized, and padded black at image edges.
 Exports retain source grouping in aikensa-classification.json. This does not
 add segmentation training.
 
+The app opens in its own WebView2 window through pywebview, the same way as
+HKAI_AIKENSA, instead of the default browser. The server stays a separate hidden
+process so that a window failure does not end training. The window is maximized,
+not full-screen, because training is used next to other programs. Pinning the
+open window to the taskbar is not supported; pin the desktop shortcut.
+
 Managed app Close stops all tracked workers. A single training run can be
 stopped from Results: its process tree is ended at once (no wait for the epoch
 to finish) and it is marked `stopped`. Runs cannot be resumed, and crop or
