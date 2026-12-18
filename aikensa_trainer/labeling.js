@@ -8,6 +8,8 @@
     labelInstructions: "Drag to draw boxes or lines; click for points. For polygons or polylines, click vertices and press Enter to finish. Drag a shape or its handles to edit; use the mouse wheel to zoom and middle-drag to pan.",
     labelObjects: "Annotations", labelClass: "Label", labelGroup: "Group ID (optional)",
     labelGroupHelp: "For multiple keypoints of one object, give its points the same group ID. For two lines, draw two independent line shapes.",
+    labelChangeClass: "Change the label of annotation {object}", labelNewClass: "New label…",
+    labelNewClassPrompt: "Name of the new label:", labelBadClass: "Labels cannot be empty or contain commas.",
     labelApply: "Apply to selected", labelDeleteObject: "Delete annotation {object}", labelUnsaved: "Discard unsaved annotation changes?",
     labelEmpty: "Save an empty annotation as a confirmed negative image?",
     labelNeedImage: "Open an image first.", labelNeedClass: "Enter a label first.",
@@ -29,6 +31,8 @@
     labelInstructions: "ドラッグで矩形や直線を描き、クリックで点を置きます。多角形・折れ線は頂点をクリックし Enter で確定します。図形やハンドルをドラッグして編集できます。ホイールで拡大縮小、中ボタンのドラッグで移動します。",
     labelObjects: "ラベル一覧", labelClass: "ラベル名", labelGroup: "グループ ID（任意）",
     labelGroupHelp: "複数キーポイントが同一物体の場合、各点に同じグループ ID を設定します。2 本の線はそれぞれ独立した直線として描きます。",
+    labelChangeClass: "ラベル {object} のラベル名を変更", labelNewClass: "新しいラベル…",
+    labelNewClassPrompt: "新しいラベル名：", labelBadClass: "ラベル名は空にできず、カンマも使えません。",
     labelApply: "選択した図形に適用", labelDeleteObject: "ラベル {object} を削除", labelUnsaved: "未保存の変更を破棄しますか？",
     labelEmpty: "ラベルなし画像として保存しますか？", labelNeedImage: "先に画像を開いてください。",
     labelNeedClass: "先にラベル名を入力してください。", labelNeedSelection: "先に図形を選択してください。",
@@ -152,7 +156,7 @@
   Object.assign(text.en, {
     labelSaveNext: "Save & next", labelFolderOptions: "Folder options", labelAssistTab: "Assist",
     labelModelSetup: "Model setup", labelShortcuts: "Help & shortcuts",
-    labelShortcutHelp: "Ctrl+S: save · Ctrl+Enter: save & next · A/D: previous/next · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest. Tool shortcuts do not run while typing.",
+    labelShortcutHelp: "Ctrl+S: save · Ctrl+Enter: save & next · A/D: previous/next · 1–9: change the selected annotation to that label · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest. Tool shortcuts do not run while typing.",
     labelLastSaved: "Saved. This is the last image in this folder.", labelSavedFiles: "with saved labels",
     labelCropExport: "Export crops", cropExportFolder: "Export folder", cropExportLocation: "Export location",
     cropExportHelp: "Each export creates a new subfolder with PNG crops grouped by label.",
@@ -173,7 +177,7 @@
   Object.assign(text.ja, {
     labelSaveNext: "保存して次へ", labelFolderOptions: "フォルダー設定", labelAssistTab: "ラベル補助",
     labelModelSetup: "モデル設定", labelShortcuts: "ヘルプ・ショートカット",
-    labelShortcutHelp: "Ctrl+S：保存 · Ctrl+Enter：保存して次へ · A/D：前へ/次へ · V：選択 · B：矩形 · R：SAM 矩形 · P：点 · L：直線 · E：見本の矩形 · F：全体表示 · G：候補生成。文字入力中はツールのキー操作を無効にします。",
+    labelShortcutHelp: "Ctrl+S：保存 · Ctrl+Enter：保存して次へ · A/D：前へ/次へ · 1～9：選択した図形をその番号のラベルに変更 · V：選択 · B：矩形 · R：SAM 矩形 · P：点 · L：直線 · E：見本の矩形 · F：全体表示 · G：候補生成。文字入力中はツールのキー操作を無効にします。",
     labelLastSaved: "保存しました。このフォルダーの最後の画像です。", labelSavedFiles: "枚に保存済みラベル",
     labelCropExport: "切り出し出力", cropExportFolder: "出力先フォルダー", cropExportLocation: "出力先",
     cropExportHelp: "出力ごとに新しいサブフォルダーを作成し、ラベル別に PNG を保存します。",
@@ -199,7 +203,7 @@
     shapes: [], revision: null, saved: "[]", selected: -1, tool: "select", draft: [],
     undo: [], redo: [], gesture: null, scale: 1, x: 0, y: 0, loading: false, saving: false, needsFit: false,
     suggestions: [], excludedSuggestions: new Set(), samPoints: [], referenceBox: null,
-    roughBox: null, refining: false, recentLabels: new Set(),
+    roughBox: null, refining: false, recentLabels: new Set(), folderLabels: [],
     lastSaveAuto: false, autoSaveError: "", autoSaveFailed: null
   };
   const canvas = $("labelCanvas"), context = canvas.getContext("2d");
@@ -376,7 +380,7 @@
       selection.type = "button";
       selection.className = "label-shape-select";
       selection.setAttribute("aria-pressed", String(i === state.selected));
-      selection.textContent = `${i + 1}. ${shape.label} · ${shape.shape_type}${shape.group_id == null ? "" : ` · #${shape.group_id}`}`;
+      selection.textContent = `${i + 1}. ${shape.shape_type}${shape.group_id == null ? "" : ` · #${shape.group_id}`}`;
       selection.onclick = () => {
         selectShape(i); draw();
         list.children[i].firstElementChild.focus({preventScroll: true});
@@ -398,7 +402,34 @@
         const next = list.children[Math.min(i, list.children.length - 1)]?.firstElementChild;
         (next || $("labelObjectsTab")).focus({preventScroll: true});
       };
-      row.append(selection, remove);
+      // The label is changed in place: choose another label used in this folder, or a new one.
+      const picker = document.createElement("select");
+      picker.className = "label-shape-class";
+      picker.title = t("labelChangeClass").replace("{object}", () => `${i + 1}. ${shape.label}`);
+      picker.setAttribute("aria-label", picker.title);
+      labelChoices().forEach((label, at) => {
+        const option = document.createElement("option");
+        option.value = label;
+        option.textContent = at < 9 ? `${at + 1}  ${label}` : label;
+        picker.append(option);
+      });
+      const other = document.createElement("option");
+      other.value = "\u0000new"; other.textContent = t("labelNewClass");
+      picker.append(other);
+      picker.value = shape.label;
+      picker.onchange = () => {
+        let label = picker.value;
+        if (label === "\u0000new") {
+          label = (prompt(t("labelNewClassPrompt"), shape.label) || "").trim();
+          if (!label || label.includes(",")) {
+            if (label) toast(t("labelBadClass"));
+            picker.value = shape.label;
+            return;
+          }
+        }
+        relabel(i, label);
+      };
+      row.append(selection, picker, remove);
       list.append(row);
     });
     while (state.recentLabels.size > 20) state.recentLabels.delete(state.recentLabels.values().next().value);
@@ -421,6 +452,30 @@
       label.append(checkbox, document.createTextNode(`${index + 1}. ${shape.label} · ${shape.shape_type}`));
       list.append(label);
     });
+  }
+
+  // Labels offered for annotations: those saved anywhere in the folder, plus this session's. Sorted, so
+  // the number keys always mean the same label.
+  function labelChoices() {
+    const labels = new Set([...state.folderLabels, ...state.recentLabels, ...state.shapes.map(shape => shape.label)]);
+    return [...labels].filter(Boolean).sort((a, b) => a.localeCompare(b));
+  }
+
+  function relabel(index, label) {
+    if (state.loading || state.saving || state.gesture || !state.shapes[index] || state.shapes[index].label === label) return false;
+    const before = clone(state.shapes);
+    state.shapes[index].label = label;
+    state.selected = index;
+    $("labelClass").value = label;
+    record(before);
+    return true;
+  }
+
+  async function loadFolderLabels(folder) {
+    try {
+      const summary = await api("/labels/summary", {folder, project});
+      if (state.folder === folder) { state.folderLabels = summary.classes; renderShapes(); }
+    } catch { /* Labels from this session are still offered. */ }
   }
 
   function selectShape(index) {
@@ -491,6 +546,7 @@
       if (selected !== allowed && !selected.startsWith(allowed + "\\")) throw Error(t("workflowImagesOnly"));
       if (selected === allowed) result.parent = null;
     }
+    if (state.folder !== result.folder) { state.folderLabels = []; loadFolderLabels(result.folder); }
     state.folder = result.folder; state.parent = result.parent; state.entries = result.entries;
     $("labelFolder").value = result.folder;
     renderFiles();
@@ -1322,6 +1378,9 @@
       if (tools[key]) {
         const button = document.querySelector(`#labelTools [data-tool="${tools[key]}"]`);
         if (!button.classList.contains("hidden")) { event.preventDefault(); button.click(); }
+      } else if (/^[1-9]$/.test(key) && state.selected >= 0) {
+        const label = labelChoices()[Number(key) - 1];
+        if (label) { event.preventDefault(); relabel(state.selected, label); }
       } else if (["a", "d", "f", "g"].includes(key)) {
         event.preventDefault();
         $({a: "labelPrevious", d: "labelNext", f: "labelFit", g: "autoPredict"}[key]).click();
@@ -1346,7 +1405,7 @@
   function resetWorkspace(confirmed = false) {
     if (confirmed ? state.loading || state.saving : !canLeave()) return false;
     state.folder = ""; state.parent = null; state.entries = []; $("labelFolder").value = "";
-    state.recentLabels.clear();
+    state.recentLabels.clear(); state.folderLabels = [];
     cleanImage(); renderFiles(); return true;
   }
   window.labelEditor = {canLeave, hasUnsaved: dirty, isSaving: () => state.saving,

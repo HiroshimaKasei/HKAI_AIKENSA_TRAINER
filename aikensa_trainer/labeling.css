@@ -24,7 +24,8 @@ body.light .label-list button:hover,body.light .label-list button.selected{backg
 .label-shape-row.selected{background:#3a4650}
 .label-shape-list[inert]{opacity:.6}
 .label-shape-select,.label-shape-delete{border:0;border-radius:4px;background:transparent;cursor:pointer}
-.label-shape-select{flex:1;min-width:0;color:var(--text);text-align:left;padding:8px;overflow-wrap:anywhere}
+.label-shape-select{flex:none;min-width:0;color:var(--text);text-align:left;padding:8px 4px 8px 8px;white-space:nowrap}
+.label-shape-class{flex:1;min-width:0;height:30px;padding:3px 6px;font-weight:600}
 .label-shape-delete{display:grid;place-items:center;width:34px;height:34px;flex:none;color:#efa59d}
 .label-shape-delete:hover{background:#603b38;color:#fff}
 .label-shape-row button:focus-visible{outline:2px solid var(--blue);outline-offset:-2px}

@@ -202,6 +202,12 @@ The user asked for Assist to work on all images of the project at once, with the
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
 
+## Session 2026-12-18 (later): change an annotation's label in place
+
+The user needed to switch a detected box to another label. labeling.js: each row in Annotations has a label menu (labels saved anywhere in the folder, from `/labels/summary`, plus this session's; sorted), **New label…**, and keys 1–9 for the selected annotation. Changes go through the undo history and auto-save.
+
+Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable task: menu change, number key, Ctrl+Z, New label and a refused name with a comma; the saved LabelMe file held the expected labels. Not tried in the desktop window or on the user's project.
+
 ## Available functionality
 
 - Multi AI setup: import common source images into a project, create independent detection, both-end pose, whole-image classification, or detector-crop classification tasks.

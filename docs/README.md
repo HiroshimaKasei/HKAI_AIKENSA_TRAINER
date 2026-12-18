@@ -411,7 +411,12 @@ With Node.js installed, run the dependency-free navigation tests:
    that it has been reviewed. In a named workflow, browse only within its
    imported images folder; the project-level workspace can also browse external folders.
 2. Select an annotation in the list or on the canvas to drag it or its
-   vertices. Change its label or group ID with **Apply to selected**. Use the
+   vertices. To change an annotation's label, for example a box the model
+   labeled CLIPBROWN that is really CLIPWHITE, pick the label in the menu on its
+   row in **Annotations**; **New label…** asks for a name. Or select the
+   annotation and press **1–9**: the numbers match the menu, which lists the
+   labels used in this folder in alphabetical order. The change can be undone
+   and is auto-saved like any edit. Change the group ID with **Apply to selected**. Use the
    trash button beside an annotation to remove that row and **Undo** to restore it.
    Use Fit, the mouse wheel or zoom controls, and the Pan tool or middle-mouse
    dragging to move around the image. For polygons or polylines, click each vertex and
