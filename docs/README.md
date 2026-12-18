@@ -474,9 +474,34 @@ device and confidence, and select **Suggest labels**. The Results screen's **Use
 button also fills the checkpoint field. Suggestions are shown as dashed shapes
 and in a list; uncheck unwanted suggestions, accept the rest or discard all,
 then edit accepted shapes and **Save labels**. No
-annotation file is changed until you save. Predictions run on the current
-image, not the whole folder. Pose detections with missing or low-confidence
-keypoints are skipped and reported.
+annotation file is changed until you save. **Suggest labels** runs on the
+current image only. Pose detections with missing or low-confidence keypoints
+are skipped and reported.
+
+#### Label all images
+
+**Label all images**, in the Assist panel below the model setup, runs the model
+on every image in the explorer's folder and its subfolders and saves what it
+finds into each image's label file, without asking per image. It works with
+YOLO detection, YOLO pose and YOLOE text prompt (the methods that need no click
+or example box).
+
+- **Only images without labels** (default) leaves labeled images untouched and
+  skips them without running the model. **All images, keeping their labels**
+  also adds labels to labeled images: existing labels are kept, and a label in
+  the same place as an existing one (same label, boxes overlapping by at least
+  half) is not added twice.
+- Images where the model finds nothing stay unlabeled; they are not saved as
+  images without objects.
+- Before it starts, save or discard the changes to the open image, and confirm
+  the dialog that names the model and the number of images. Progress shows
+  below the button; **Stop** ends the run, and images already done keep their
+  labels. Suggest labels waits while a run is going.
+- Labels saved by a model are marked **◐** in the explorer. Choose
+  **Model labels to check** in the explorer's filter to go through them. Saving
+  an image (Ctrl+S, Save labels, Save & next, or an auto-saved edit) marks it as
+  checked. The Train page reports how many labeled images still have unchecked
+  model labels; training uses them either way.
 
 Choose **SAM box** in the canvas toolbar, enter the object's label, and drag
 a rough rectangle around one object. On release, SAM segments the object and

@@ -1,6 +1,6 @@
 # Future-agent handoff
 
-Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-16.
+Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-18.
 
 ## User intent and current status
 
@@ -191,6 +191,16 @@ The user had an OK folder and an NG folder and could not annotate them; classifi
 - Train page: image counts per class, start blocked when a class is missing or too small, imbalance notice, and "Part of the image the model sees" (Whole image by default, see DECISIONS.md).
 
 Verification: Python 128 passed; Node 67 passed. Browser check on an isolated server with synthetic images at 1920 × 950: task creation without project images, OK/NG import, keys, undo, bulk change, unsorted import, parent folder, Japanese, light mode, and the unchanged detection pages. A real 25-epoch CPU training on 2236 × 211 images with defects only at the ends classified all 14 validation images correctly, also when the .pt was loaded with plain Ultralytics. 1,605 images of 4472 × 423 (7.9 GB) imported in 93 s; changing all of them at once took 0.2 s. Not tried: the user's own images, GPU classification training, the desktop window (only the browser), and exported formats with Whole image.
+
+## Session 2026-12-18: Label all images
+
+The user asked for Assist to work on all images of the project at once, with the labels saved automatically.
+
+- labeling.py: folder_images, image_count, add_model_shapes (keeps existing labels, skips repeats, never saves an empty result) and the `aikensaModelLabels` mark, removed by save_image; browse_folder reports `unchecked`.
+- autolabel.py / autolabel_worker.py: start_apply_all and stop; routes `/labels/apply-all`, `/labels/images`, `/labels/stop`.
+- labeling.js / index.html: the Label all images section in Assist, progress and Stop, ◐ and the explorer filter. dataset.label_summary counts unchecked images for the Train page.
+
+Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
 
 ## Available functionality
 

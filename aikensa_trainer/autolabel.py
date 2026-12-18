@@ -11,7 +11,7 @@ from pathlib import Path
 from PIL import Image
 
 from aikensa_trainer import autolabel_models, label_crops, processes
-from aikensa_trainer.labeling import _image_path, browse_folder
+from aikensa_trainer.labeling import _image_path, browse_folder, folder_images
 from aikensa_trainer.training import gpu_status, project_root
 from aikensa_trainer.worker import write_job
 
@@ -124,6 +124,47 @@ def start_crop_export(data):
     return _launch(root, job, images=images)
 
 
+APPLY_ALL_MODES = {"detect", "pose", "world", "yoloe-text"}
+
+
+def start_apply_all(data):
+    """Run the model over every image of a folder and its subfolders, saving its labels."""
+    root = project_root(data["project"])
+    if data.get("mode") not in APPLY_ALL_MODES:
+        raise ValueError("Labeling all images needs YOLO detection, YOLO pose or a text prompt")
+    only_unlabeled = data.get("only_unlabeled")
+    if not isinstance(only_unlabeled, bool):
+        raise ValueError("Choose which images to label")
+    folder, images = folder_images(data.get("folder"))
+    storage = (root / ".aikensa").resolve()
+    if folder == storage or storage in folder.parents:
+        raise ValueError("Choose an image folder outside the workspace storage")
+    if not images:
+        raise ValueError("No images in this folder or its subfolders")
+    job = _inference_options(data)
+    presets = autolabel_models.YOLOE_MODELS if job["mode"] == "yoloe-text" else ()
+    model = _checkpoint(data["model"], presets)
+    job.update(model=str(model), apply_all=True, folder=str(folder), only_unlabeled=only_unlabeled,
+               total=len(images), processed=0, saved=0, labeled=0, empty=0, failed=0, failures=[])
+    return _launch(root, job, images=[str(path) for path in images])
+
+
+def _job_path(project, job_id):
+    if not isinstance(job_id, str) or not re.fullmatch(r"[a-f0-9]{32}", job_id):
+        raise ValueError("Invalid annotation job")
+    path = project_root(project) / ".aikensa" / "autolabel" / job_id / "job.json"
+    if not path.is_file():
+        raise ValueError("Annotation job not found")
+    return path
+
+
+def stop(project, job_id):
+    """Stop a running job. Images saved before it stopped keep their labels."""
+    path = _job_path(project, job_id)
+    processes.stop_job(path)
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
 def _launch(root, job, *, images=None):
     job_id = uuid.uuid4().hex
     directory = root / ".aikensa" / "autolabel" / job_id
@@ -149,9 +190,4 @@ def _launch(root, job, *, images=None):
 
 
 def read(project, job_id):
-    if not isinstance(job_id, str) or not re.fullmatch(r"[a-f0-9]{32}", job_id):
-        raise ValueError("Invalid annotation job")
-    path = project_root(project) / ".aikensa" / "autolabel" / job_id / "job.json"
-    if not path.is_file():
-        raise ValueError("Annotation job not found")
-    return json.loads(path.read_text(encoding="utf-8"))
+    return json.loads(_job_path(project, job_id).read_text(encoding="utf-8"))

@@ -25,7 +25,7 @@ PREFERRED_PORT = 47615
 PROJECT_WRITES = {
     "/export", "/runs/import", "/runs/predict", "/projects/create", "/projects/delete",
     "/workflows/create", "/workflows/tile", "/projects/import",
-    "/labels/save", "/labels/predict", "/labels/export-crops", "/labels/infer-crops",
+    "/labels/save", "/labels/predict", "/labels/export-crops", "/labels/infer-crops", "/labels/apply-all",
     "/train", "/crops/start", "/crops/assign", "/crops/export",
     "/classification/import", "/classification/assign", "/classification/export", "/classification/prepare",
     "/classification/import-folders", "/classification/prepare-assigned",
@@ -238,6 +238,13 @@ class Handler(BaseHTTPRequestHandler):
                 body = autolabel.read(data["project"], data["id"])
             elif self.path == "/labels/export-crops":
                 body = label_crops.export_image(data)
+            elif self.path == "/labels/apply-all":
+                body = autolabel.start_apply_all(data)
+            elif self.path == "/labels/images":
+                body = labeling.image_count(data["folder"])
+            elif self.path == "/labels/stop":
+                # Not a project write: stopping must not wait behind a long request.
+                body = autolabel.stop(data["project"], data["id"])
             elif self.path == "/labels/infer-crops":
                 body = autolabel.start_crop_export(data)
             elif self.path == "/train":

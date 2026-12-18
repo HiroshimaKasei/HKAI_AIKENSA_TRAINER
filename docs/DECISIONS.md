@@ -76,7 +76,12 @@
   annotations can be edited but cannot be exported to YOLO here.
 - YOLO detection/pose and click-prompted SAM run locally in a separate worker
   for the current image. Suggestions are not persisted to the label file
-  until the user accepts and saves them. SAM detection boxes are derived
+  until the user accepts and saves them. The one exception is **Label all
+  images** (2026-12-18, requested by the user): an explicit, confirmed run that
+  saves a model's labels into many images at once. It keeps existing labels,
+  never saves an image where nothing was found (that would mark it as having no
+  objects), and records `aikensaModelLabels` in the LabelMe file so the images
+  stay visible as unchecked (◐) until a person saves them. SAM detection boxes are derived
   from mask extents; SAM polygons are exchange-only, not segmentation export.
   Catalog SAM weights download to the per-user model cache; trusted local
   SAM checkpoints are also supported. Incomplete pose predictions are

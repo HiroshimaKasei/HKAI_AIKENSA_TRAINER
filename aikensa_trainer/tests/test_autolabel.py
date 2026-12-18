@@ -128,6 +128,102 @@ class AutoLabelTests(unittest.TestCase):
                         self.assertEqual(crop.size, (14, 10))
             self.assertFalse(list(folder.rglob("*.json")))
 
+    def label_all(self, root, folder, only_unlabeled, boxes_per_call, weights="detector.pt"):
+        model = root / weights
+        model.touch()
+        data = {"project": str(root), "folder": str(folder), "model": str(model), "mode": "detect",
+                "device": "cpu", "confidence": ".4", "only_unlabeled": only_unlabeled}
+        with patch.object(autolabel.processes, "start_process"), patch.object(autolabel.processes, "watch_job"):
+            job_id = autolabel.start_apply_all(data)["id"]
+        detector = Mock(task="detect")
+        detector.predict.side_effect = [
+            [types.SimpleNamespace(boxes=types.SimpleNamespace(xyxy=Tensor(boxes), cls=Tensor([0] * len(boxes))),
+                                   names={0: "clip"})] for boxes in boxes_per_call]
+        with patch.dict("sys.modules", {"ultralytics": types.SimpleNamespace(YOLO=Mock(return_value=detector))}):
+            main(root / ".aikensa" / "autolabel" / job_id)
+        return autolabel.read(str(root), job_id), detector
+
+    def test_label_all_saves_model_labels_into_unlabeled_images_only(self):
+        from aikensa_trainer.labeling import MODEL_KEY, browse_folder, image_count, save_image, open_image
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            folder = root / "images"
+            (folder / "left").mkdir(parents=True)
+            (folder / ".hidden").mkdir()
+            for path in (folder / "a.png", folder / "b.png", folder / "left" / "c.png", folder / ".hidden" / "d.png"):
+                Image.new("RGB", (40, 30)).save(path)
+            done = {"version": "6.3.0", "flags": {}, "shapes": [shape("item", "rectangle", [[1, 1], [5, 5]])],
+                    "imagePath": "b.png", "imageData": None, "imageHeight": 30, "imageWidth": 40}
+            (folder / "b.json").write_text(json.dumps(done))
+            self.assertEqual(image_count(str(folder)), {"folder": str(folder.resolve()), "total": 3, "labeled": 1, "unchecked": 0})
+            job, detector = self.label_all(root, folder, True, [[[2, 3, 20, 15]], []])
+            self.assertEqual(job["status"], "completed")
+            self.assertEqual({key: job[key] for key in ("total", "processed", "saved", "labeled", "empty", "failed")},
+                             {"total": 3, "processed": 3, "saved": 1, "labeled": 1, "empty": 1, "failed": 0})
+            self.assertEqual(detector.predict.call_count, 2)  # The labeled image is not predicted.
+            saved = json.loads((folder / "a.json").read_text())
+            self.assertEqual([(item["label"], item["points"]) for item in saved["shapes"]], [("clip", [[2, 3], [20, 15]])])
+            self.assertEqual(saved[MODEL_KEY], {"model": "detector.pt", "added": 1})
+            self.assertEqual(json.loads((folder / "b.json").read_text()), done)
+            self.assertFalse((folder / "left" / "c.json").exists())  # Nothing found: not saved as an empty image.
+            self.assertEqual(image_count(str(folder))["unchecked"], 1)
+            self.assertEqual([entry["unchecked"] for entry in browse_folder(str(folder))["entries"] if not entry["directory"]],
+                             [True, False])
+            opened = open_image(str(folder / "a.png"))
+            save_image(str(folder / "a.png"), opened["shapes"], opened["revision"])
+            self.assertNotIn(MODEL_KEY, json.loads((folder / "a.json").read_text()))
+
+    def test_label_all_keeps_existing_labels_and_does_not_add_the_same_box_twice(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            folder = root / "images"
+            folder.mkdir()
+            Image.new("RGB", (40, 30)).save(folder / "a.png")
+            mine = shape("clip", "rectangle", [[2, 3], [20, 15]])
+            (folder / "a.json").write_text(json.dumps({"version": "6.3.0", "flags": {}, "shapes": [mine], "imagePath": "a.png",
+                                                       "imageData": None, "imageHeight": 30, "imageWidth": 40}))
+            job, _ = self.label_all(root, folder, False, [[[3, 3, 21, 15], [25, 5, 35, 25]]])
+            self.assertEqual((job["saved"], job["labeled"]), (1, 0))
+            shapes = json.loads((folder / "a.json").read_text())["shapes"]
+            self.assertEqual([item["points"] for item in shapes], [[[2, 3], [20, 15]], [[25, 5], [35, 25]]])
+            job, _ = self.label_all(root, folder, False, [[[25, 5, 35, 25]]])
+            self.assertEqual((job["saved"], job["empty"]), (0, 1))
+            self.assertEqual(len(json.loads((folder / "a.json").read_text())["shapes"]), 2)
+
+    def test_label_all_checks_requests_and_reports_unreadable_images(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            folder = root / "images"
+            folder.mkdir()
+            (root / "detector.pt").touch()
+            base = {"project": str(root), "folder": str(folder), "model": str(root / "detector.pt"), "mode": "detect",
+                    "device": "cpu", "confidence": ".4", "only_unlabeled": True}
+            for change, message in (({"mode": "sam-box"}, "needs YOLO"), ({"only_unlabeled": "yes"}, "which images"),
+                                    ({}, "No images"), ({"folder": str(root / "missing")}, "does not exist"),
+                                    ({"folder": str(root / ".aikensa")}, "does not exist")):
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, message):
+                    autolabel.start_apply_all({**base, **change})
+            (folder / "broken.png").write_bytes(b"no image")
+            Image.new("RGB", (40, 30)).save(folder / "good.png")
+            job, _ = self.label_all(root, folder, True, [[[2, 3, 20, 15]]])
+            self.assertEqual((job["status"], job["saved"], job["failed"]), ("completed", 1, 1))
+            self.assertTrue(job["failures"][0].startswith("broken.png"))
+
+    def test_stopping_label_all_marks_it_stopped(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "images").mkdir()
+            Image.new("RGB", (40, 30)).save(root / "images" / "a.png")
+            (root / "detector.pt").touch()
+            with patch.object(autolabel.processes, "start_process"), patch.object(autolabel.processes, "watch_job"):
+                job_id = autolabel.start_apply_all({"project": str(root), "folder": str(root / "images"),
+                                                    "model": str(root / "detector.pt"), "mode": "detect", "device": "cpu",
+                                                    "confidence": ".4", "only_unlabeled": True})["id"]
+            self.assertEqual(autolabel.stop(str(root), job_id)["status"], "stopped")
+            with self.assertRaisesRegex(ValueError, "Invalid"):
+                autolabel.stop(str(root), "../x")
+
     def test_yolo_detection_clamps_box_and_preserves_class(self):
         boxes = types.SimpleNamespace(xyxy=Tensor([[-2, 4, 80, 20]]), cls=Tensor([0]))
         result = types.SimpleNamespace(boxes=boxes, names={0: "part"})

@@ -21,7 +21,7 @@ The window's X presses the page's own Close button, so both ask the same questio
 | dataset.py | LabelMe-to-YOLO conversion, shape validation/export rules, source grouping and tiling provenance. |
 | labeling.py | Image/sidecar access, validation, revision-aware saves, label summaries. |
 | label_crops.py | Class-folder PNG crops from annotations, fixed-size cropping, provenance manifest. |
-| autolabel.py, autolabel_models.py, autolabel_worker.py | Prediction job orchestration, model catalog/cache, YOLO/SAM/YOLOE/World inference. |
+| autolabel.py, autolabel_models.py, autolabel_worker.py | Prediction job orchestration (one image, batch crop export, Label all images with Stop), model catalog/cache, YOLO/SAM/YOLOE/World inference. |
 | crops.py, crop_worker.py | Detector-generated crop batches and associated background work. |
 | classification.py | Image batches, import of sorted class folders (duplicates found by content), single and bulk class changes, class counts, organized exports and classification dataset preparation. |
 | training.py, worker.py | Run configuration/validation, background dataset preparation and YOLO training, run results. |
@@ -76,7 +76,7 @@ Windows per-user files live under %LOCALAPPDATA%\AIKENSA Trainer: settings.json,
 - Keep derived tiles/crops from one original in one split. Without a provenance manifest, external class-folder images are treated as independent sources.
 - Training snapshots are new outputs, not in-place dataset rewrites. A failed orchestration may leave a useful snapshot for inspection.
 - GPU execution is explicit and failures surface to the UI; memory warnings are approximate.
-- Annotation suggestions are temporary until accepted and saved. SAM polygon support does not mean YOLO segmentation export/training is supported.
+- Annotation suggestions are temporary until accepted and saved, except for Label all images, which writes LabelMe files through `labeling.add_model_shapes` and marks them with a top-level `aikensaModelLabels` object (model, number of shapes added); `labeling.save_image` removes the mark. Other tools keep unknown top-level keys, so the files stay valid LabelMe. SAM polygon support does not mean YOLO segmentation export/training is supported.
 - New data formats should preserve legacy project access and be covered by focused tests before any migration is considered.
 - Job records (job.json, batch.json, results.json) are written to a temporary file and replaced with `worker.replace_file`, which retries briefly when Windows reports the target as in use by a concurrent reader.
 - Static files are served with `Cache-Control: no-cache` so an updated checkout never runs with stale scripts or styles. index.html, labeling.js/.css, classification.js and workflow.js are still read once when the server starts; restart the app after changing them.

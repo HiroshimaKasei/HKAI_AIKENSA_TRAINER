@@ -145,18 +145,19 @@ def annotation_paths(source, excluded_dir=None):
 
 def label_summary(source, excluded_dir=None):
     paths = annotation_paths(source, excluded_dir)
-    labels = set()
+    labels, unchecked = set(), 0
     for path in paths:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         if not isinstance(data, dict) or not isinstance(data.get("shapes"), list):
             raise ValueError(f"{path}: invalid annotation file")
+        unchecked += "aikensaModelLabels" in data  # labeling.MODEL_KEY: saved by a model, not yet by a person
         for shape in data["shapes"]:
             if not isinstance(shape, dict) or not isinstance(shape.get("label"), str) or not shape["label"].strip():
                 raise ValueError(f"{path}: every annotation needs a label")
             if "," in shape["label"]:
                 raise ValueError(f"{path}: commas are not supported in class names")
             labels.add(shape["label"])
-    return {"images": len(paths), "classes": sorted(labels)}
+    return {"images": len(paths), "classes": sorted(labels), "unchecked": unchecked}
 
 
 def export_labelme(source, destination, task, classes, keypoints=1,

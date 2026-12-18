@@ -155,7 +155,7 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <div class="row"><div><input id="labelFolder" aria-label="Image folder" readonly></div><button class="btn" id="labelBrowse" data-i="browse">Browse…</button></div>
 <div class="toolbar"><button class="btn" id="labelUp" data-i="labelUp">Parent</button><button class="btn" id="labelRefresh" data-i="refresh">Refresh</button></div>
 </details>
-<label for="labelSearch" data-i="labelSearch">Filter files</label><input id="labelSearch" type="search"><div id="labelFiles" class="label-list"></div><div id="labelCount" class="label-info"></div></div>
+<label for="labelSearch" data-i="labelSearch">Filter files</label><div class="label-filter-row"><input id="labelSearch" type="search"><select id="labelFilter" data-ui-aria="labelFilterAll"><option value="all" data-i="labelFilterAll">All images</option><option value="unlabeled" data-i="labelFilterUnlabeled">Without labels</option><option value="unchecked" data-i="labelFilterUnchecked">Model labels to check</option></select></div><div id="labelFiles" class="label-list"></div><div id="labelCount" class="label-info"></div></div>
 <div class="label-panel label-canvas-panel">
 <svg class="label-icon-library" aria-hidden="true">
 <symbol id="label-icon-select" viewBox="0 0 24 24"><path d="m4 3 14 11-6 1-3 5z"/></symbol>
@@ -243,7 +243,13 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <label for="autoDevice" data-i="device">Device</label><select id="autoDevice"><option value="0">GPU 0 (CUDA)</option><option value="cpu">CPU</option></select>
 <p id="autoGpuWarning" class="warning" role="status"></p>
 <label for="autoConfidence" data-i="confidence">Confidence</label><input id="autoConfidence" type="number" min=".01" max="1" step=".01" value=".25">
-</details><div id="autoState" class="label-info" role="status"></div><div id="autoSuggestions" class="label-suggestions"></div><p id="autoWarning" class="label-legend" data-i="autoWarning">SAM polygons cannot be exported to YOLO. Large models may exceed VRAM.</p></div>
+</details><div id="autoState" class="label-info" role="status"></div><div id="autoSuggestions" class="label-suggestions"></div>
+<section id="autoAll" class="label-all hidden" aria-labelledby="autoAllTitle"><h3 id="autoAllTitle" data-i="autoAllTitle">Label all images</h3>
+<p id="autoAllScope" class="label-legend"></p>
+<div class="label-all-choices" role="radiogroup" aria-labelledby="autoAllTitle"><label><input type="radio" name="autoAllWhich" id="autoAllUnlabeled" value="unlabeled" checked><span data-i="autoAllUnlabeled">Only images without labels</span></label><label><input type="radio" name="autoAllWhich" id="autoAllEvery" value="all"><span data-i="autoAllEvery">All images, keeping their labels</span></label></div>
+<p class="label-legend" data-i="autoAllHelp">Runs the model on every image in this folder and its subfolders and saves its labels without asking.</p>
+<div class="label-actions"><button type="button" class="btn" id="autoAllStart" data-i="autoAllStart">Label all images</button><button type="button" class="btn danger hidden" id="autoAllStop" data-i="autoAllStop">Stop</button></div>
+<p id="autoAllStatus" class="label-info" role="status"></p></section><p id="autoWarning" class="label-legend" data-i="autoWarning">SAM polygons cannot be exported to YOLO. Large models may exceed VRAM.</p></div>
 <div id="autoActions" class="label-actions label-pinned-actions"><button class="btn primary" id="autoPredict" data-i="autoPredict">Suggest labels</button><button class="btn" id="autoAccept" data-i="autoAccept">Accept suggestions</button><button class="btn danger" id="autoDiscard" data-i="autoDiscard">Discard suggestions</button></div></div></div>
 </div>
 <dialog id="cropExportDialog" aria-labelledby="cropExportTitle">

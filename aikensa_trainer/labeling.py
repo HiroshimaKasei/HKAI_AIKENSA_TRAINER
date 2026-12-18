@@ -15,6 +15,8 @@ from PIL import Image
 from aikensa_trainer.dataset import IMAGE_SUFFIXES
 
 SAVE_LOCK = threading.Lock()
+# Set in a sidecar when a model run saved labels into it; any save from the editor removes it.
+MODEL_KEY = "aikensaModelLabels"
 SHAPE_COUNTS = {"rectangle": (2, 2), "point": (1, 1), "line": (2, 2),
                 "linestrip": (2, None), "polyline": (2, None),
                 "polygon": (3, None), "circle": (2, 2)}
@@ -45,10 +47,111 @@ def browse_folder(value):
         if item.is_dir():
             entries.append({"name": item.name, "path": str(item), "directory": True})
         elif item.is_file() and item.suffix.lower() in IMAGE_SUFFIXES:
+            sidecar = item.with_suffix(".json")
             entries.append({"name": item.name, "path": str(item), "directory": False,
-                            "labeled": item.with_suffix(".json").is_file()})
+                            "labeled": sidecar.is_file(), "unchecked": _unchecked(sidecar)})
     return {"folder": str(path), "parent": str(path.parent) if path.parent != path else None,
             "entries": entries}
+
+
+def _unchecked(sidecar):
+    """True when a model run saved labels into this sidecar and nobody has saved it since."""
+    try:
+        data = json.loads(sidecar.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and MODEL_KEY in data
+
+
+def folder_images(value):
+    """Every supported image in a folder and its subfolders, without hidden (.aikensa) folders."""
+    if not isinstance(value, str) or not value.strip():
+        raise ValueError("Select an image folder")
+    root = Path(value).expanduser().resolve()
+    if not root.is_dir():
+        raise ValueError("Image folder does not exist")
+    images = []
+    for path in root.rglob("*"):
+        relative = path.relative_to(root).parts
+        if any(part.startswith(".") for part in relative[:-1]):
+            continue
+        if path.is_file() and path.suffix.lower() in IMAGE_SUFFIXES and not relative[-1].startswith("."):
+            images.append(path)
+    return root, sorted(images, key=lambda path: str(path).casefold())
+
+
+def image_count(value):
+    root, images = folder_images(value)
+    sidecars = [path.with_suffix(".json") for path in images]
+    return {"folder": str(root), "total": len(images), "labeled": sum(path.is_file() for path in sidecars),
+            "unchecked": sum(_unchecked(path) for path in sidecars if path.is_file())}
+
+
+def _write_sidecar(sidecar, data):
+    raw = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
+    temp_path = None
+    try:
+        with tempfile.NamedTemporaryFile(dir=sidecar.parent, prefix=".aikensa-label-",
+                                         suffix=".tmp", delete=False) as stream:
+            temp_path = Path(stream.name)
+            stream.write(raw)
+        os.replace(temp_path, sidecar)
+    finally:
+        if temp_path is not None and temp_path.exists():
+            temp_path.unlink()
+    return hashlib.sha256(raw).hexdigest()
+
+
+def _same_place(a, b, width, height):
+    """A suggestion repeats an existing shape: same label and kind, and (nearly) the same place."""
+    if a["label"] != b["label"] or a["shape_type"] != b["shape_type"] or len(a["points"]) != len(b["points"]):
+        return False
+    if a["shape_type"] == "rectangle":
+        def box(shape):
+            (x1, y1), (x2, y2) = shape["points"]
+            return min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)
+        a_box, b_box = box(a), box(b)
+        inter = (max(0, min(a_box[2], b_box[2]) - max(a_box[0], b_box[0])) *
+                 max(0, min(a_box[3], b_box[3]) - max(a_box[1], b_box[1])))
+        union = ((a_box[2] - a_box[0]) * (a_box[3] - a_box[1]) + (b_box[2] - b_box[0]) * (b_box[3] - b_box[1]) - inter)
+        return union > 0 and inter / union >= 0.5
+    limit = 0.02 * math.hypot(width, height)
+    return all(math.dist(p, q) <= limit for p, q in zip(a["points"], b["points"]))
+
+
+def add_model_shapes(value, shapes, *, only_unlabeled, model):
+    """Save a model's shapes into an image's sidecar without asking.
+
+    Returns "labeled" (only_unlabeled and the image already has a sidecar: nothing written), "none"
+    (nothing new: no suggestions, or each repeats a shape that is already there) or "saved". Existing
+    shapes are kept. An image without new shapes is never saved, so it is not marked as having no objects.
+    """
+    path = _image_path(value)
+    with SAVE_LOCK:
+        with Image.open(path) as image:
+            if image.getexif().get(274, 1) != 1:
+                raise ValueError("Normalize the image EXIF orientation before labeling")
+            width, height = image.size
+        _validate_shapes(shapes, width, height)
+        sidecar = path.with_suffix(".json")
+        if only_unlabeled and sidecar.exists():
+            return "labeled"
+        data, _ = _read_annotation(sidecar, width, height)
+        existing = data["shapes"] if data is not None else []
+        new = []
+        for candidate in shapes:
+            if not any(_same_place(candidate, other, width, height) for other in existing + new):
+                new.append(candidate)
+        if not new:
+            return "none"
+        if data is None:
+            data = {"version": "6.3.0", "flags": {}, "imagePath": path.name,
+                    "imageData": None, "imageHeight": height, "imageWidth": width}
+        previous = data.get(MODEL_KEY) if isinstance(data.get(MODEL_KEY), dict) else {}
+        data["shapes"] = existing + new
+        data[MODEL_KEY] = {"model": str(model), "added": int(previous.get("added", 0)) + len(new)}
+        _write_sidecar(sidecar, data)
+    return "saved"
 
 
 def _image_info(path):
@@ -146,15 +249,6 @@ def save_image(value, shapes, revision):
             data = {"version": "6.3.0", "flags": {}, "imagePath": path.name,
                     "imageData": None, "imageHeight": height, "imageWidth": width}
         data["shapes"] = shapes
-        raw = json.dumps(data, ensure_ascii=False, indent=2, allow_nan=False).encode("utf-8")
-        temp_path = None
-        try:
-            with tempfile.NamedTemporaryFile(dir=sidecar.parent, prefix=".aikensa-label-",
-                                             suffix=".tmp", delete=False) as stream:
-                temp_path = Path(stream.name)
-                stream.write(raw)
-            os.replace(temp_path, sidecar)
-        finally:
-            if temp_path is not None and temp_path.exists():
-                temp_path.unlink()
-    return {"revision": hashlib.sha256(raw).hexdigest(), "sidecar": str(sidecar)}
+        data.pop(MODEL_KEY, None)  # Saved by a person: the model's labels count as checked.
+        revision = _write_sidecar(sidecar, data)
+    return {"revision": revision, "sidecar": str(sidecar)}

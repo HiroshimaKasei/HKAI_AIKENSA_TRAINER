@@ -53,6 +53,21 @@
     samRefineRun: "Refine box",
     labelDrawingTools: "Drawing tools", labelAssistTools: "Model-assisted tools",
     labelViewTools: "Canvas controls", labelImageNavigation: "Image navigation",
+    autoAllTitle: "Label all images", autoAllUnlabeled: "Only images without labels",
+    autoAllEvery: "All images, keeping their labels",
+    autoAllHelp: "Runs the model on every image in this folder and its subfolders and saves its labels without asking. Images where it finds nothing stay unlabeled. ◐ in the explorer marks labels a model saved; saving the image marks them checked.",
+    autoAllStart: "Label all images", autoAllStop: "Stop",
+    autoAllScope: "{total} images in {folder} and its subfolders · {labeled} already labeled",
+    autoAllMode: "Choose YOLO detection, YOLO pose or YOLOE text prompt to label all images.",
+    autoAllDirty: "Save or discard the changes to this image first.", autoAllNothing: "Every image already has labels.",
+    autoAllConfirmNew: "Run {model} on the {count} images without labels in {folder} and save the labels it finds?\n\nImages where it finds nothing stay unlabeled. Check the results (◐ in the explorer) before training.",
+    autoAllConfirmAll: "Run {model} on all {count} images in {folder} and save the labels it finds?\n\nExisting labels are kept; a label in the same place is not added twice. Check the results (◐ in the explorer) before training.",
+    autoAllStarting: "Starting…", autoAllWorking: "{processed} / {total} images · labels saved to {saved}",
+    autoAllDone: "Done. Labels saved to {saved} images.", autoAllStopped: "Stopped. Labels saved to {saved} images.",
+    autoAllEmpty: "{count} images: nothing found, left unlabeled.", autoAllLabeled: "{count} images already had labels.",
+    autoAllFailed: "{count} images could not be labeled:",
+    labelFilterAll: "All images", labelFilterUnlabeled: "Without labels", labelFilterUnchecked: "Model labels to check",
+    labelToCheck: "to check", labelUncheckedMark: "Model labels not checked yet",
     autoPredict: "Suggest labels", autoAccept: "Accept suggestions", autoDiscard: "Discard suggestions",
     autoRunning: "Generating suggestions…", autoReview: "Review or discard the current suggestions first.",
     autoPointNeeded: "Add a SAM point on the image first.", autoNone: "No suggestions found.",
@@ -91,6 +106,21 @@
     samRefineRun: "矩形を調整",
     labelDrawingTools: "描画ツール", labelAssistTools: "モデル補助ツール",
     labelViewTools: "キャンバス操作", labelImageNavigation: "画像の切り替え",
+    autoAllTitle: "すべての画像にラベル付け", autoAllUnlabeled: "ラベルのない画像のみ",
+    autoAllEvery: "すべての画像（既存のラベルは残す）",
+    autoAllHelp: "このフォルダーとサブフォルダーのすべての画像でモデルを実行し、確認なしでラベルを保存します。何も見つからなかった画像はラベルなしのままです。エクスプローラーの ◐ はモデルが保存したラベルです。画像を保存すると確認済みになります。",
+    autoAllStart: "すべての画像にラベル付け", autoAllStop: "停止",
+    autoAllScope: "{folder} とサブフォルダーの画像 {total} 枚 · ラベル付き {labeled} 枚",
+    autoAllMode: "すべての画像にラベルを付けるには、YOLO 物体検出・YOLO 姿勢推定・YOLOE テキストプロンプトのいずれかを選んでください。",
+    autoAllDirty: "先にこの画像の変更を保存するか破棄してください。", autoAllNothing: "すべての画像にすでにラベルがあります。",
+    autoAllConfirmNew: "{folder} のラベルのない画像 {count} 枚で {model} を実行し、見つかったラベルを保存しますか？\n\n何も見つからなかった画像はラベルなしのままです。学習の前に結果（エクスプローラーの ◐）を確認してください。",
+    autoAllConfirmAll: "{folder} のすべての画像 {count} 枚で {model} を実行し、見つかったラベルを保存しますか？\n\n既存のラベルは残します。同じ位置のラベルは二重に追加しません。学習の前に結果（エクスプローラーの ◐）を確認してください。",
+    autoAllStarting: "開始しています…", autoAllWorking: "{processed} / {total} 枚 · {saved} 枚にラベルを保存",
+    autoAllDone: "完了しました。{saved} 枚にラベルを保存しました。", autoAllStopped: "停止しました。{saved} 枚にラベルを保存しました。",
+    autoAllEmpty: "{count} 枚は何も見つからず、ラベルなしのままです。", autoAllLabeled: "{count} 枚にはすでにラベルがありました。",
+    autoAllFailed: "{count} 枚はラベルを付けられませんでした：",
+    labelFilterAll: "すべての画像", labelFilterUnlabeled: "ラベルなし", labelFilterUnchecked: "確認待ちのモデルのラベル",
+    labelToCheck: "枚が確認待ち", labelUncheckedMark: "モデルのラベル（未確認）",
     autoPredict: "ラベル候補を生成", autoAccept: "候補を採用", autoDiscard: "候補を破棄",
     autoRunning: "候補を生成中…", autoReview: "先に現在の候補を採用または破棄してください。",
     autoPointNeeded: "画像上に SAM 点を追加してください。", autoNone: "候補はありません。",
@@ -216,12 +246,19 @@
     .filter(shape => ["rectangle", "polygon", "circle"].includes(shape.shape_type));
   const batchCropModes = new Set(["detect", "world", "yoloe-text"]);
   const cropExport = {busy: false, result: null, error: ""};
+  // Label all images: one model run over the explorer folder and its subfolders, saved without review.
+  const applyAllModes = new Set(["detect", "pose", "world", "yoloe-text"]);
+  const applyAll = {job: null, id: "", project: "", count: null, countFolder: "", request: 0};
+  const applyAllRunning = () => !!applyAll.job && ["starting", "running"].includes(applyAll.job.status);
+  const fill = (key, values) => Object.entries(values).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, value), t(key));
+  const baseName = path => String(path || "").split(/[\\/]/).filter(Boolean).pop() || "";
   const pointDistance = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
   const samPointMode = mode => ["sam-box", "sam-polygon"].includes(mode);
   const boxTools = new Set(["rectangle", "reference", "sam-refine"]);
 
   function showInspector(assist) {
     $("autoAssist").classList.toggle("hidden", !assist);
+    if (assist && state.folder && applyAll.countFolder !== state.folder) refreshImageCount();
     $("labelObjectsPane").classList.toggle("hidden", assist);
     for (const [id, active] of [["labelAssistTab", assist], ["labelObjectsTab", !assist]]) {
       $(id).classList.toggle("active", active);
@@ -285,6 +322,9 @@
     $("labelPrevious").disabled = busy || current <= 0;
     $("labelNext").disabled = busy || current < 0 || current === entries.length - 1;
     $("autoAccept").disabled = $("autoDiscard").disabled = busy || !state.suggestions.length;
+    // One model at a time on the GPU: single suggestions wait for a running Label all images.
+    $("autoPredict").disabled = busy || applyAllRunning();
+    renderApplyAll();
     $("openCropExport").disabled = !cropExport.busy && (busy || !entries.length);
     $("labelApply").disabled = busy || state.selected < 0;
     $("labelShapes").inert = busy;
@@ -296,7 +336,9 @@
     const list = $("labelFiles");
     thumbnailObserver.disconnect();
     list.replaceChildren();
-    for (const entry of state.entries.filter(item => item.name.toLocaleLowerCase().includes(filter))) {
+    const show = $("labelFilter").value;
+    const shown = item => item.directory || show === "all" || (show === "unlabeled" ? !item.labeled : item.unchecked);
+    for (const entry of state.entries.filter(item => item.name.toLocaleLowerCase().includes(filter) && shown(item))) {
       const button = document.createElement("button");
       if (!entry.directory) {
         const image = document.createElement("img");
@@ -304,14 +346,17 @@
         button.append(image); thumbnailObserver.observe(image);
       }
       const name = document.createElement("span");
-      name.textContent = `${entry.directory ? "▸" : entry.labeled ? "●" : "○"}  ${entry.name}`;
+      name.textContent = `${entry.directory ? "▸" : entry.unchecked ? "◐" : entry.labeled ? "●" : "○"}  ${entry.name}`;
+      if (entry.unchecked) button.title = t("labelUncheckedMark");
       button.append(name);
       button.classList.toggle("selected", entry.path === state.path);
       button.onclick = () => perform(() => entry.directory ? openFolder(entry.path) : openImage(entry.path));
       list.append(button);
     }
     const entries = imageEntries();
-    $("labelCount").textContent = `${entries.filter(item => item.labeled).length} / ${entries.length} ${t("labelSavedFiles")}`;
+    const unchecked = entries.filter(item => item.unchecked).length;
+    $("labelCount").textContent = `${entries.filter(item => item.labeled).length} / ${entries.length} ${t("labelSavedFiles")}` +
+      (unchecked ? ` · ${unchecked} ${t("labelToCheck")}` : "");
     const selected = list.querySelector(".selected");
     if (selected) {
       const item = selected.getBoundingClientRect(), bounds = list.getBoundingClientRect();
@@ -449,6 +494,7 @@
     state.folder = result.folder; state.parent = result.parent; state.entries = result.entries;
     $("labelFolder").value = result.folder;
     renderFiles();
+    if (!$("autoAssist").classList.contains("hidden")) refreshImageCount();
   }
 
   async function openFolder(folder) {
@@ -457,7 +503,8 @@
     state.loading = true;
     try { await loadFolder(folder); cleanImage(); }
     finally { state.loading = false; status(); }
-    const entries = imageEntries(), next = entries.find(entry => !entry.labeled) || entries[0];
+    const entries = imageEntries();
+    const next = entries.find(entry => !entry.labeled) || entries.find(entry => entry.unchecked) || entries[0];
     if (next) await openImage(next.path);
     return true;
   }
@@ -984,6 +1031,96 @@
     } finally { state.loading = false; state.refining = false; status(); $("autoPredict").disabled = false; }
   }
   $("autoPredict").onclick = () => perform(predictLabels);
+
+  async function refreshImageCount() {
+    const folder = state.folder, request = ++applyAll.request;
+    if (!folder) { applyAll.count = null; renderApplyAll(); return; }
+    try {
+      const count = await api("/labels/images", {folder});
+      if (request === applyAll.request) Object.assign(applyAll, {count, countFolder: folder});
+    } catch (error) {
+      if (request === applyAll.request) applyAll.count = null;
+      $("autoAllStatus").textContent = `${t("error")}: ${error.message}`;
+    }
+    renderApplyAll();
+  }
+
+  function renderApplyAll() {
+    const supported = applyAllModes.has($("autoMode").value), running = applyAllRunning(), job = applyAll.job;
+    const count = applyAll.count && applyAll.countFolder === state.folder ? applyAll.count : null;
+    $("autoAll").classList.toggle("hidden", !state.folder && !job);
+    $("autoAllScope").textContent = !supported ? t("autoAllMode") : count
+      ? fill("autoAllScope", {total: count.total, labeled: count.labeled, folder: baseName(count.folder)}) : "";
+    $("autoAllStart").disabled = running || !supported || !count || !count.total || state.loading || state.saving;
+    $("autoAllStop").classList.toggle("hidden", !running);
+    document.querySelectorAll('input[name="autoAllWhich"]').forEach(input => { input.disabled = running; });
+    if (!job) return;
+    const lines = [];
+    if (running) {
+      lines.push(job.status === "running" ? fill("autoAllWorking", job) : t("autoAllStarting"));
+    } else {
+      if (job.status === "failed") lines.push(`${t("error")}: ${job.error_code === "gpu_oom" ? t("autoGpuOom") + "\n" : ""}${job.error}`);
+      lines.push(fill(job.status === "completed" ? "autoAllDone" : "autoAllStopped", {saved: job.saved || 0}));
+      if (job.empty) lines.push(fill("autoAllEmpty", {count: job.empty}));
+      if (job.labeled) lines.push(fill("autoAllLabeled", {count: job.labeled}));
+    }
+    if (job.failed) lines.push(fill("autoAllFailed", {count: job.failed}), ...(job.failures || []));
+    $("autoAllStatus").textContent = lines.join("\n");
+  }
+
+  async function labelAllImages() {
+    if (applyAllRunning() || state.loading || state.saving) return;
+    if (!state.folder) throw Error(t("labelSelectFolder"));
+    await autoSave.flush();
+    if (dirty()) throw Error(t("autoAllDirty"));
+    const request = predictionRequest(), folder = state.folder, only = $("autoAllUnlabeled").checked;
+    await refreshImageCount();
+    const count = applyAll.count;
+    if (!count || !count.total) throw Error(t("labelSelectFolder"));
+    const images = only ? count.total - count.labeled : count.total;
+    if (!images) throw Error(t("autoAllNothing"));
+    if (!await preparePrediction(request)) return;
+    const model = baseName(request.model) || request.model;
+    if (!confirm(fill(only ? "autoAllConfirmNew" : "autoAllConfirmAll", {count: images, model, folder: baseName(folder)}))) return;
+    applyAll.job = {status: "starting"};
+    status();
+    let polls = 0;
+    try {
+      const started = await api("/labels/apply-all", {...request, folder, only_unlabeled: only});
+      Object.assign(applyAll, {id: started.id, project: request.project});
+      while (applyAllRunning()) {
+        await new Promise(resolve => setTimeout(resolve, 1000));
+        applyAll.job = await api("/labels/prediction", {project: request.project, id: started.id});
+        renderApplyAll();
+        // The explorer shows the newly saved labels as the run goes on.
+        if (++polls % 5 === 0 && state.folder && !state.loading && !state.saving && project === request.project) await loadFolder(state.folder);
+      }
+    } catch (error) {
+      if (applyAllRunning()) applyAll.job = {status: "failed", error: error.message};
+      throw error;
+    } finally {
+      status();
+      if (project === request.project && state.folder && !state.loading && !state.saving) {
+        await loadFolder(state.folder);
+        // The open image may have received labels; show them unless it has unsaved changes.
+        if (state.path && !dirty()) {
+          const path = state.path;
+          state.path = "";
+          await openImage(path);
+        }
+      }
+      await refreshImageCount();
+      toast($("autoAllStatus").textContent);
+    }
+  }
+  $("autoAllStart").onclick = () => perform(labelAllImages);
+  $("autoAllStop").onclick = () => perform(async () => {
+    if (!applyAllRunning() || !applyAll.id) return;
+    $("autoAllStop").disabled = true;
+    try { applyAll.job = await api("/labels/stop", {project: applyAll.project, id: applyAll.id}); }
+    finally { $("autoAllStop").disabled = false; renderApplyAll(); }
+  });
+  $("labelFilter").onchange = renderFiles;
   function renderCropExport() {
     const {busy, result, error} = cropExport;
     const count = cropShapes().length, total = imageEntries().length;
@@ -1213,7 +1350,7 @@
     cleanImage(); renderFiles(); return true;
   }
   window.labelEditor = {canLeave, hasUnsaved: dirty, isSaving: () => state.saving,
-    isBusy: () => state.loading || state.saving, flushAutoSave: () => autoSave.flush(),
+    isBusy: () => state.loading || state.saving || applyAllRunning(), flushAutoSave: () => autoSave.flush(),
     openFolder, reset: resetWorkspace, resize, translate: translateEditor};
   translateEditor();
   modelSelectionChanged();

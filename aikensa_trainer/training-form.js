@@ -25,6 +25,7 @@ var trainingFormText = {
     sizeLHelp: "More accurate · more VRAM", sizeXHelp: "Most accurate · most VRAM",
     dataNotChecked: "Not checked yet", dataNotCheckedHint: "Use Find classes to count saved labels.",
     dataLabeled: "{images} labeled images", dataClasses: "Classes: {classes}",
+    dataUnchecked: "{count} of them have model labels nobody has checked (◐ in the editor).",
     dataNoLabels: "No saved labels found", dataNoLabelsHint: "Label and save images first.",
     dataReviewedHint: "Collected automatically when training starts.",
     blockClasses: "The images are not ready for this training. See “Training data” above.",
@@ -68,6 +69,7 @@ var trainingFormText = {
     sizeLHelp: "高精度・VRAM 多め", sizeXHelp: "最高精度・VRAM 最大",
     dataNotChecked: "未確認", dataNotCheckedHint: "「クラスを検出」で保存済みラベルを数えます。",
     dataLabeled: "ラベル付き画像 {images} 枚", dataClasses: "クラス：{classes}",
+    dataUnchecked: "うち {count} 枚は、モデルが付けたラベルを誰も確認していません（エディターの ◐）。",
     dataNoLabels: "保存済みラベルがありません", dataNoLabelsHint: "先に画像にラベルを付けて保存してください。",
     dataReviewedHint: "学習開始時に自動で集めます。",
     blockClasses: "画像の準備ができていません。上の「学習データ」を確認してください。",
@@ -210,7 +212,8 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
       if (labelScanResult && scannedFolder !== null && scannedFolder === $("trainSource").value) {
         if (!labelScanResult.images) return {state: "bad", value: t("dataNoLabels"), hint: t("dataNoLabelsHint"), action: true, labels: labelScanResult};
         return {state: "ok", value: fill(t("dataLabeled"), {images: labelScanResult.images}),
-          hint: fill(t("dataClasses"), {classes: labelScanResult.classes.join(", ") || "—"}),
+          hint: [fill(t("dataClasses"), {classes: labelScanResult.classes.join(", ") || "—"}),
+            labelScanResult.unchecked ? fill(t("dataUnchecked"), {count: labelScanResult.unchecked}) : ""].filter(Boolean).join(" · "),
           short: fill(t("dataLabeled"), {images: labelScanResult.images}), labels: labelScanResult};
       }
       return {state: "idle", value: t("dataNotChecked"), hint: t("dataNotCheckedHint")};

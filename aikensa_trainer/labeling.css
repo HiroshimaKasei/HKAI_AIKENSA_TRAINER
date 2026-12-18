@@ -93,3 +93,14 @@ body.annotating .label-panel .row>div{flex:1;min-width:0}
 @media(max-width:600px){.label-workspace,#labeling.explorer-collapsed .label-workspace{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) minmax(0,.85fr)}.label-properties{grid-row:2}.label-canvas-panel>.label-actions .btn{padding:4px 6px}.label-properties>label,.label-properties>.label-info{margin:2px 0}.label-inspector-tabs{margin:4px 0}.label-shortcuts{display:none}body.annotating header [data-i="brand"],body.annotating #activeScope{display:none}}
 .label-autosave{display:inline-flex;align-items:center;gap:6px;margin:0;font-size:12px;white-space:nowrap;cursor:pointer;flex:none}
 .label-autosave input{width:auto;height:auto;margin:0;accent-color:#6f97ad}
+
+/* Label all images (Assist) and the explorer status filter */
+.label-all{margin-top:14px;padding-top:12px;border-top:1px solid var(--border)}
+.label-all h3{margin:0 0 6px;font-size:13px}
+.label-all-choices{display:flex;flex-direction:column;gap:4px;margin:6px 0}
+.label-all-choices label{display:flex;align-items:center;gap:8px;margin:0;font-size:12px}
+.label-all-choices input{width:auto;height:auto}
+#autoAllStatus{white-space:pre-line}
+.label-filter-row{display:flex;gap:6px}
+.label-filter-row input{flex:1;min-width:0}
+.label-filter-row select{width:auto;max-width:48%}

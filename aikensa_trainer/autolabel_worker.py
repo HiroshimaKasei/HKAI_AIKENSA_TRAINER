@@ -11,7 +11,7 @@ from pathlib import Path
 from PIL import Image
 
 from aikensa_trainer.label_crops import CropExport, open_source
-from aikensa_trainer.labeling import _validate_shapes
+from aikensa_trainer.labeling import _validate_shapes, add_model_shapes
 from aikensa_trainer.worker import local_yolo_settings, write_job
 
 
@@ -202,6 +202,37 @@ def export_folder(directory, path, job):
     export.write_manifest()
 
 
+def apply_folder(directory, path, job):
+    """Label every listed image and save the result into its sidecar (see labeling.add_model_shapes)."""
+    sources = json.loads((directory / "images.json").read_text(encoding="utf-8"))
+    model = None
+    last_update = time.monotonic()
+    for number, source in enumerate(sources, start=1):
+        if job["only_unlabeled"] and Path(source).with_suffix(".json").exists():
+            job["labeled"] += 1  # Checked first, so labeled images cost no prediction.
+        else:
+            try:
+                if model is None:
+                    model = load_yolo_model(job, directory)
+                with open_source(source) as image:
+                    suggestions, warnings = predict_yolo(model, image, job)
+                for warning in warnings:
+                    print(f"{source}: {warning}", flush=True)
+                outcome = add_model_shapes(source, suggestions, only_unlabeled=job["only_unlabeled"],
+                                           model=Path(job["model"]).name)
+                job[{"saved": "saved", "labeled": "labeled", "none": "empty"}[outcome]] += 1
+            except (OSError, ValueError, Image.DecompressionBombError) as exc:
+                job["failed"] += 1
+                print(f"Skipped {source}: {exc}", flush=True)
+                if len(job["failures"]) < 3:
+                    job["failures"].append(f"{Path(source).name}: {exc}")
+        job["processed"] = number
+        now = time.monotonic()
+        if now - last_update >= 1:
+            write_job(path, job)
+            last_update = now
+
+
 def main(run_dir):
     directory = Path(run_dir).resolve()
     path = directory / "job.json"
@@ -211,7 +242,9 @@ def main(run_dir):
         write_job(path, job)
         local_yolo_settings(directory)
 
-        if "export_parent" in job:
+        if job.get("apply_all"):
+            apply_folder(directory, path, job)
+        elif "export_parent" in job:
             export_folder(directory, path, job)
         else:
             job["suggestions"], job["warnings"] = suggest(directory, job)
