@@ -8,6 +8,10 @@
     labelInstructions: "Drag to draw boxes or lines; click for points. For polygons or polylines, click vertices and press Enter to finish. Drag a shape or its handles to edit; use the mouse wheel to zoom and middle-drag to pan.",
     labelObjects: "Annotations", labelClass: "Label", labelGroup: "Group ID (optional)",
     labelGroupHelp: "For multiple keypoints of one object, give its points the same group ID. For two lines, draw two independent line shapes.",
+    labelOverlapMark: "Two boxes on one object", labelOverlapCount: "with two boxes on one object",
+    labelOverlapRow: "Covers the same object as annotation {other}. Delete one, or change its label.",
+    labelFilterOverlap: "Two boxes on one object",
+    autoOverlapSkipped: "{count} unchecked: a box is already on that object.",
     labelChangeClass: "Change the label of annotation {object}", labelNewClass: "New label…",
     labelNewClassPrompt: "Name of the new label:", labelBadClass: "Labels cannot be empty or contain commas.",
     labelApply: "Apply to selected", labelDeleteObject: "Delete annotation {object}", labelUnsaved: "Discard unsaved annotation changes?",
@@ -31,6 +35,10 @@
     labelInstructions: "ドラッグで矩形や直線を描き、クリックで点を置きます。多角形・折れ線は頂点をクリックし Enter で確定します。図形やハンドルをドラッグして編集できます。ホイールで拡大縮小、中ボタンのドラッグで移動します。",
     labelObjects: "ラベル一覧", labelClass: "ラベル名", labelGroup: "グループ ID（任意）",
     labelGroupHelp: "複数キーポイントが同一物体の場合、各点に同じグループ ID を設定します。2 本の線はそれぞれ独立した直線として描きます。",
+    labelOverlapMark: "1 つの対象に 2 つの矩形", labelOverlapCount: "枚で 1 つの対象に 2 つの矩形",
+    labelOverlapRow: "ラベル {other} と同じ対象を囲んでいます。どちらかを削除するか、ラベル名を変更してください。",
+    labelFilterOverlap: "1 つの対象に 2 つの矩形",
+    autoOverlapSkipped: "{count} 件はチェックを外しました：その対象にはすでに矩形があります。",
     labelChangeClass: "ラベル {object} のラベル名を変更", labelNewClass: "新しいラベル…",
     labelNewClassPrompt: "新しいラベル名：", labelBadClass: "ラベル名は空にできず、カンマも使えません。",
     labelApply: "選択した図形に適用", labelDeleteObject: "ラベル {object} を削除", labelUnsaved: "未保存の変更を破棄しますか？",
@@ -341,7 +349,8 @@
     thumbnailObserver.disconnect();
     list.replaceChildren();
     const show = $("labelFilter").value;
-    const shown = item => item.directory || show === "all" || (show === "unlabeled" ? !item.labeled : item.unchecked);
+    const shown = item => item.directory || show === "all" ||
+      (show === "unlabeled" ? !item.labeled : show === "overlap" ? item.overlap : item.unchecked);
     for (const entry of state.entries.filter(item => item.name.toLocaleLowerCase().includes(filter) && shown(item))) {
       const button = document.createElement("button");
       if (!entry.directory) {
@@ -351,16 +360,18 @@
       }
       const name = document.createElement("span");
       name.textContent = `${entry.directory ? "▸" : entry.unchecked ? "◐" : entry.labeled ? "●" : "○"}  ${entry.name}`;
-      if (entry.unchecked) button.title = t("labelUncheckedMark");
+      if (entry.overlap) name.textContent += "  ⚠";
+      button.title = [entry.unchecked ? t("labelUncheckedMark") : "", entry.overlap ? t("labelOverlapMark") : ""].filter(Boolean).join(" · ");
       button.append(name);
       button.classList.toggle("selected", entry.path === state.path);
       button.onclick = () => perform(() => entry.directory ? openFolder(entry.path) : openImage(entry.path));
       list.append(button);
     }
     const entries = imageEntries();
-    const unchecked = entries.filter(item => item.unchecked).length;
+    const unchecked = entries.filter(item => item.unchecked).length, overlaps = entries.filter(item => item.overlap).length;
     $("labelCount").textContent = `${entries.filter(item => item.labeled).length} / ${entries.length} ${t("labelSavedFiles")}` +
-      (unchecked ? ` · ${unchecked} ${t("labelToCheck")}` : "");
+      (unchecked ? ` · ${unchecked} ${t("labelToCheck")}` : "") +
+      (overlaps ? ` · ${overlaps} ${t("labelOverlapCount")}` : "");
     const selected = list.querySelector(".selected");
     if (selected) {
       const item = selected.getBoundingClientRect(), bounds = list.getBoundingClientRect();
@@ -370,7 +381,11 @@
   }
 
   function renderShapes() {
-    const list = $("labelShapes");
+    const list = $("labelShapes"), twins = new Map();
+    for (const [a, b] of overlappingPairs(state.shapes)) {
+      if (!twins.has(a)) twins.set(a, b + 1);
+      if (!twins.has(b)) twins.set(b, a + 1);
+    }
     list.replaceChildren();
     state.shapes.forEach((shape, i) => {
       state.recentLabels.add(shape.label);
@@ -381,6 +396,11 @@
       selection.className = "label-shape-select";
       selection.setAttribute("aria-pressed", String(i === state.selected));
       selection.textContent = `${i + 1}. ${shape.shape_type}${shape.group_id == null ? "" : ` · #${shape.group_id}`}`;
+      if (twins.has(i)) {
+        row.classList.add("overlap");
+        selection.textContent += "  ⚠";
+        selection.title = t("labelOverlapRow").replace("{other}", twins.get(i));
+      }
       selection.onclick = () => {
         selectShape(i); draw();
         list.children[i].firstElementChild.focus({preventScroll: true});
@@ -456,6 +476,26 @@
 
   // Labels offered for annotations: those saved anywhere in the folder, plus this session's. Sorted, so
   // the number keys always mean the same label.
+  // Rectangles that cover the same object (IoU >= 0.5), whatever their labels; same rule as dataset.overlapping_pairs.
+  function boxIou(a, b) {
+    const box = shape => { const [[x1, y1], [x2, y2]] = shape.points; return [Math.min(x1, x2), Math.min(y1, y2), Math.max(x1, x2), Math.max(y1, y2)]; };
+    const [p, q] = [box(a), box(b)];
+    const inter = Math.max(0, Math.min(p[2], q[2]) - Math.max(p[0], q[0])) * Math.max(0, Math.min(p[3], q[3]) - Math.max(p[1], q[1]));
+    const union = (p[2] - p[0]) * (p[3] - p[1]) + (q[2] - q[0]) * (q[3] - q[1]) - inter;
+    return union > 0 ? inter / union : 0;
+  }
+  function overlappingPairs(shapes, others = null) {
+    const rect = shape => shape.shape_type === "rectangle" && shape.points.length === 2;
+    const pairs = [];
+    shapes.forEach((a, i) => {
+      if (!rect(a)) return;
+      (others || shapes).forEach((b, j) => {
+        if ((others || j > i) && rect(b) && boxIou(a, b) >= 0.5) pairs.push([i, j]);
+      });
+    });
+    return pairs;
+  }
+
   function labelChoices() {
     const labels = new Set([...state.folderLabels, ...state.recentLabels, ...state.shapes.map(shape => shape.label)]);
     return [...labels].filter(Boolean).sort((a, b) => a.localeCompare(b));
@@ -1075,10 +1115,13 @@
         return;
       }
       state.suggestions = result.suggestions;
-      state.excludedSuggestions.clear(); renderSuggestions();
+      state.excludedSuggestions = new Set(overlappingPairs(state.suggestions, state.shapes).map(([index]) => index));
+      const skipped = state.excludedSuggestions.size;
+      renderSuggestions();
       $("autoSettings").open = false;
       $("autoAssistScroll").scrollTop = 0;
       $("autoState").textContent = (state.suggestions.length ? `${state.suggestions.length} ${t("autoCount")}` : t("autoNone")) +
+        (skipped ? `\n${t("autoOverlapSkipped").replace("{count}", skipped)}` : "") +
         (result.warnings.length ? `\n${result.warnings.join("\n")}` : "");
       draw(); status();
     } catch (error) {

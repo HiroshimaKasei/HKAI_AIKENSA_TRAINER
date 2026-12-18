@@ -86,7 +86,7 @@ class DatasetTests(unittest.TestCase):
         excluded.mkdir()
         (excluded / "job.json").write_text("{}")
         destination = excluded / "run" / "dataset"
-        self.assertEqual(label_summary(self.source, excluded), {"images": 10, "classes": ["item"], "unchecked": 0})
+        self.assertEqual(label_summary(self.source, excluded), {"images": 10, "classes": ["item"], "unchecked": 0, "overlapping": 0})
         counts = export_labelme(self.source, destination, "detect", ["item"],
                                 validation_fraction=.2, test_fraction=.2, excluded_dir=excluded)
         self.assertEqual([counts[key] for key in ("train", "val", "test")], [6, 2, 2])

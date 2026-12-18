@@ -36,7 +36,7 @@ var runResultsText = {
     tryKeys: "Use ← and → (or ↑ and ↓ in the list) to move between images.", tryEmptyList: "No images match this filter.",
     tryZoomIn: "Zoom in", tryZoomOut: "Zoom out", tryZoomFit: "Fit",
     tryZoomHelp: "Scroll or use + / − to zoom, drag to move, double-click to zoom in or back to fit, 0 to fit.",
-    tryLegendPred: "Prediction", tryLegendTruth: "Ground truth",
+    tryLegendPred: "Prediction", tryLegendTruth: "Ground truth", tryExtraMissed: "{fp} extra · {fn} missed",
     runFinishedToast: "Training finished: {id}{metric}. Open Results to see the metrics and try the model.",
     deviceGpu: "GPU 0", deviceCpu: "CPU",
     exportOpen: "Export…", exportTitle: "Export weights and files",
@@ -82,7 +82,7 @@ var runResultsText = {
     tryKeys: "← → キー（一覧では ↑ ↓ キー）で画像を移動できます。", tryEmptyList: "条件に合う画像はありません。",
     tryZoomIn: "拡大", tryZoomOut: "縮小", tryZoomFit: "全体表示",
     tryZoomHelp: "ホイールまたは + / − で拡大・縮小、ドラッグで移動、ダブルクリックで拡大／全体表示、0 で全体表示。",
-    tryLegendPred: "予測", tryLegendTruth: "正解",
+    tryLegendPred: "予測", tryLegendTruth: "正解", tryExtraMissed: "過検出 {fp} 件 · 見逃し {fn} 件",
     runFinishedToast: "学習が完了しました: {id}{metric}。「結果」で指標を確認し、モデルを試せます。",
     deviceGpu: "GPU 0", deviceCpu: "CPU",
     exportOpen: "エクスポート…", exportTitle: "重みと関連ファイルをエクスポート",
@@ -793,7 +793,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
         item.truth && item.truth.boxes ? el("p", {class: "small try-legend"},
           el("span", {class: "legend-pred", text: t("tryLegendPred")}), el("span", {class: "legend-truth", text: t("tryLegendTruth")}),
           status.mismatch === null ? null : el("span", {class: status.mismatch ? "bad" : "good",
-            text: status.mismatch ? `${status.fp} / ${status.fn}` : t("tryCorrect")})) : null);
+            text: status.mismatch ? fill(t("tryExtraMissed"), {fp: status.fp, fn: status.fn}) : t("tryCorrect")})) : null);
       return;
     }
     const top = item.top || [];

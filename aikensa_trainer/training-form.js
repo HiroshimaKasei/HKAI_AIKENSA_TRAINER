@@ -26,6 +26,7 @@ var trainingFormText = {
     dataNotChecked: "Not checked yet", dataNotCheckedHint: "Use Find classes to count saved labels.",
     dataLabeled: "{images} labeled images", dataClasses: "Classes: {classes}",
     dataUnchecked: "{count} of them have model labels nobody has checked (◐ in the editor).",
+    dataOverlap: "Images with two boxes on one object: {count} (⚠ in the editor). One is always counted as missed, and two different labels teach the model that the object is both. Fix them before training.",
     dataNoLabels: "No saved labels found", dataNoLabelsHint: "Label and save images first.",
     dataReviewedHint: "Collected automatically when training starts.",
     blockClasses: "The images are not ready for this training. See “Training data” above.",
@@ -70,6 +71,7 @@ var trainingFormText = {
     dataNotChecked: "未確認", dataNotCheckedHint: "「クラスを検出」で保存済みラベルを数えます。",
     dataLabeled: "ラベル付き画像 {images} 枚", dataClasses: "クラス：{classes}",
     dataUnchecked: "うち {count} 枚は、モデルが付けたラベルを誰も確認していません（エディターの ◐）。",
+    dataOverlap: "1 つの対象に 2 つの矩形がある画像：{count} 枚（エディターの ⚠）。片方は常に見逃しとして数えられ、異なるラベルの場合は両方のクラスだと学習してしまいます。学習の前に修正してください。",
     dataNoLabels: "保存済みラベルがありません", dataNoLabelsHint: "先に画像にラベルを付けて保存してください。",
     dataReviewedHint: "学習開始時に自動で集めます。",
     blockClasses: "画像の準備ができていません。上の「学習データ」を確認してください。",
@@ -211,8 +213,9 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     if (current === "labeled") {
       if (labelScanResult && scannedFolder !== null && scannedFolder === $("trainSource").value) {
         if (!labelScanResult.images) return {state: "bad", value: t("dataNoLabels"), hint: t("dataNoLabelsHint"), action: true, labels: labelScanResult};
-        return {state: "ok", value: fill(t("dataLabeled"), {images: labelScanResult.images}),
-          hint: [fill(t("dataClasses"), {classes: labelScanResult.classes.join(", ") || "—"}),
+        return {state: labelScanResult.overlapping ? "warn" : "ok", value: fill(t("dataLabeled"), {images: labelScanResult.images}),
+          hint: [labelScanResult.overlapping ? fill(t("dataOverlap"), {count: labelScanResult.overlapping}) : "",
+            fill(t("dataClasses"), {classes: labelScanResult.classes.join(", ") || "—"}),
             labelScanResult.unchecked ? fill(t("dataUnchecked"), {count: labelScanResult.unchecked}) : ""].filter(Boolean).join(" · "),
           short: fill(t("dataLabeled"), {images: labelScanResult.images}), labels: labelScanResult};
       }

@@ -143,21 +143,48 @@ def annotation_paths(source, excluded_dir=None):
                   if excluded is None or (path.resolve() != excluded and excluded not in path.resolve().parents))
 
 
+def _rect(shape):
+    (x1, y1), (x2, y2) = shape["points"]
+    return min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)
+
+
+def box_iou(a, b):
+    """Intersection over union of two LabelMe rectangles."""
+    a, b = _rect(a), _rect(b)
+    inter = max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1]))
+    union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter
+    return inter / union if union > 0 else 0.0
+
+
+def overlapping_pairs(shapes, minimum=0.5):
+    """Index pairs of rectangles that cover the same object (IoU >= minimum), whatever their labels.
+
+    The same object labeled twice gives two ground-truth boxes, so one always counts as missed, and two
+    different labels on one object teach the model that it is both.
+    """
+    boxes = [(index, shape) for index, shape in enumerate(shapes)
+             if isinstance(shape, dict) and shape.get("shape_type") == "rectangle"
+             and isinstance(shape.get("points"), list) and len(shape["points"]) == 2]
+    return [(a, b) for at, (a, first) in enumerate(boxes) for b, second in boxes[at + 1:]
+            if box_iou(first, second) >= minimum]
+
+
 def label_summary(source, excluded_dir=None):
     paths = annotation_paths(source, excluded_dir)
-    labels, unchecked = set(), 0
+    labels, unchecked, overlapping = set(), 0, 0
     for path in paths:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         if not isinstance(data, dict) or not isinstance(data.get("shapes"), list):
             raise ValueError(f"{path}: invalid annotation file")
         unchecked += "aikensaModelLabels" in data  # labeling.MODEL_KEY: saved by a model, not yet by a person
+        overlapping += bool(overlapping_pairs(data["shapes"]))
         for shape in data["shapes"]:
             if not isinstance(shape, dict) or not isinstance(shape.get("label"), str) or not shape["label"].strip():
                 raise ValueError(f"{path}: every annotation needs a label")
             if "," in shape["label"]:
                 raise ValueError(f"{path}: commas are not supported in class names")
             labels.add(shape["label"])
-    return {"images": len(paths), "classes": sorted(labels), "unchecked": unchecked}
+    return {"images": len(paths), "classes": sorted(labels), "unchecked": unchecked, "overlapping": overlapping}
 
 
 def export_labelme(source, destination, task, classes, keypoints=1,

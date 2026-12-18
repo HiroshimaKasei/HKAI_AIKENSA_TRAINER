@@ -268,7 +268,11 @@ and live updates stop.
   dataset labels (IoU ≥ 0.5) instantly without rerunning the model. Dataset
   images show ground truth as dashed outlines (toggle **Show ground truth**);
   classification shows the top-5 classes with the folder label and a
-  correct/wrong verdict. Filter the list to images with or without
+  correct/wrong verdict. Under a detection image, a mismatch reads
+  "N extra · N missed": extra predictions with no ground-truth box, and
+  ground-truth boxes no prediction matched. If a prediction looks right but a
+  box is missed, the object may be labeled twice (see **Two boxes on one
+  object** below). Filter the list to images with or without
   predictions, ones that differ from ground truth, or unreadable files. Click an
   image name to show it; use ← → (or ↑ ↓ in the list) to step through. Zoom the
   image with the mouse wheel, **+** / **−** or the zoom buttons, drag to move
@@ -418,6 +422,14 @@ With Node.js installed, run the dependency-free navigation tests:
    labels used in this folder in alphabetical order. The change can be undone
    and is auto-saved like any edit. Change the group ID with **Apply to selected**. Use the
    trash button beside an annotation to remove that row and **Undo** to restore it.
+   **Two boxes on one object:** two rectangles that overlap by at least half are
+   treated as the same object labeled twice. Their rows show ⚠ and name each
+   other; the image shows ⚠ in the explorer, the filter **Two boxes on one
+   object** lists those images, and the count under the list and the Train
+   page report them. Delete one box, or change its label if they are different
+   objects that happen to overlap. Left in, the duplicate is always counted as
+   missed in validation, and two different labels teach the model that the
+   object is both.
    Use Fit, the mouse wheel or zoom controls, and the Pan tool or middle-mouse
    dragging to move around the image. For polygons or polylines, click each vertex and
    press Enter (or double-click) to finish. Escape cancels a draft;
@@ -493,9 +505,12 @@ or example box).
 
 - **Only images without labels** (default) leaves labeled images untouched and
   skips them without running the model. **All images, keeping their labels**
-  also adds labels to labeled images: existing labels are kept, and a label in
-  the same place as an existing one (same label, boxes overlapping by at least
-  half) is not added twice.
+  also adds labels to labeled images: existing labels are kept, and a box is
+  not added where a box already covers the object (overlapping by at least
+  half), whatever its label. Other shapes are skipped when they repeat one with
+  the same label.
+- **Suggest labels** leaves a suggested box unchecked when a box is already on
+  that object, and says how many it unchecked; tick it to add it anyway.
 - Images where the model finds nothing stay unlabeled; they are not saved as
   images without objects.
 - Before it starts, save or discard the changes to the open image, and confirm

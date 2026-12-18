@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from aikensa_trainer.dataset import IMAGE_SUFFIXES
+from aikensa_trainer.dataset import IMAGE_SUFFIXES, box_iou, overlapping_pairs
 
 SAVE_LOCK = threading.Lock()
 # Set in a sidecar when a model run saved labels into it; any save from the editor removes it.
@@ -48,19 +48,26 @@ def browse_folder(value):
             entries.append({"name": item.name, "path": str(item), "directory": True})
         elif item.is_file() and item.suffix.lower() in IMAGE_SUFFIXES:
             sidecar = item.with_suffix(".json")
+            data = _sidecar_data(sidecar)
             entries.append({"name": item.name, "path": str(item), "directory": False,
-                            "labeled": sidecar.is_file(), "unchecked": _unchecked(sidecar)})
+                            "labeled": sidecar.is_file(), "unchecked": MODEL_KEY in data,
+                            "overlap": bool(overlapping_pairs(data.get("shapes") or []))})
     return {"folder": str(path), "parent": str(path.parent) if path.parent != path else None,
             "entries": entries}
 
 
-def _unchecked(sidecar):
-    """True when a model run saved labels into this sidecar and nobody has saved it since."""
+def _sidecar_data(sidecar):
+    """A sidecar's content for the explorer, or {} when there is none or it cannot be read."""
     try:
         data = json.loads(sidecar.read_text(encoding="utf-8-sig"))
     except (OSError, ValueError):
-        return False
-    return isinstance(data, dict) and MODEL_KEY in data
+        return {}
+    return data if isinstance(data, dict) and isinstance(data.get("shapes", []), list) else {}
+
+
+def _unchecked(sidecar):
+    """True when a model run saved labels into this sidecar and nobody has saved it since."""
+    return MODEL_KEY in _sidecar_data(sidecar)
 
 
 def folder_images(value):
@@ -103,18 +110,12 @@ def _write_sidecar(sidecar, data):
 
 
 def _same_place(a, b, width, height):
-    """A suggestion repeats an existing shape: same label and kind, and (nearly) the same place."""
+    """A suggestion would repeat an existing shape. A box already on the object counts whatever its label,
+    so a model never puts a second label on an object a person or an earlier run has labeled."""
+    if a["shape_type"] == "rectangle" and b["shape_type"] == "rectangle":
+        return box_iou(a, b) >= 0.5
     if a["label"] != b["label"] or a["shape_type"] != b["shape_type"] or len(a["points"]) != len(b["points"]):
         return False
-    if a["shape_type"] == "rectangle":
-        def box(shape):
-            (x1, y1), (x2, y2) = shape["points"]
-            return min(x1, x2), min(y1, y2), max(x1, x2), max(y1, y2)
-        a_box, b_box = box(a), box(b)
-        inter = (max(0, min(a_box[2], b_box[2]) - max(a_box[0], b_box[0])) *
-                 max(0, min(a_box[3], b_box[3]) - max(a_box[1], b_box[1])))
-        union = ((a_box[2] - a_box[0]) * (a_box[3] - a_box[1]) + (b_box[2] - b_box[0]) * (b_box[3] - b_box[1]) - inter)
-        return union > 0 and inter / union >= 0.5
     limit = 0.02 * math.hypot(width, height)
     return all(math.dist(p, q) <= limit for p, q in zip(a["points"], b["points"]))
 

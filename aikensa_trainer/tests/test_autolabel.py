@@ -191,6 +191,29 @@ class AutoLabelTests(unittest.TestCase):
             self.assertEqual((job["saved"], job["empty"]), (0, 1))
             self.assertEqual(len(json.loads((folder / "a.json").read_text())["shapes"]), 2)
 
+    def test_label_all_never_puts_a_second_label_on_a_labeled_object(self):
+        from aikensa_trainer.dataset import label_summary, overlapping_pairs
+        from aikensa_trainer.labeling import browse_folder
+
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            folder = root / "images"
+            folder.mkdir()
+            Image.new("RGB", (40, 30)).save(folder / "a.png")
+            white = shape("CLIPWHITE", "rectangle", [[2, 3], [20, 15]])
+            (folder / "a.json").write_text(json.dumps({"version": "6.3.0", "flags": {}, "shapes": [white], "imagePath": "a.png",
+                                                       "imageData": None, "imageHeight": 30, "imageWidth": 40}))
+            job, _ = self.label_all(root, folder, False, [[[3, 3, 21, 15]]])  # The model says "clip" on the same object.
+            self.assertEqual((job["saved"], job["empty"]), (0, 1))
+            self.assertEqual(json.loads((folder / "a.json").read_text())["shapes"], [white])
+            brown = shape("CLIPBROWN", "rectangle", [[3, 3], [21, 15]])
+            other = shape("CLIPBROWN", "rectangle", [[25, 5], [35, 25]])
+            self.assertEqual(overlapping_pairs([white, other, brown, shape("x", "point", [[3, 3]])]), [(0, 2)])
+            (folder / "a.json").write_text(json.dumps({"version": "6.3.0", "flags": {}, "shapes": [white, other, brown],
+                                                       "imagePath": "a.png", "imageData": None, "imageHeight": 30, "imageWidth": 40}))
+            self.assertEqual(label_summary(folder)["overlapping"], 1)
+            self.assertTrue(browse_folder(str(folder))["entries"][0]["overlap"])
+
     def test_label_all_checks_requests_and_reports_unreadable_images(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

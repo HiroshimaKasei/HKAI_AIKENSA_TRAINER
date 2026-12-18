@@ -202,6 +202,17 @@ The user asked for Assist to work on all images of the project at once, with the
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
 
+## Session 2026-12-18 (later): two boxes on one object
+
+The user asked why Results showed "0 / 1" against a correct prediction. The caption meant extra / missed, and the ground truth had the same clip labeled twice; 23 of 132 label files in their Detect task had such pairs, some CLIPBROWN on CLIPWHITE (read only; their data was not changed). Likely source: accepted suggestions and Label all images, which only skipped repeats with the same label.
+
+- `dataset.box_iou` / `overlapping_pairs`: rectangles with IoU ≥ 0.5, any label. `label_summary` returns `overlapping`; `browse_folder` entries carry `overlap`.
+- `labeling._same_place`: a rectangle on an existing rectangle (IoU ≥ 0.5) is a repeat whatever its label, so Label all images never adds a second label to an object.
+- labeling.js: ⚠ on rows and in the explorer, filter **Two boxes on one object**, count under the list; suggestions on an existing box start unchecked with a message.
+- run-results.js: the mismatch caption reads "N extra · N missed". training-form.js: the data card turns amber with the overlap count.
+
+Verification: Python 133 passed; Node 67 passed. Browser check on an isolated server with a disposable task: explorer ⚠ and filter (2 of 3 labeled images), row warnings naming each other, deleting one box cleared it after auto-save, Train page amber warning, and a second Suggest on an image whose 8 accepted boxes were saved came back with all 8 unchecked and the message. The Results caption was not seen on screen (no run with weights and a saved inference was at hand); the EN/JA key test covers its text. The isolated server stopped once mid-check with no error in its log; after a restart the same steps worked. Not tried on the user's project or in the desktop window.
+
 ## Session 2026-12-18 (later): change an annotation's label in place
 
 The user needed to switch a detected box to another label. labeling.js: each row in Annotations has a label menu (labels saved anywhere in the folder, from `/labels/summary`, plus this session's; sorted), **New label…**, and keys 1–9 for the selected annotation. Changes go through the undo history and auto-save.
