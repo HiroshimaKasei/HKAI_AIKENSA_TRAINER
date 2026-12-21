@@ -1,6 +1,6 @@
 # Future-agent handoff
 
-Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-18.
+Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-21.
 
 ## User intent and current status
 
@@ -201,6 +201,22 @@ The user asked for Assist to work on all images of the project at once, with the
 - labeling.js / index.html: the Label all images section in Assist, progress and Stop, ◐ and the explorer filter. dataset.label_summary counts unchecked images for the Train page.
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
+
+## Session 2026-12-21: layout rework (no sidebar, Projects and project pages, tiling per task)
+
+The user asked to recheck the whole UI from scratch, keeping the colours and style, because the positioning and workflow made it barely usable, especially the project list, tiling and task selection.
+
+Found: a fixed sidebar (project list, *Current task* and *Task* dropdowns) on every page including the editor; a first page asking Multi vs Single AI training; tiling hidden behind a checkbox and applied to the project's shared images, which new tasks copied at creation; Annotate hiding the step bar; Train as one 1,900 px wide column; text and handlers overridden in three layers (index.html → workflow.js → training-plan.js).
+
+Changed:
+- index.html: header location bar (`#ctxProjects`, `#ctxProject`, `#workflowSelect`, `#trainTask` only for the project's own images), Settings gear; `<aside>` removed; new `#home` (project cards, first-run folder choice, new project, open elsewhere) and `#dashboard` (task cards, New task with type cards, source images card); one `#addImagesCard` (Images from: source/folder; Prepare as: full/grid/ends; existing tile fields kept). Old inline task-creation and import handlers removed (training-plan.js owns them). Train-time tiling relabelled "tile only for this training run".
+- workflow.js: pages `home`, `dashboard`, `settings` have no step bar; `body.page-*` classes; header rendering; first page is `home` when no project is remembered.
+- training-plan.js: rewritten. Task cards with `/labels/images` counts; a task with images opens in Annotate. New tasks start empty and open on Images with source images preselected (tiling chosen there). Source-scope imports are always plain `/projects/import` and return to the project page.
+- classification.js: removed the handler of the deleted "Use project source images" button.
+- ui.css: appended layout section (header bar, project/task cards, segmented choices, Train two-column ≥1280 px, Annotate keeps a compact full-width step bar, wider image explorer 1200–1600 px).
+- Tests: test_training_plan.js rewritten for the new flow (19); test_workflow.js mock updated, 2 new tests (10). Six tests of removed features (Multi/Single, handoff button, project chooser) were dropped.
+
+Verification: Python 133 passed; Node 66 passed. Browser review on an isolated server (scratch LOCALAPPDATA, generated 3072×512 strips and OK/NG folders) at 1920×1000 and 1366×768, EN and JA, dark and light: first-run Projects page, project cards, project page, New task for keypoints → end crops from source (6 → 12), detection → grid tiles (6 → 24), classification → class folders → Check classes, Annotate drawing a box (auto-saved), Train two-column, Results, Settings. Not tried in the desktop window, on the user's projects, or for a crops (detector) task end to end.
 
 ## Session 2026-12-18 (later): two boxes on one object
 

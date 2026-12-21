@@ -573,3 +573,132 @@ body.light .card { box-shadow:0 1px 2px #1b2b3a0d; }
 #classReview.wide .class-item img{height:44px}
 body.light .class-preview{background:#e9edf1}
 @media(max-width:1000px){.class-layout{grid-template-columns:minmax(0,1fr)}.class-import-row{grid-template-columns:1fr auto auto}.class-import-row input:nth-of-type(2){grid-column:1/-1;grid-row:2}}
+
+/* ---- Layout 2026-12: no sidebar; location in the header; pages for projects and one project. ---- */
+:root { --content-max: 1480px; }
+.layout, .layout { display: block; grid-template-columns: none; min-height: calc(100vh - 52px); }
+header { position: sticky; top: 0; z-index: 20; background: var(--bg); }
+header .brand-sub { flex: none; }
+.context-bar { display: flex; align-items: center; gap: 6px; min-width: 0; margin-left: 10px; padding-left: 14px; border-left: 1px solid var(--border); }
+.ctx-link { display: inline-flex; align-items: center; gap: 7px; max-width: 260px; min-height: 32px; padding: 5px 10px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: var(--muted); font: inherit; font-size: 13px; font-weight: 500; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-link .app-icon { width: 16px; height: 16px; flex: none; }
+.ctx-link:hover:enabled { color: var(--text); border-color: var(--border); }
+.ctx-link.active { color: var(--text); background: var(--surface-accent); }
+.ctx-link.ctx-strong { color: var(--text); font-weight: 600; }
+.ctx-link:disabled { opacity: .6; cursor: default; }
+.ctx-sep { color: var(--muted); font-size: 15px; }
+.ctx-select { width: auto; max-width: 300px; height: 32px; padding: 4px 30px 4px 10px; font-size: 13px; font-weight: 600; border-radius: 7px; }
+#trainTask.ctx-select { font-weight: 500; color: var(--muted); }
+header #openSettings { display: grid; place-items: center; }
+header #openSettings .app-icon { width: 18px; height: 18px; }
+main { padding: 24px 32px 48px; max-width: none; }
+main > section:not(#labeling) { max-width: var(--content-max); margin-inline: auto; }
+.workflow-steps { margin-top: 0; }
+
+/* Page headings: title on the left, page actions on the right. */
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
+.page-head h1 { margin: 0; }
+.page-head p { margin: 4px 0 0; }
+.page-head .eyebrow { display: block; color: var(--muted); font-size: 11px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
+.page-head .toolbar { margin: 0; flex: none; }
+.path-inline { font-family: var(--font-code); font-size: 12px; overflow-wrap: anywhere; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.card-head h2 { margin: 0; }
+
+/* Projects page */
+.home-grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+.project-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.project-card { position: relative; display: flex; border: 1px solid var(--border); border-radius: 10px; background: var(--panel); min-width: 0; }
+.project-card:hover { border-color: var(--blue); }
+.project-card.active { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
+.project-card .project-open { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 16px 18px; border: 0; background: transparent; color: var(--text); text-align: left; cursor: pointer; border-radius: 10px; }
+.project-card .project-open strong { font-size: 15px; overflow-wrap: anywhere; }
+.project-card .project-open small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.project-card .project-badge { margin-top: 6px; }
+.project-card .project-delete { align-self: flex-start; margin: 10px 10px 0 0; padding: 4px 8px; border: 1px solid transparent; border-radius: 6px; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; }
+.project-card .project-delete:hover { border-color: #8a4a44; color: #efa59d; }
+.project-empty { grid-column: 1 / -1; margin: 0; padding: 26px; border: 1px dashed var(--border); border-radius: 10px; text-align: center; }
+.new-project .row { align-items: flex-end; }
+.open-elsewhere { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--border); }
+.open-elsewhere summary { cursor: pointer; color: var(--muted); font-size: 13px; }
+.open-elsewhere .row { margin-top: 10px; }
+.home-setup { max-width: 640px; }
+
+/* Project page */
+.overview-grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 18px; align-items: start; }
+.overview-grid > .card { margin-bottom: 0; }
+.task-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; margin-top: 16px; }
+.task-card { display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto auto; column-gap: 12px; align-items: center; padding: 14px 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--bg); color: var(--text); text-align: left; cursor: pointer; font: inherit; }
+.task-card:hover { border-color: var(--blue); }
+.task-card.active { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); }
+.task-card .task-icon { grid-row: 1 / 4; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 9px; background: var(--surface-accent); color: var(--blue); }
+.task-card .task-icon .app-icon { width: 20px; height: 20px; }
+.task-card strong { font-size: 15px; overflow-wrap: anywhere; }
+.task-card .task-kind { color: var(--blue); font-size: 12px; font-weight: 600; }
+.task-card small { color: var(--muted); font-size: 12px; }
+.task-empty { margin: 16px 0 0; padding: 22px; border: 1px dashed var(--border); border-radius: 10px; text-align: center; }
+.new-task { margin-top: 16px; padding: 18px; border: 1px solid var(--blue); border-radius: 10px; background: var(--bg); }
+.new-task > label:first-child { margin-top: 0; }
+.new-task input#workflowName { max-width: 420px; }
+.task-type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; margin: 6px 0 12px; }
+.task-type { position: relative; display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 12px 14px 12px 38px; border: 1px solid var(--border); border-radius: 9px; background: var(--panel); cursor: pointer; }
+.task-type input { position: absolute; left: 13px; top: 15px; margin: 0; width: auto; height: auto; }
+.task-type strong { font-size: 13px; }
+.task-type span { color: var(--muted); font-size: 12px; line-height: 1.5; }
+.task-type:has(input:checked) { border-color: var(--blue); background: var(--surface-accent); }
+.source-card .metric { margin: 6px 0 4px; }
+.source-card .btn { margin-top: 6px; }
+
+/* Add images: two short choices, then the details of the chosen preparation. */
+.segmented { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 4px; margin: 2px 0 6px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); }
+.segmented label { position: relative; display: inline-flex; align-items: baseline; gap: 8px; margin: 0; padding: 7px 14px; border-radius: 6px; color: var(--muted); font-size: 13px; font-weight: 500; cursor: pointer; }
+.segmented label.hidden { display: none; }
+.segmented input { position: absolute; opacity: 0; pointer-events: none; }
+.segmented label:has(input:checked) { background: var(--surface-accent); color: var(--text); box-shadow: inset 0 0 0 1px var(--blue); }
+.segmented label:has(input:focus-visible) { outline: 2px solid var(--blue); outline-offset: 1px; }
+.segmented small { color: var(--muted); font-size: 11px; font-weight: 400; }
+#addImagesCard .choice-caption { margin: 16px 0 6px; }
+#addImagesCard #importFolderRow label { margin-top: 14px; }
+#importPrepHelp { margin: 2px 0 8px; }
+.import-prep { margin: 8px 0 4px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 9px; background: var(--bg); }
+#addImagesCard > .toolbar { margin-top: 18px; }
+
+/* Train: settings on the left, readiness checks beside them. */
+@media (min-width: 1280px) {
+  #training:not(.hidden) { display: grid; grid-template-columns: minmax(0, 1fr) 340px; column-gap: 20px; align-items: start; }
+  #training > .train-head, #training > form, #training > details { grid-column: 1; }
+  #training > .train-readiness { grid-column: 2; grid-row: 1 / span 3; position: sticky; top: 70px; display: flex; flex-direction: column; gap: 12px; margin: 0; }
+  #training > .train-readiness .ready-item { width: auto; }
+}
+
+/* Annotate keeps the step bar so every page has the same frame; the editor takes the rest. */
+body.annotating main { display: flex; flex-direction: column; padding: 8px 12px 10px; }
+body.annotating .workflow-steps { display: flex; flex: none; margin-bottom: 8px; }
+body.annotating .workflow-steps button { min-height: 36px; padding: 4px 10px; }
+body.annotating .workflow-steps .step-icon { transform: scale(.85); }
+body.annotating #labeling { flex: 1; min-height: 0; height: auto; }
+#labeling .label-top > [data-page="images"], #labeling #labelToTrain { display: none; }
+body.annotating header #activeScope { display: none; }
+
+@media (max-width: 1180px) {
+  .home-grid, .overview-grid { grid-template-columns: minmax(0, 1fr); }
+  header .brand-sub { display: none; }
+}
+@media (max-width: 860px) {
+  .context-bar { margin-left: 0; padding-left: 8px; }
+  .ctx-link span { display: none; }
+  main { padding: 16px; }
+}
+.ctx-link { flex: none; }
+#ctxProject { flex: 0 1 auto; min-width: 0; display: inline-block; }
+.project-card .project-open small { display: block; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ctx-link, .task-card, .project-card .project-open, .project-card .project-delete { width: auto; }
+.task-card { width: 100%; }
+body.annotating .workflow-steps { max-width: none; width: 100%; }
+body.annotating .workflow-steps button { flex: 1 1 0; }
+body.page-settings header #openSettings { border-color: var(--blue); background: var(--surface-accent); }
+/* Without the sidebar the editor has the full window: keep file names readable from 1200 px up. */
+@media (min-width: 1200px) and (max-width: 1599px) {
+  .label-workspace { grid-template-columns: 220px minmax(0, 1fr) 290px; }
+  #labeling.explorer-collapsed .label-workspace { grid-template-columns: minmax(0, 1fr) 290px; }
+}

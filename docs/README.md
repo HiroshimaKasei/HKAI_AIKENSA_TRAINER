@@ -39,63 +39,79 @@ the server. If only the window fails, training continues: start the app again to
 reconnect. The window needs the Microsoft Edge WebView2 Runtime, which is part
 of Windows 11. Logs are in `%LOCALAPPDATA%\AIKENSA Trainer\logs`.
 
-In **Settings**, choose a project parent folder and optionally a default image
-import folder, language and appearance, then save. Preferences are stored per
-Windows user in `%LOCALAPPDATA%\AIKENSA Trainer\settings.json`. The persistent
-**Project explorer** lists immediate subfolders of that parent
-containing `.aikensa`; select one to open it. Use **Refresh** after adding
-or removing projects externally. Other folders can still be opened with
-**Browse**. To create a project, enter a project name and select **Create project**.
-Under **Project & task**, create named detection, pose/keypoint, or
-classification workspaces. Select the **Task workspace** in the explorer before
-importing, labeling, training, or reviewing runs. Each workspace has its own image copies,
-labels, runs, and crop batches. Multi AI task creation can copy the common project source images into
-independent tasks; existing sidecars are not copied. You can also import images
-into a task separately. The project-level workspace keeps existing projects
-and data usable without migration. Selecting another workspace asks before
-discarding unsaved labels. In a named workspace, the label explorer is limited
-to that workspace's `images` folder, and the training task is fixed to its type.
+### Finding your way around
 
-## Current training setup and exports
+The header always shows where you are: **Projects › project › task**. Click
+**Projects** for the list of projects, the project name for its overview, and
+use the task list to switch task. The gear button opens **Settings**. There is
+no sidebar, so every page, including the annotation editor, uses the full
+window.
 
-**Training setup** is the current name of the first workflow step (called
-“Project & task” in some older instructions below).
+- **Projects** lists the projects in your projects folder as cards. On first
+  start it asks you to **Choose folder…**; **Change folder** switches to another
+  one later (this is the same preference as *Parent folder* in Settings).
+  **New project** creates one; **Open a project from another folder** opens a
+  project saved elsewhere. **Delete** on a card removes a project after
+  confirmation.
+- **The project page** shows its **Tasks** as cards (type and image count) and
+  the project's **Source images**. Click a task to open it: a task with images
+  opens in Annotate, an empty one on Images. **New task** asks for a name and a
+  type: **Detection**, **Both-end keypoints**, **Whole-image classification**,
+  or **Detection crops → classification**.
+- Inside a task, the step bar shows **Images → Annotate → Train → Results**
+  (Annotate is **Check classes** for classification). Each task has its own
+  images, labels and training runs.
 
-- **Multi AI training:** open/create a project, import common source images,
-  then add named model tasks. Detection and both-end keypoint tasks copy the
-  project images into independent workspaces. A whole-image classification task
-  starts empty, because its images come from your class folders (see
-  [Classification with OK and NG folders](#classification-with-ok-and-ng-folders)).
-  Both-end keypoints default to two keypoints. Part classification instead
-  starts with detector-generated crops. Copies do not synchronize later edits.
-- **Single AI training:** open/create a project for the run, choose the task,
-  and use **Set up handoff training** to select a prepared YOLO YAML for
-  detection/pose or a prepared train/val folder for classification. This entry
-  uses the supplied dataset without scanning project annotations.
-- **Optional import tiling:** in Images, enable **Split large images into tiles**
-  and set width, height, and overlap. This imports tiles into the current
-  project/task (or classification batch), rather than always creating a new
-  tiled workspace. Common-source imports return to setup so tasks can be added.
-  Recorded original-image identities keep related tiles together during splits.
-  Tile width and height follow the largest image in the source folder: the
-  page shows that size and lowers any larger value to it (for example, a
-  1024 px height becomes 600 px for 1600 × 600 images). Each field remembers
-  the value you entered (1024 px by default), so it goes back up when you
-  choose a folder with larger images.
-- **Left / right end crops for both-end keypoints:** in a pose workspace, or
-  when importing the project's shared source images, **How to split** also
-  offers **Left / right ends**. Set a From x / To x range for left images and
-  one for right images; a range keeps the columns from From x up to, but not
-  including, To x (like `image[:, from:to]` in the earlier keypoint notebook).
-  Images whose file name contains "left" keep the left range, "right" images
-  keep the right range, and images naming neither side give one crop of each.
-  A name containing both words, or a range wider than an image it applies to,
-  stops the import with the file name and nothing is imported. The ranges
-  start at 0-512 and the last 512 px of the widest image (328-840 for 840 px
-  images) until you edit them, and the last ranges used are remembered in this
-  browser. Crops are imported unlabeled: label the cropped images afterwards.
-  Both crops of one image stay in the same training split. The option is not
-  shown in detection or classification workspaces.
+Preferences (projects folder, default import folder, language, appearance) are
+stored per Windows user in `%LOCALAPPDATA%\AIKENSA Trainer\settings.json`.
+
+### Source images and tiling
+
+The project's **source images** are the original images shared by its tasks,
+kept full size. Add them with **Add or view source images** on the project
+page. A task does not change them: it copies them when you add images to it.
+
+Each task's **Images** page has one **Add images** card with two choices:
+
+- **Images from:** **Project source images** (copies the project's source
+  images into this task) or **Another folder**.
+- **Prepare as:**
+  - **Full images** copies each image as it is.
+  - **Grid tiles** cuts each image into overlapping tiles of the width,
+    height and overlap you set, so small parts stay large enough for the
+    model. Tile width and height follow the largest image in the source: the
+    page shows that size and lowers any larger value to it (for example, a
+    1024 px height becomes 512 px for 3072 × 512 images). Each field
+    remembers the value you entered (1024 px by default), so it goes back up
+    for larger images.
+  - **Left and right ends** (keypoint tasks, and the project's source images)
+    keeps a From x / To x range for left images and one for right images. A
+    range keeps the columns from From x up to, but not including, To x (like
+    `image[:, from:to]`). Images whose file name contains "left" keep the left
+    range, "right" images keep the right range, and images naming neither side
+    give one crop of each. A name containing both words, or a range wider than
+    an image it applies to, stops the import and nothing is imported. The
+    ranges start at 0–512 and the last 512 px of the widest image until you
+    edit them, and the last ranges used are remembered.
+
+A new detection or keypoint task opens on its Images page with **Project source
+images** and **Full images** selected: choose the preparation, then **Add
+images**. So one project can hold, for example, a detection task on grid tiles
+and a keypoint task on end crops of the same originals. Tiles and crops from one
+original stay in the same training or validation split. Copies do not
+synchronize later edits, and existing annotation files are not copied.
+
+The Train page's **Advanced: tile only for this training run** is different: it
+tiles the labeled images when the dataset is built and leaves the task's images
+as they are.
+
+**Training on a prepared dataset** (formerly *Single AI training*): create a
+task of the right type, then on its Train page choose **Existing YOLO dataset**
+(or a prepared train/val folder for classification).
+
+The project's own images (**Project source images** in the task list) can still
+be labeled and trained for projects made before tasks existed; the header then
+shows a task type list for them. Existing folders are not migrated.
 
 ### Export annotation crops
 
@@ -111,35 +127,27 @@ reviewable crop batches.
 
 ### Delete a project
 
-The project explorer offers project deletion with confirmation. This removes
+Each project card on the Projects page has **Delete**, which asks for confirmation. This removes
 project contents, including its task data and outputs; back up anything needed
 first. Active work and project-marker checks guard deletion. Do not use deletion
 as a troubleshooting step for an ordinary startup or training error.
 
 ## One workflow for every task
 
-Follow the same five steps: **Training setup → Images → Annotate (Check classes
-for classification) → Train → Results**. Project and workspace selectors stay visible outside the
-annotation editor. Annotation uses a focused, viewport-sized workspace; **Back
-to images** restores project navigation.
-Opening or creating a project returns to Training setup. Training setup is
-laid out to fit one 1920×1080 screen without scrolling: once a project is open,
-the project chooser collapses to a **Current project** line with **Switch or
-create project** (which hides the task cards until you open a project or choose
-**Keep current project**), and the workflow and task cards sit side by side.
-Smaller windows still scroll. Switching task
-workspaces clears stale dataset, checkpoint and review selections. Existing
-folders are not migrated.
+Inside a task, follow the steps **Images → Annotate (Check classes for
+classification) → Train → Results**. The header and step bar stay visible on
+every page, including the annotation editor. Switching task clears stale
+dataset, checkpoint and review selections, and asks before discarding unsaved
+labels.
 
-1. **Project & task:** open/create a project and select or create a task workspace.
-   The project-level workspace remains available for existing data; its Task
-   selector chooses detection, pose or classification.
-2. **Images:** choose a source folder and select **Import images**. For detection
-   and pose, supported images are copied into `images`, preserving subfolders.
-   Existing annotation JSON is not copied, and conflicting names are refused.
-   Classification has its own Images page, described below. Originals stay
-   unchanged in both cases. **Open images /
-   continue review** resumes existing work.
+1. **Project page:** open a project from **Projects**, then open or create a task.
+2. **Images:** add images from the project's source images or another folder,
+   as full images, grid tiles or end crops (see
+   [Source images and tiling](#source-images-and-tiling)). Supported images are
+   copied into the task's `images` folder, preserving subfolders. Existing
+   annotation JSON is not copied, and conflicting names are refused.
+   Classification adds a class-folder import, described below. Originals stay
+   unchanged. **Continue to annotate** resumes existing work.
 3. **Annotate:** detection and pose use the annotation canvas; their
    main drawing tools match the task. The **Annotations** and **Assist** buttons
    switch the right-hand panel without moving the canvas. The drawing tools
@@ -306,7 +314,7 @@ In classification each image gets one class; there are no boxes or points to
 draw. If you already have one folder with OK images and one with NG images, the
 folders are the annotation:
 
-1. **Training setup:** create a task with the type **Whole-image classification**.
+1. **Project page → New task:** choose the type **Whole-image classification**.
    The project needs no source images for this.
 2. **Images → Images already sorted into folders:** choose the folder for OK and
    the folder for NG, then **Import**. Subfolders are included. Add more classes
@@ -389,9 +397,10 @@ Switch languages with one click on **日本語** / **EN**, and switch light/dark
 mode with one click on the sun/moon button beside them. The change applies at
 once on every page, including the labeling editor and Results, and is saved in
 the same per-user settings, so the app reopens in the same language and theme.
-The layout is designed for a 1920 × 1080 PC screen: pages use the width beside
-the sidebar (up to about 1600 px of content), and the labeling image list is
-wider so typical file names stay on one line. Smaller windows still work.
+The layout is designed for a 1920 × 1080 PC screen: pages use up to about
+1480 px of content (the annotation editor and Train use the full width), and the
+labeling image list is wider so typical file names stay on one line. Windows down
+to about 1280 px keep the same layout; smaller ones stack the columns.
 Runtime/library
 errors and training logs may remain in English.
 Read [DECISIONS.md](DECISIONS.md) for limitations before use.
@@ -466,8 +475,8 @@ With Node.js installed, run the dependency-free navigation tests:
 
 The canvas stays fixed while the image explorer and right-hand inspector scroll
 independently. Model actions remain at the bottom of the Assist panel. The editor
-hides the project sidebar and workflow steps to leave more room for images;
-**Back to images** and **Train** are always available in its top toolbar.
+keeps the header and a compact step bar, so **Images**, **Train** and the other
+steps are one click away; the rest of the window is the editor.
 Recent annotation labels are offered as input suggestions within the current
 workspace, and the selected drawing tool and model settings are retained between
 images. After prediction, Model setup collapses so suggestions are visible.

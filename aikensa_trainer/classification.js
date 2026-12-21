@@ -586,10 +586,6 @@ if (typeof document !== "undefined" && typeof IntersectionObserver !== "undefine
     look(result.conflicts ? "none" : "all");
     await navigateTo("review");
   });
-  $("classProjectImages").onclick = () => {
-    $("importSource").value = rootProject.replace(/[\\/]+$/, "") + "\\images";
-    $("importSource").onchange();
-  };
 
   function look(nextView) {
     view = nextView; batchFilter = ""; $("classSearch").value = "";

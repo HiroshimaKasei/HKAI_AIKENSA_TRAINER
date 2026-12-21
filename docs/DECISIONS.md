@@ -197,3 +197,27 @@ backend marker/active-work checks; it is destructive to project contents.
 
 For the inspected Git state, uncommitted UI work, verification results, and
 resumption checklist, see [HANDOFF.md](HANDOFF.md).
+
+## Layout without a sidebar; tiling per task (2026-12-21)
+
+The user found the earlier layout barely usable: a fixed project sidebar with two
+similar dropdowns (current task, task type), a first page asking Multi AI or
+Single AI training, and tiling hidden behind a checkbox that applied to the
+project's shared images, which new tasks then silently copied.
+
+- **Location in the header** (Projects › project › task) replaces the sidebar.
+  The task type dropdown appears only for the project's own images (projects
+  from before tasks), because a task's type is fixed when it is created.
+- **Projects page and project page** replace Training setup. Multi/Single is
+  gone: Single AI was only training on a prepared dataset, which the Train page
+  offers in any task.
+- **Tiling is chosen per task, when images are added** (Images → Add images →
+  Prepare as: Full images / Grid tiles / Left and right ends). Source images stay
+  full size. A new detection or keypoint task starts empty and opens on Images
+  with the source images preselected, instead of copying them at creation. This
+  costs one click but makes the preparation visible and lets tasks of one project
+  use different tiles.
+- Importing into the project's source images always copies plain images, even
+  if that scope was once set to classification, because tasks copy from them.
+- Storage, routes and labels are unchanged; existing projects open as before and
+  nothing is migrated.

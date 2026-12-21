@@ -10,7 +10,9 @@ function workspace(task = "detect") {
     return {id, value, dataset: {}, disabled: false, textContent: "", attributes: {},
       classList: {
         contains: name => classes.has(name),
-        toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); }
+        toggle(name, enabled) { if (enabled) classes.add(name); else classes.delete(name); },
+        add(name) { classes.add(name); }, remove(name) { classes.delete(name); },
+        [Symbol.iterator]() { return classes.values(); }
       },
       setAttribute(name, value) { this.attributes[name] = value; },
       removeAttribute(name) { delete this.attributes[name]; },
@@ -19,12 +21,14 @@ function workspace(task = "detect") {
   }
   const ids = ["trainTask", "cropInputOption", "classFolderOption", "detectionExport", "classificationPrepare", "task",
     "workflowPath", "workflowHint", "labelFolder", "trainSourceMode", "trainClasses",
-    "reviewStepLabel", "plainImportTitle", "plainImportHelp", "classProjectImages"];
+    "reviewStepLabel", "plainImportTitle", "plainImportHelp",
+    "ctxProjects", "ctxProject", "ctxSepProject", "ctxSepTask", "workflowSelect"];
   const elements = Object.fromEntries(ids.map(id => [id, element(id)]));
   elements.trainTask.value = task;
   elements.trainSourceMode.value = task === "classify" ? "reviewed" : "labeled";
-  const sections = ["dashboard", "images", "labeling", "classifyImages", "training", "results"].map(element);
-  const steps = ["dashboard", "images", "review", "training", "results"].map(id => {
+  const sections = ["home", "dashboard", "images", "labeling", "classifyImages", "training", "results", "settings"].map(element);
+  const stepBar = element("workflowSteps");
+  const steps = ["images", "review", "training", "results"].map(id => {
     const button = element(id); button.dataset.page = id; return button;
   });
   const tools = Object.fromEntries(["select", "rectangle", "point", "line", "linestrip"].map(id => [id, element(id)]));
@@ -32,7 +36,7 @@ function workspace(task = "detect") {
   let dirty = false, canLeave = true, autoSaves = false;
   const context = {
     text: {en: {}, ja: {}}, $: id => elements[id], t: key => key,
-    project: "C:\\project\\workflows\\task", scopeReady: true, scopeBusy: false, currentWorkflow: {task},
+    project: "C:\\project\\workflows\\task", rootProject: "C:\\project", scopeReady: true, scopeBusy: false, currentWorkflow: {task},
     requireProject() { if (!context.scopeReady) throw Error("needProject"); },
     updateTask() {}, translate() {},
     scanLabels: async () => { calls.scan++; },
@@ -45,9 +49,13 @@ function workspace(task = "detect") {
         if (selector === "#projectList button") return [];
         throw Error(`Unexpected selector: ${selector}`);
       },
-      querySelector(selector) { return tools[selector.match(/data-tool="([^"]+)"/)[1]]; }
+      querySelector(selector) {
+        if (selector === ".workflow-steps") return stepBar;
+        return tools[selector.match(/data-tool="([^"]+)"/)[1]];
+      }
     },
     window: {
+      scrollTo() {},
       labelEditor: {
         hasUnsaved: () => dirty, canLeave: () => canLeave,
         async flushAutoSave() { calls.flush++; if (autoSaves) dirty = false; return autoSaves; },
@@ -59,7 +67,7 @@ function workspace(task = "detect") {
     }
   };
   vm.runInNewContext(readFileSync(join(__dirname, "..", "workflow.js"), "utf8"), context);
-  return {context, elements, sections, steps, calls, tools, ui: context.window.workflowUI,
+  return {context, elements, sections, steps, stepBar, calls, tools, ui: context.window.workflowUI,
     unsaved(allowLeave, autoSave = false) { dirty = true; canLeave = allowLeave; autoSaves = autoSave; }};
 }
 
@@ -85,7 +93,6 @@ test("classification training shows current class counts; other tasks keep their
   await detect.ui.navigate("review");
   assert.equal(detect.elements.reviewStepLabel.textContent, "stepReview");
   assert.equal(detect.elements.workflowHint.textContent, "hintReview");
-  assert.equal(detect.elements.classProjectImages.classList.contains("hidden"), true);
 });
 
 test("detection review opens workspace images and training discovers saved classes", async () => {
@@ -156,4 +163,34 @@ test("an unreadable initial image leaves the explorer accessible for recovery", 
   assert.equal(state.sections.find(section => section.id === "labeling").classList.contains("hidden"), false);
   await state.ui.navigate("images");
   assert.equal(state.context.document.body.classList.contains("annotating"), false);
+});
+
+test("projects, the project page and settings have no step bar; task pages do", async () => {
+  const state = workspace();
+  for (const [page, bar] of [["home", false], ["dashboard", false], ["settings", false], ["images", true], ["results", true]]) {
+    await state.ui.navigate(page);
+    assert.equal(state.stepBar.classList.contains("hidden"), !bar, page);
+    assert.equal(state.context.document.body.classList.contains(`page-${page}`), true);
+  }
+  // Settings and the projects list stay reachable without an open project.
+  state.context.scopeReady = false;
+  assert.equal(await state.ui.navigate("home"), true);
+  assert.equal(await state.ui.navigate("settings"), true);
+  await assert.rejects(state.ui.navigate("dashboard"), /needProject/);
+});
+
+test("the header names the project and offers the task type only for the project's own images", async () => {
+  const state = workspace();
+  await state.ui.navigate("dashboard");
+  assert.equal(state.elements.ctxProject.textContent, "project");
+  assert.equal(state.elements.ctxProject.classList.contains("active"), true);
+  assert.equal(state.elements.workflowSelect.classList.contains("hidden"), false);
+  assert.equal(state.elements.trainTask.classList.contains("hidden"), true);
+  state.context.currentWorkflow = null;
+  await state.ui.navigate("images");
+  assert.equal(state.elements.trainTask.classList.contains("hidden"), false);
+  state.context.scopeReady = false;
+  await state.ui.navigate("home");
+  assert.equal(state.elements.ctxProject.classList.contains("hidden"), true);
+  assert.equal(state.elements.ctxProjects.classList.contains("active"), true);
 });
