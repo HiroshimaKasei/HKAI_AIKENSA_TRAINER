@@ -335,6 +335,12 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     } finally { view.liveBusy = false; }
   }
 
+  // A retrained model: whether it has the classes of the model it is meant to replace.
+  function classLine(run) {
+    const outcome = window.retrainForm ? window.retrainForm.outcome(run) : null;
+    return outcome ? el("p", {class: "small " + (outcome.ok ? "success" : "warning"), text: outcome.text}) : null;
+  }
+
   function liveLine(run, history) {
     if (L.isLive(run.status)) {
       const step = L.progress(history, run.epochs);
@@ -379,10 +385,11 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
             epochs: run.epochs ?? "—", device: run.device === "0" ? t("deviceGpu") : run.device === "cpu" ? t("deviceCpu") : (run.device || "—")})}),
           window.augmentationForm && window.augmentationForm.describeRun(run)
             ? el("p", {class: "small run-augmentation", text: t("augRunLabel").replace("{value}", window.augmentationForm.describeRun(run))}) : null,
-          liveLine(run, history)),
+          classLine(run), liveLine(run, history)),
         el("div", {class: "run-detail-actions"},
           run.best ? el("button", {class: "btn", type: "button", text: t("useWeightsDetail"), title: run.best, onclick: () => {
             for (const id of ["trainModel", "cropModel", "autoModel"]) $(id).value = run.best;
+            if (window.retrainForm) window.retrainForm.off();
             toast(`${t("useWeightsDone")}\n${run.best}`);
           }}) : null,
           run.best ? el("button", {class: "btn", type: "button", text: t("exportOpen"), "aria-expanded": String(view.exportOpen),

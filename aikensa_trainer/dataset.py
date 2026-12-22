@@ -3,6 +3,7 @@
 import json
 import math
 import random
+from collections import Counter
 from pathlib import Path
 
 from PIL import Image, ImageOps
@@ -25,7 +26,7 @@ def _box(points, width, height, padding):
     return x1, y1, x2, y2
 
 
-def _load_pair(path, task, classes, keypoints, box_padding=DEFAULT_BOX_PADDING):
+def _load_pair(path, task, classes, keypoints, box_padding=DEFAULT_BOX_PADDING, rename=None):
     data = json.loads(path.read_text(encoding="utf-8"))
     candidates = [p for p in path.parent.iterdir()
                   if p.is_file() and p.stem == path.stem
@@ -43,6 +44,7 @@ def _load_pair(path, task, classes, keypoints, box_padding=DEFAULT_BOX_PADDING):
     groups = {}
     for shape in data.get("shapes", []):
         label = shape.get("label")
+        label = (rename or {}).get(label, label)
         if label not in classes:
             raise ValueError(f"{path}: unknown class {label!r}")
         raw_points = shape.get("points", [])
@@ -171,7 +173,7 @@ def overlapping_pairs(shapes, minimum=0.5):
 
 def label_summary(source, excluded_dir=None):
     paths = annotation_paths(source, excluded_dir)
-    labels, unchecked, overlapping = set(), 0, 0
+    labels, unchecked, overlapping = Counter(), 0, 0
     for path in paths:
         data = json.loads(path.read_text(encoding="utf-8-sig"))
         if not isinstance(data, dict) or not isinstance(data.get("shapes"), list):
@@ -183,13 +185,14 @@ def label_summary(source, excluded_dir=None):
                 raise ValueError(f"{path}: every annotation needs a label")
             if "," in shape["label"]:
                 raise ValueError(f"{path}: commas are not supported in class names")
-            labels.add(shape["label"])
-    return {"images": len(paths), "classes": sorted(labels), "unchecked": unchecked, "overlapping": overlapping}
+            labels[shape["label"]] += 1
+    return {"images": len(paths), "classes": sorted(labels), "labels": dict(labels),
+            "unchecked": unchecked, "overlapping": overlapping}
 
 
 def export_labelme(source, destination, task, classes, keypoints=1,
                    validation_fraction=0.1, seed=42, tile_size=None, overlap=0.2,
-                   test_fraction=0.0, excluded_dir=None, box_padding=DEFAULT_BOX_PADDING):
+                   test_fraction=0.0, excluded_dir=None, box_padding=DEFAULT_BOX_PADDING, rename=None):
     """Write a new YOLO dataset, splitting source images before tiling."""
     source, destination = Path(source).resolve(), Path(destination).resolve()
     if not source.is_dir():
@@ -220,7 +223,7 @@ def export_labelme(source, destination, task, classes, keypoints=1,
     minimum_sources = 3 if test_fraction else 2
     if len(paths) < minimum_sources:
         raise ValueError("At least two labeled source images are needed, or three when using a test split")
-    pairs = [_load_pair(path, task, classes, keypoints, box_padding) for path in paths]
+    pairs = [_load_pair(path, task, classes, keypoints, box_padding, rename) for path in paths]
     by_source, manifests = {}, {}
     for index, (image, _, _, _) in enumerate(pairs):
         by_source.setdefault(original_image(image, manifests), []).append(index)
@@ -286,7 +289,7 @@ def export_labelme(source, destination, task, classes, keypoints=1,
         config["flip_idx"] = list(range(keypoints))
     # JSON is a subset of YAML and avoids a second serialization dependency.
     (destination / "dataset.yaml").write_text(json.dumps(config, indent=2), encoding="utf-8")
-    manifest = {"source": str(source), "task": task, "classes": classes,
+    manifest = {"source": str(source), "task": task, "classes": classes, **({"renamed": rename} if rename else {}),
                 "keypoints": keypoints if task == "pose" else None,
                 "seed": seed, "validation_fraction": validation_fraction, "test_fraction": test_fraction,
                 "tile_size": tile_size, "overlap": overlap, "counts": counts,

@@ -160,6 +160,9 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
   const basename = value => String(value || "").split(/[\\/]/).filter(Boolean).pop() || "";
   const task = () => $("trainTask").value;
   const mode = () => $("trainSourceMode").value;
+  const retrain = () => window.retrainForm && window.retrainForm.active() ? window.retrainForm : null;
+  // Labels of the chosen folder, once they have been counted.
+  const scanned = () => mode() === "labeled" && labelScanResult && scannedFolder === $("trainSource").value ? labelScanResult : null;
 
   // Radio cards mirror a hidden select, so existing code that sets select.value keeps working.
   function choices(container, select, describe, pick) {
@@ -249,7 +252,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
 
   function summary() {
     const data = dataState(), hardware = hardwareState();
-    return [t(task()), data.short || data.value, basename($("trainModel").value),
+    return [t(task()), data.short || data.value, retrain() ? `${basename(retrain().model())} (${t("retrainShort")})` : basename($("trainModel").value),
       `${$("epochs").value} ${t("epochs")}`, `${t("imageSize")} ${$("imgsz").value}`,
       task() === "pose" && mode() === "labeled" ? fill(t("boxMarginShort"), {value: $("trainBoxPadding").value}) : "",
       hardware.short,
@@ -304,8 +307,9 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
       document.querySelectorAll("#training [data-epochs]").forEach(chip => chip.setAttribute("aria-pressed", String(chip.dataset.i === activePreset)));
 
       // Summary and blockers.
-      const blocked = logic.blockers({scopeReady, mode: current, split, labels: data.labels, classProblems: data.classProblems, dataset: $("trainDataset").value,
-        device: $("device").value, gpu}).map(t);
+      if (window.retrainForm) window.retrainForm.render();
+      const blocked = [...logic.blockers({scopeReady, mode: current, split, labels: data.labels, classProblems: data.classProblems, dataset: $("trainDataset").value,
+        device: $("device").value, gpu}), ...(scopeReady && retrain() ? retrain().blockers() : [])].map(t);
       $("trainSummary").textContent = summary();
       $("trainBlocker").textContent = blocked.join(" ");
       $("trainBlocker").classList.toggle("hidden", !blocked.length);
@@ -343,7 +347,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
   $("trainGpuRefresh").onclick = () => perform(refreshGpu);
 
   window.trainingForm = {
-    render, summary,
+    render, summary, scanned,
     // Image counts per class for the Assigned images source; refreshed whenever the Train page opens.
     async loadClasses() {
       const requested = project;

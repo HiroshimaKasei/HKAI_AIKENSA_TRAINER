@@ -83,6 +83,23 @@ def classification_trainer(effects=(), whole_image=False):
     return Trainer
 
 
+def model_classes(model):
+    from aikensa_trainer.model_info import class_list
+
+    return class_list(model.names)
+
+
+def check_classes(retrain, best):
+    """Read the finished model again and keep its class list for the comparison on the page."""
+    from ultralytics import YOLO
+
+    try:
+        retrain["result"] = model_classes(YOLO(str(best)))
+    except Exception as exc:  # the training itself is finished and usable
+        retrain["check_error"] = f"{type(exc).__name__}: {exc}"
+        traceback.print_exc()
+
+
 class LiveProgress:
     """Writes progress.json about once a second, so the page can show epochs, batches and losses while training.
 
@@ -148,6 +165,15 @@ def main(run_dir):
     path = directory / "job.json"
     job = json.loads(path.read_text(encoding="utf-8"))
     try:
+        if job.get("retrain"):
+            # Before the dataset is written: its class order is only right for the model it was planned with.
+            job["status"] = "preparing"
+            write_job(path, job)
+            local_yolo_settings(directory)
+            from ultralytics import YOLO
+
+            if model_classes(YOLO(job["model"])) != job["retrain"]["names"]:
+                raise ValueError("The model to retrain has other classes than when it was chosen. Choose it again")
         if "labeled" in job:
             from aikensa_trainer.dataset import DEFAULT_BOX_PADDING, export_labelme
 
@@ -159,7 +185,8 @@ def main(run_dir):
                 classes=settings["classes"], keypoints=settings["keypoints"],
                 validation_fraction=settings["validation_fraction"], test_fraction=settings["test_fraction"],
                 tile_size=settings["tile_size"], overlap=settings["overlap"], excluded_dir=settings["excluded_dir"],
-                box_padding=settings.get("box_padding", DEFAULT_BOX_PADDING))
+                box_padding=settings.get("box_padding", DEFAULT_BOX_PADDING),
+                rename=settings.get("rename"))
             write_job(path, job)
         elif "class_folders" in job:
             from aikensa_trainer.classification import prepare_folder_dataset
@@ -189,6 +216,8 @@ def main(run_dir):
         model.train(data=job["dataset"], epochs=job["epochs"], imgsz=job["imgsz"],
                     batch=job["batch"], device=job["device"], project=str(directory),
                     name="output", exist_ok=False, workers=job.get("workers", 0), plots=True, **extra)
+        if job.get("retrain"):
+            check_classes(job["retrain"], directory / "output" / "weights" / "best.pt")
         job["status"] = "completed"
     except Exception as exc:
         job["status"] = "failed"

@@ -73,7 +73,8 @@ if (typeof document !== "undefined") (() => {
     box.classList.toggle("hidden", !run);
     if (!run) return;
     const active = L.ACTIVE.includes(run.status), p = run.progress || {}, values = L.bars(run);
-    box.classList.toggle("bad", run.status === "failed");
+    const outcome = window.retrainForm ? window.retrainForm.outcome(run) : null;
+    box.classList.toggle("bad", run.status === "failed" || !!outcome && !outcome.ok);
     $("trainLiveTitle").textContent = t(active ? "liveTitle" : run.status === "completed" ? "liveDone" : run.status === "stopped" ? "liveStopped" : "liveFailed");
     $("trainLiveRun").textContent = `${String(run.model || "").split(/[\\/]/).pop()} · ${run.experiment || "Default"}`;
     $("trainLiveBars").classList.toggle("hidden", !active);
@@ -90,6 +91,7 @@ if (typeof document !== "undefined") (() => {
     if (losses.length) lines.push(`${t("liveLoss")}: ${losses.join(" · ")}`);
     if (score) lines.push(`${score.name}: ${score.value.toFixed(3)}`);
     if (!active && run.error) lines.push(run.error);
+    if (outcome) lines.push(outcome.text);
     $("trainLiveDetail").textContent = lines.join("\n");
     $("trainLiveStop").classList.toggle("hidden", !active);
   }

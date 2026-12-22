@@ -202,6 +202,12 @@ The user asked for Assist to work on all images of the project at once, with the
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
 
+## Session 2026-12-22 (later): retraining with the classes of an existing model
+
+Passed on by the AIKENSA session and approved by the user. See DECISIONS.md and the user guide. `label_summary` also returns `labels` (annotations per label); `export_labelme` accepts `rename`.
+
+Verification: Python 153 passed; Node 82 passed. Browser check on the RTX 5060: a small detector with WHITECLIP, BROWNCLIP, HOLE was retrained on a task labeled CLIPWHITE and CLIPBROWN. The new best.pt has the same three classes, 708 of 708 weight items were transferred, the exported labels have ids 0 and 1, and the task's labels are unchanged. Also seen: a new class at the end, going back to a new model, a model of another type refused, classification without the choice, Japanese. Not tried: keypoint retraining, the user's 828XXW0X0P model, whether accuracy is kept, Ubuntu.
+
 ## Session 2026-12-22 (later): workers setting, live training progress
 
 The user asked why training used 0 workers and wanted the number on the Settings page, and live progress on the Train page like YOLO's progress bar.

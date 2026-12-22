@@ -12,7 +12,8 @@ from PIL import Image
 
 from aikensa_trainer.run_results import run_histories
 from aikensa_trainer.training import (create_experiment, experiment_name, experiments, import_run, move_run, runs,
-                                      run_progress, start_training)
+                                      model_info, run_progress, start_training)
+from aikensa_trainer.model_info import class_list
 from aikensa_trainer.worker import LiveProgress, main as run_worker
 
 
@@ -102,6 +103,88 @@ class TrainingTests(unittest.TestCase):
                 patch.dict(os.environ), patch("traceback.print_exc"):
             run_worker(directory)
         return directory, json.loads((directory / "job.json").read_text())
+
+    def retraining(self):
+        """Labels of two kinds, one spelled differently, and an old model with a class nobody labeled."""
+        for i in range(4):
+            Image.new("RGB", (100, 80)).save(self.root / f"{i}.png")
+            (self.root / f"{i}.json").write_text(json.dumps({"imageWidth": 100, "imageHeight": 80, "shapes": [
+                {"label": label, "shape_type": "rectangle", "points": [[10 + 20 * n, 10], [20 + 20 * n, 20]]}
+                for n, label in enumerate(("BROWNCLIP", "CLIPWHITE", "GREENCLIP"))]}))
+        model = self.root / "old.pt"
+        model.write_bytes(b"weights")
+        return {"project": str(self.root), "task": "detect", "model": str(model), "epochs": 1, "imgsz": 64, "batch": 1,
+                "device": "cpu", "labeled": {"source": str(self.root), "classes": "ignored", "keypoints": 1,
+                                             "train_percent": 50, "val_percent": 50, "test_percent": 0, "tile_size": "", "overlap": .2},
+                "retrain": {"names": ["WHITECLIP", "BROWNCLIP", "HOLE"], "added": ["GREENCLIP"], "rename": {"CLIPWHITE": "WHITECLIP"}}}
+
+    def retrain(self, data, old, new):
+        with patch("aikensa_trainer.training.gpu_status", return_value={"available": False}), \
+                patch("aikensa_trainer.training.subprocess.Popen", return_value=Mock(pid=1)), \
+                patch("aikensa_trainer.processes.watch_job"):
+            folder = self.root / ".aikensa" / "runs" / start_training(data)["id"]
+
+        def open_model(path, task=None):
+            names = new if Path(path).name == "best.pt" else old
+            if isinstance(names, Exception):
+                raise names
+            return Mock(task="detect", names=dict(enumerate(names)))
+
+        with patch.dict(sys.modules, {"ultralytics": types.SimpleNamespace(YOLO=open_model)}), \
+                patch.dict(os.environ), patch("traceback.print_exc"):
+            run_worker(folder)
+        return folder, json.loads((folder / "job.json").read_text())
+
+    def test_retraining_keeps_the_old_classes_and_adds_new_ones_at_the_end(self):
+        data = self.retraining()
+        classes = ["WHITECLIP", "BROWNCLIP", "HOLE", "GREENCLIP"]
+        folder, job = self.retrain(data, classes[:3], classes)
+        self.assertEqual(job["status"], "completed", job.get("error"))
+        self.assertEqual(job["retrain"]["result"], classes)
+        dataset = json.loads((folder / "dataset" / "dataset.yaml").read_text())
+        self.assertEqual(list(dataset["names"].values()), classes)
+        rows = next((folder / "dataset" / "labels" / "train").iterdir()).read_text().splitlines()
+        self.assertEqual([row.split()[0] for row in rows], ["1", "0", "3"])
+        # The labels of the task still have the name the person gave them.
+        self.assertIn("CLIPWHITE", (self.root / "0.json").read_text())
+        shown = run_progress(str(self.root), job["id"])["run"]
+        self.assertEqual(shown["retrain"]["result"], classes)
+
+    def test_retraining_reports_other_classes_and_refuses_a_changed_model(self):
+        data = self.retraining()
+        old = data["retrain"]["names"]
+        self.assertEqual(self.retrain(data, old, ["BROWNCLIP"])[1]["retrain"]["result"], ["BROWNCLIP"])
+        unread = self.retrain(data, old, OSError("locked"))[1]
+        self.assertEqual((unread["status"], unread["retrain"]["check_error"]), ("completed", "OSError: locked"))
+        folder, changed = self.retrain(data, [*old[::-1]], old)
+        self.assertEqual(changed["status"], "failed")
+        self.assertIn("Choose it again", changed["error"])
+        self.assertFalse((folder / "dataset").exists())
+
+    def test_retraining_settings_are_validated_before_a_run_exists(self):
+        data = self.retraining()
+        good = data["retrain"]
+        for change, message in ((["A"], "Invalid"), ({**good, "names": []}, "unique"), ({**good, "names": ["A", "A"]}, "unique"),
+                                ({**good, "added": ["HOLE"]}, "unique"), ({**good, "rename": {"X": "GREENCLIP"}}, "matched"),
+                                ({**good, "rename": {"HOLE": "WHITECLIP"}}, "matched")):
+            with self.assertRaisesRegex(ValueError, message):
+                start_training({**data, "retrain": change})
+        with self.assertRaisesRegex(ValueError, "existing .pt"):
+            start_training({**data, "model": "yolo-not-here.pt"})
+        self.assertFalse((self.root / ".aikensa" / "runs").exists())
+
+    def test_model_classes_are_read_in_id_order(self):
+        self.assertEqual(class_list({1: "B", 0: "A"}), ["A", "B"])
+        for names in ({}, {0: "A", 2: "B"}, {1: "A"}, ["A"], None):
+            with self.assertRaisesRegex(ValueError, "class list"):
+                class_list(names)
+        broken = self.root / "broken.pt"
+        broken.write_bytes(b"not a model")
+        with self.assertRaisesRegex(ValueError, "could not be read"):
+            model_info(str(broken))
+        for path in ("", None, str(self.root / "missing.pt"), str(self.root)):
+            with self.assertRaisesRegex(ValueError, "existing .pt"):
+                model_info(path)
 
     def test_memory_failure_with_workers_points_to_the_setting(self):
         def fail(_):

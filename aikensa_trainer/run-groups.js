@@ -333,6 +333,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     const cell = el("td", {class: "run-actions"});
     if (run.best) cell.append(el("button", {class: "btn", type: "button", text: t("use"), title: run.best, onclick: () => {
       for (const id of ["trainModel", "cropModel", "autoModel"]) $(id).value = run.best;
+      if (window.retrainForm) window.retrainForm.off();
       toast(`${t("useWeightsDone")}\n${run.best}`);
     }}));
     cell.append(el("button", {class: "btn", type: "button", text: t("log"), onclick: () => {

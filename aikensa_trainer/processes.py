@@ -134,6 +134,13 @@ def _kill_tree(process):
     process.wait(timeout=10)
 
 
+def end_process(process):
+    """End a helper process that belongs to no job."""
+    with _lock:
+        if process.poll() is None:
+            _kill_tree(process)
+
+
 def stop_job(path):
     """End one job's worker at the user's request and return the job's final status.
 

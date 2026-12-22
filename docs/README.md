@@ -160,6 +160,29 @@ The project's own images (**Project source images** in the task list) can still
 be labeled and trained for projects made before tasks existed; the header then
 shows a task type list for them. Existing folders are not migrated.
 
+### Retrain an existing model
+
+To replace a model that is in use, its class names and ids must stay the same. A
+new training numbers the classes alphabetically from the labels and leaves out
+classes without labels. Retraining keeps the old list instead (detection and
+keypoint tasks):
+
+1. On the Train page, use **Labeled image folder** as training data. In step 2
+   choose **Start from: Retrain an existing model**, then the `.pt` file. Its
+   task, classes, image size and keypoints are read and used.
+2. Labels the old model does not know are listed. Choose for each one **Same as
+   …** (for example CLIPWHITE is WHITECLIP; similar names are suggested) or **New
+   class**. Your saved labels are not changed, only the copy for this training.
+3. Check **Classes of the new model**: old classes keep their ids, new ones
+   follow. Classes without labels are marked. They stay in the list, but the
+   model will probably forget how to find them, so add the images and labels
+   they were trained on.
+4. Start the training. Afterwards the saved model is read again, and the Train
+   page and Results say whether the classes are the same as before. Do not
+   replace the old model if they report a difference.
+
+Use model files from sources you trust: opening one can run code stored in it.
+
 ### Move a dataset to another machine
 
 Label on one machine and train on another, Windows or Ubuntu:

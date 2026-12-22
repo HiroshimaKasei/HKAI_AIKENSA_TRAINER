@@ -728,3 +728,17 @@ body.page-settings header #openSettings { border-color: var(--blue); background:
 .train-live progress.thin { height: 7px; }
 #trainLiveDetail { margin-top: 10px; white-space: pre-line; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .train-live .toolbar { margin-top: 12px; }
+/* Retraining: classes of the new model beside those of the old one. */
+#retrainPlan h3 { margin: 18px 0 6px; }
+.retrain-table { width: auto; min-width: min(560px, 100%); border-collapse: collapse; }
+.retrain-table th, .retrain-table td { padding: 6px 14px 6px 0; text-align: left; border-bottom: 1px solid var(--border); font-size: 13px; }
+.retrain-table th { color: var(--muted); font-size: 11px; font-weight: 600; }
+.retrain-table td:nth-child(2) { font-weight: 600; overflow-wrap: anywhere; }
+.retrain-table td:first-child, .retrain-table td:last-child { font-variant-numeric: tabular-nums; }
+.retrain-table tr.missing td { color: var(--warn); }
+.retrain-table tr.added td { color: var(--blue); }
+.retrain-unknown { margin-top: 14px; padding: 12px 16px; border: 1px solid var(--blue); border-radius: 9px; background: var(--bg); }
+.retrain-unknown h3 { margin-top: 0 !important; }
+.retrain-unknown label { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 12px; align-items: center; margin: 8px 0 0; }
+.retrain-unknown label strong { overflow-wrap: anywhere; }
+.retrain-unknown label.pending select { border-color: var(--warn); }

@@ -234,3 +234,13 @@ project's shared images, which new tasks then silently copied.
 - Training used `workers=0` since the first version, without a recorded reason; it is a common precaution on Windows, where every worker is a full process. It is now a per-PC setting, because the best number depends on the machine. **Default 2:** measured on this PC (RTX 5060, 16 threads, 32 GB; yolo26n, 640 px, 120 generated 1680×932 PNG images), it nearly halved the epoch time at batch 2 (12.7 → 7.0 s) and batch 8 (5.7 → 3.1 s). 4 and 8 workers were not faster than 2 at either batch size and used more memory (up to 10.9 GB instead of 6.4). Workers start with the training, so very short trainings gain little.
 - A failure that looks like exhausted memory with workers names the setting; the training is not restarted with other settings by itself.
 - After **Start training** the Train page stays open, because the live progress is there. It used to switch to Results.
+
+## Retraining keeps the class list of the old model (2026-12-22)
+
+Requested by the user through the AIKENSA session, after a retrained detector came back with its classes in another order and without HOLE. AIKENSA checks parts by class name and, in older versions, by id.
+
+- The class list is always the old model's, followed by new classes. It is written into the dataset, because Ultralytics takes names and order from there, not from the starting weights.
+- **Unknown labels need a decision.** Similar names are only suggested: training on a wrong guess would be worse than one more click. Matches change the exported copy, never the saved labels.
+- **Classes without labels are kept with a warning,** not dropped. That keeps names and ids, not the ability to find them; only their images do that.
+- The training refuses to start if the model file has other classes than when it was chosen, and the finished model is read again and compared.
+- Not covered: classification (classes come from folders) and prepared YOLO datasets (their labels are already numbered).

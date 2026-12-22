@@ -55,6 +55,47 @@ def _classification_augmentation(data):
             "hsv_h": 0, "hsv_s": values["color"], "hsv_v": values["color"]}
 
 
+def model_info(path):
+    """Task, classes, image size and keypoints of a checkpoint, read in a process of its own."""
+    file = Path(path).expanduser().resolve() if isinstance(path, str) and path.strip() else None
+    if file is None or not file.is_file() or file.suffix.lower() != ".pt":
+        raise ValueError("Choose an existing .pt model file")
+    with processes.start_process([sys.executable, "-m", "aikensa_trainer.model_info", str(file)],
+                                 cwd=str(Path(__file__).resolve().parent.parent), stdout=subprocess.PIPE,
+                                 stderr=subprocess.DEVNULL, text=True, encoding="utf-8", errors="replace",
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)) as reader:
+        try:
+            output, _ = reader.communicate(timeout=180)
+        except subprocess.TimeoutExpired:
+            processes.end_process(reader)
+            raise ValueError("The model could not be read in time") from None
+    try:
+        answer = json.loads(output.strip().splitlines()[-1])
+    except (IndexError, ValueError):
+        raise ValueError("The model could not be read. It may be damaged or not a YOLO model") from None
+    if "error" in answer:
+        raise ValueError(f"The model could not be read: {answer['error']}")
+    return {"path": str(file), **answer}
+
+
+def retrain_settings(data, task, labeled, model):
+    """Classes of a retraining: the old model's in their order, then the new ones, and labels meant as an old class."""
+    if task not in {"detect", "pose"} or labeled is None:
+        raise ValueError("Retraining with fixed classes needs a labeled image folder in a detection or keypoint task")
+    if not Path(model).is_file():
+        raise ValueError("Choose the existing .pt model to retrain")
+    if not isinstance(data, dict):
+        raise ValueError("Invalid retraining settings")
+    names, added, rename = data.get("names"), data.get("added", []), data.get("rename", {})
+    if (not isinstance(names, list) or not names or not isinstance(added, list) or not isinstance(rename, dict) or
+            any(not isinstance(name, str) or not name.strip() for name in [*names, *added]) or
+            len({*names, *added}) != len(names) + len(added)):
+        raise ValueError("Classes must be unique non-empty names")
+    if any(label in names or label in added or target not in names for label, target in rename.items()):
+        raise ValueError("A label can only be matched to a class of the old model")
+    return {"names": names, "added": added, "rename": rename}
+
+
 def start_training(data):
     root = project_root(data["project"])
     task = data["task"]
@@ -136,6 +177,10 @@ def start_training(data):
         raise ValueError("Choose a local .pt file or an Ultralytics pretrained .pt model name")
     if Path(model).is_file():
         model = str(Path(model).resolve())
+    retrain = data.get("retrain")
+    if retrain is not None:
+        retrain = retrain_settings(retrain, task, labeled, model)
+        labeled.update(classes=[*retrain["names"], *retrain["added"]], rename=retrain["rename"])
     epochs, imgsz, batch = int(data["epochs"]), int(data["imgsz"]), int(data["batch"])
     if not 1 <= epochs <= 10000 or not 32 <= imgsz <= 4096 or not 1 <= batch <= 128:
         raise ValueError("Invalid epochs, image size, or batch size")
@@ -159,6 +204,8 @@ def start_training(data):
            "experiment": experiment}
     if labeled is not None:
         job["labeled"] = labeled
+    if retrain is not None:
+        job["retrain"] = retrain
     if class_folders is not None:
         job["class_folders"] = class_folders
     if augmentation is not None:
@@ -231,7 +278,7 @@ def run_progress(project, run=None):
         active = job.get("status") in ACTIVE_STATUSES
         if not active and (shown is not None or path.parent.name != run):
             continue
-        shown = {key: job.get(key) for key in ("id", "status", "error", "model", "experiment", "epochs")}
+        shown = {key: job.get(key) for key in ("id", "status", "error", "model", "experiment", "epochs", "retrain")}
         try:
             shown["progress"] = json.loads((path.parent / "progress.json").read_text(encoding="utf-8"))
         except (OSError, ValueError):

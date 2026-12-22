@@ -310,10 +310,14 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 </div>
 <div class="card train-step" role="group" aria-labelledby="trainStepModelTitle"><h2 class="train-step-title"><span class="train-step-number" aria-hidden="true">2</span><span id="trainStepModelTitle" data-i="trainStepModel">Model</span></h2>
 <p class="small train-step-help" data-i="trainStepModelHelp">Smaller models train faster and use less VRAM. Larger models can be more accurate.</p>
-<div class="model-version"><label for="modelVersion" data-i="modelVersion">YOLO version</label><select id="modelVersion"><option value="yolov8">YOLOv8</option><option value="yolo11">YOLO11</option><option value="yolo26" selected>YOLO26</option></select></div>
+<div id="trainStartRow"><p class="choice-caption" data-i="startFrom">Start from</p><div class="segmented" role="radiogroup" data-ui-aria="startFrom"><label><input type="radio" name="trainStart" id="trainStartNew" checked><span data-i="startNew">New model</span></label><label><input type="radio" name="trainStart" id="trainStartRetrain"><span data-i="startRetrain">Retrain an existing model</span></label></div></div>
+<div id="retrainFields" class="hidden"><p class="small muted" data-i="retrainHelp"></p><label for="retrainModel" data-i="retrainModel">Existing model (.pt)</label><div class="row"><div><input id="retrainModel"></div><button type="button" class="btn browse" data-target="retrainModel" data-kind="file" data-i="browse">Browse…</button></div><p id="retrainStatus" class="small" role="status"></p>
+<div id="retrainPlan" class="hidden"><div id="retrainUnknown" class="retrain-unknown hidden"><h3 data-i="retrainUnknown"></h3><p class="small muted" data-i="retrainUnknownHelp"></p><div id="retrainUnknownRows"></div></div>
+<h3 data-i="retrainClasses"></h3><table id="retrainTable" class="retrain-table"></table><p id="retrainMissing" class="small warning"></p></div></div>
+<div id="newModelFields"><div class="model-version"><label for="modelVersion" data-i="modelVersion">YOLO version</label><select id="modelVersion"><option value="yolov8">YOLOv8</option><option value="yolo11">YOLO11</option><option value="yolo26" selected>YOLO26</option></select></div>
 <select id="modelSize" class="visually-hidden" tabindex="-1" aria-hidden="true"><option value="n">n · Nano</option><option value="s">s · Small</option><option value="m">m · Medium</option><option value="l">l · Large</option><option value="x">x · Extra large</option></select>
 <p class="choice-caption" data-i="modelSize">YOLO model size</p><div id="modelSizeChoices" class="choice-cards size-cards" role="radiogroup" data-ui-aria="modelSize"></div>
-<label for="trainModel" data-i="modelStartWeights">Starting weights</label><div class="row"><div><input id="trainModel" value="yolo26n.pt" required></div><button type="button" class="btn browse" data-target="trainModel" data-kind="file" data-i="browse">Browse…</button></div><p class="small" data-i="weightsHelp">Pretrained names download weights if needed. Use trusted checkpoint files only.</p>
+<label for="trainModel" data-i="modelStartWeights">Starting weights</label><div class="row"><div><input id="trainModel" value="yolo26n.pt" required></div><button type="button" class="btn browse" data-target="trainModel" data-kind="file" data-i="browse">Browse…</button></div><p class="small" data-i="weightsHelp">Pretrained names download weights if needed. Use trusted checkpoint files only.</p></div>
 </div>
 <div class="card train-step" role="group" aria-labelledby="trainStepRunTitle"><h2 class="train-step-title"><span class="train-step-number" aria-hidden="true">3</span><span id="trainStepRunTitle" data-i="trainStepRun">Training settings</span></h2>
 <div class="split-head"><p class="choice-caption" data-i="trainPreset">Training length</p><div class="chip-group" role="group" data-ui-aria="trainPreset"><button type="button" class="chip" data-epochs="10" data-i="presetQuick">Quick check</button><button type="button" class="chip" data-epochs="50" data-i="presetStandard">Standard</button><button type="button" class="chip" data-epochs="150" data-i="presetThorough">Thorough</button></div></div>
@@ -746,7 +750,7 @@ function updateTask(){
   mode.querySelector('[value="reviewed"]').disabled=!classify;
   mode.querySelector('[value="folders"]').disabled=!classify;
   if(mode.value!=="prepared"&&(!classify||!["reviewed","folders"].includes(mode.value)))mode.value=classify?"reviewed":"labeled";
-  updateSourceMode();updateClassAugmentation();updateModel();
+  updateSourceMode();updateClassAugmentation();updateModel();if(window.retrainForm)window.retrainForm.taskChanged();
   if(window.workflowUI)window.workflowUI.render();
 }
 $("trainTask").onchange=()=>perform(async()=>{
@@ -783,7 +787,8 @@ $("trainForm").onsubmit=e=>{e.preventDefault();perform(async()=>{
   }
   if(data.task==="classify")data.image_area=$("imageArea").value;
   if(window.augmentationForm)Object.assign(data,window.augmentationForm.payload(data.task));
-  if(!confirm(t("confirmTrain")+(window.trainingForm?"\n\n"+window.trainingForm.summary():"")+(window.augmentationForm?"\n"+t("augRunLabel").replace("{value}",window.augmentationForm.summary()):"")))return;
+  if(window.retrainForm&&window.retrainForm.active()){data.model=window.retrainForm.model();data.retrain=window.retrainForm.payload()}
+  if(!confirm(t("confirmTrain")+(window.trainingForm?"\n\n"+window.trainingForm.summary():"")+(window.retrainForm?window.retrainForm.confirmText():"")+(window.augmentationForm?"\n"+t("augRunLabel").replace("{value}",window.augmentationForm.summary()):"")))return;
   scopeBusy=true;$("startTraining").disabled=true;$("trainingStatus").textContent=t("working");
   try{
     if(mode==="reviewed"){
@@ -818,4 +823,4 @@ window.addEventListener("DOMContentLoaded",()=>{
 });
 setInterval(()=>{if(scopeReady&&!scopeBusy&&!$("results").classList.contains("hidden"))perform(refreshRuns)},10000);
 </script><script src="/label-selection.js"></script><script src="/label-autosave.js"></script><script src="/labeling.js"></script><script src="/classification.js"></script><script src="/workflow.js"></script><script src="/training-plan.js"></script><script src="/training-form.js"></script><script src="/run-groups.js"></script><script src="/run-results.js"></script>
-<script src="/augmentation-form.js"></script><script src="/training-progress.js"></script></body></html>
+<script src="/augmentation-form.js"></script><script src="/retrain-form.js"></script><script src="/training-progress.js"></script></body></html>

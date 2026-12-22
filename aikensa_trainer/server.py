@@ -94,6 +94,9 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/run-results.js":
             content = Path(__file__).with_name("run-results.js").read_bytes()
             content_type = "text/javascript; charset=utf-8"
+        elif self.path == "/retrain-form.js":
+            content = Path(__file__).with_name("retrain-form.js").read_bytes()
+            content_type = "text/javascript; charset=utf-8"
         elif self.path == "/training-progress.js":
             content = Path(__file__).with_name("training-progress.js").read_bytes()
             content_type = "text/javascript; charset=utf-8"
@@ -175,6 +178,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = training.gpu_status()
             elif self.path == "/runs":
                 body = {"runs": training.runs(data["project"])}
+            elif self.path == "/models/info":
+                body = training.model_info(data["path"])
             elif self.path == "/runs/progress":
                 body = training.run_progress(data["project"], data.get("run"))
             elif self.path == "/augment/preview":

@@ -152,7 +152,7 @@ class ServerTests(unittest.TestCase):
                 with patch.object(settings, "SETTINGS_PATH", Path(temp) / "settings.json"):
                     settings.SETTINGS_PATH.unlink()
                 status, body = post("/labels/summary", {"project": temp, "folder": temp}, headers)
-                self.assertEqual(json.loads(body), {"images": 1, "classes": ["item"], "unchecked": 0, "overlapping": 0})
+                self.assertEqual(json.loads(body), {"images": 1, "classes": ["item"], "labels": {"item": 1}, "unchecked": 0, "overlapping": 0})
                 model = Path(temp) / "model.pt"
                 model.write_bytes(b"test")
                 with patch("aikensa_trainer.processes.watch_job"), patch("aikensa_trainer.autolabel.subprocess.Popen", return_value=Mock(pid=1)):
@@ -275,6 +275,11 @@ class ServerTests(unittest.TestCase):
                 self.assertIn(b'<script src="/label-autosave.js"></script><script src="/labeling.js">', page)
                 self.assertIn(b'<script src="/label-selection.js"></script><script src="/label-autosave.js">', page)
                 self.assertIn(b'<script src="/training-progress.js"></script></body>', page)
+                self.assertIn(b'<script src="/retrain-form.js"></script><script src="/training-progress.js">', page)
+                conn.request("GET", "/retrain-form.js")
+                response = conn.getresponse()
+                self.assertEqual(response.status, 200)
+                self.assertIn(b"retrainLogic", response.read())
                 conn.request("GET", "/training-progress.js")
                 response = conn.getresponse()
                 self.assertEqual(response.status, 200)
