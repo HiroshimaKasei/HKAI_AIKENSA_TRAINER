@@ -17,8 +17,8 @@ from PIL import Image
 from filelock import FileLock, Timeout
 
 from aikensa_trainer.dataset import export_labelme, label_summary
-from aikensa_trainer import (augmentation, autolabel, autolabel_models, classification, crops, import_progress, instance,
-                             label_crops, labeling,
+from aikensa_trainer import (augmentation, autolabel, autolabel_models, classification, crops, dataset_transfer,
+                             import_progress, instance, label_crops, labeling,
                              processes, projects, run_results, settings, training)
 
 TOKEN = secrets.token_urlsafe(32)
@@ -30,6 +30,7 @@ PROJECT_WRITES = {
     "/train", "/crops/start", "/crops/assign", "/crops/export",
     "/classification/import", "/classification/assign", "/classification/export", "/classification/prepare",
     "/classification/import-folders", "/classification/prepare-assigned",
+    "/datasets/export", "/datasets/import",
     "/runs/export", "/experiments/create", "/runs/experiment", "/runs/delete",
 }
 PAGE = Path(__file__).with_name("index.html").read_bytes()
@@ -221,6 +222,12 @@ class Handler(BaseHTTPRequestHandler):
                 with import_progress.track(data["project"]):
                     body = projects.import_images(data["project"], data["source"], data.get("tiling"),
                                                   data.get("percent", 100))
+            elif self.path == "/datasets/export":
+                with import_progress.track(data["project"]):
+                    body = dataset_transfer.export_dataset(data["project"], data["destination"])
+            elif self.path == "/datasets/import":
+                with import_progress.track(data["project"]):
+                    body = dataset_transfer.import_dataset(data["project"], data["file"])
             elif self.path == "/projects/import-progress":
                 # Not a project write: it is read while the import holds that lock.
                 body = import_progress.read(data["project"])

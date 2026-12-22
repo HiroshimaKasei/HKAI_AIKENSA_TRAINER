@@ -64,6 +64,8 @@ def missing_packages(requirements=None):
         if not line or line.startswith("#"):
             continue
         requirement = Requirement(line)
+        if requirement.marker is not None and not requirement.marker.evaluate():
+            continue  # for another operating system
         try:
             installed = version(requirement.name)
         except PackageNotFoundError:

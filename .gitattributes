@@ -1,0 +1,2 @@
+# Shell scripts must keep Linux line endings, also in a checkout made on Windows.
+*.sh text eol=lf

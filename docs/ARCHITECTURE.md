@@ -17,6 +17,7 @@ The window's X presses the page's own Close button, so both ask the same questio
 | server.py | HTTP handlers, static assets, request authentication/origin checks, application lifecycle. |
 | instance.py, processes.py | Per-user instance reuse and managed worker process lifecycle. `processes.watch_job` runs in a thread for every training, crop and prediction worker and marks the job failed (pointing to worker.log) if the process exits while its status is still starting/preparing/running. |
 | settings.py, dialog.py | User preferences and native folder/file selection. |
+| dataset_transfer.py | Export a task's images, annotations and class batches as one `.aikensa.zip`, and import it as a new task. Import accepts only the entries an export writes and publishes the task only when it is complete. |
 | import_progress.py | In-memory progress of the import running in a request thread; `/projects/import-progress` reads it (not a project write, so it answers while the import holds that lock). |
 | projects.py | Project/task creation, image import, tiling, project listing/deletion. Grid tiles (`create_tiled_workflow`) and left/right end crops for both-end keypoints (`create_end_cropped_workflow`, side from the file name) share `_create_cropped_workflow`, which writes crops and the image-tiles.json provenance; import tiling accepts `{width, height, overlap_percent}` or `{mode: "ends", left: [from, to], right: [from, to]}`. |
 | dataset.py | LabelMe-to-YOLO conversion, shape validation/export rules, source grouping and tiling provenance. |
@@ -70,7 +71,7 @@ Project/
 
 Annotation crop exports use a new crops-* subfolder beneath the chosen destination. Their aikensa-classification.json manifest records source identities for later grouping. Keep manifests with exported data. Imported previous runs are references to external folders, not full copies.
 
-Windows per-user files live under %LOCALAPPDATA%\AIKENSA Trainer: settings.json, transient instance.json/window.json and lock files, logs/ (app.log, server.log), webview/ (the window's WebView2 profile) and models/ for catalog checkpoints. Treat instance data as transient/authentication-sensitive; it is not a portable project configuration. Multi/Single workflow preference is stored in the window's localStorage per project, rather than project metadata.
+Per-user files live under %LOCALAPPDATA%\AIKENSA Trainer (Ubuntu: ~/.local/share/aikensa-trainer): settings.json, transient instance.json/window.json and lock files, logs/ (app.log, server.log), webview/ (the window's WebView2 profile) and models/ for catalog checkpoints. Treat instance data as transient/authentication-sensitive; it is not a portable project configuration. Multi/Single workflow preference is stored in the window's localStorage per project, rather than project metadata.
 
 ## Invariants
 

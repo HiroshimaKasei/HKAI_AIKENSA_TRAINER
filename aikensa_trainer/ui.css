@@ -710,3 +710,6 @@ body.page-settings header #openSettings { border-color: var(--blue); background:
 .import-progress.hidden { display: none; }
 .import-progress progress { flex: 0 1 420px; min-width: 120px; height: 10px; accent-color: var(--blue); }
 .import-progress span { font-variant-numeric: tabular-nums; }
+.card-head .toolbar { margin: 0; }
+.dataset-status { overflow-wrap: anywhere; }
+.dataset-status:empty { display: none; }

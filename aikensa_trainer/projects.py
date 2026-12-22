@@ -103,8 +103,11 @@ def create_project(parent, name):
             name != name.strip() or name.endswith(".") or
             any(c in '<>:"/\\|?*' or ord(c) < 32 for c in name) or
             name.split(".")[0].upper() in RESERVED_NAMES):
-        raise ValueError("Enter a valid Windows folder name for the project")
+        raise ValueError("Enter a valid folder name for the project (Windows naming rules apply on every system)")
     root = parent / name
+    # Linux would allow names that differ only in case, but neither the page nor Windows can tell them apart.
+    if any(item.name.casefold() == name.casefold() for item in parent.iterdir()):
+        raise ValueError("A project folder with this name already exists")
     try:
         root.mkdir()
     except FileExistsError as exc:

@@ -221,3 +221,10 @@ project's shared images, which new tasks then silently copied.
   if that scope was once set to classification, because tasks copy from them.
 - Storage, routes and labels are unchanged; existing projects open as before and
   nothing is migrated.
+
+## Ubuntu, and datasets as one file (2026-12-22)
+
+- **WebKitGTK window on Ubuntu**, from apt, through pywebview's GTK backend. Qt WebEngine from pip was not chosen: Ubuntu 24.04 blocks Chromium's sandbox for programs without an AppArmor profile, and turning the sandbox off would weaken security. The virtual environment therefore uses Ubuntu's own Python with `--system-site-packages`. `--browser` is the fallback.
+- **WEBKIT_DISABLE_DMABUF_RENDERER=1** is set by default because WebKitGTK can show a blank window with NVIDIA's driver.
+- **One launcher script** (`aikensa-trainer.sh`) for setup, start and menu entry. PyTorch comes from the same CUDA index as on Windows; there is no silent CPU installation.
+- **Dataset files hold one task, without runs or weights**, so they stay small and can only add a new task. YOLO exports were not reused: they lose tile groups, group IDs and unlabeled images, and cannot be edited further.

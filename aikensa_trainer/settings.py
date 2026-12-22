@@ -6,7 +6,15 @@ import tempfile
 import threading
 from pathlib import Path
 
-SETTINGS_PATH = Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "AIKENSA Trainer" / "settings.json"
+
+def data_folder():
+    """Per-user folder for settings, the running session, logs and the window's storage."""
+    if os.name == "nt" or os.environ.get("LOCALAPPDATA"):
+        return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "AIKENSA Trainer"
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "aikensa-trainer"
+
+
+SETTINGS_PATH = data_folder() / "settings.json"
 LOCK = threading.Lock()
 KEYS = {"project_parent", "import_folder", "language", "theme"}
 

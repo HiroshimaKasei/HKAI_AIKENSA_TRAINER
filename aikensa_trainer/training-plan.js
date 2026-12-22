@@ -7,6 +7,13 @@ Object.assign(text.en, {
   chooseFolder: "Choose folder…", newProject: "New project", openOther: "Open a project from another folder",
   projectFolder: "Project folder", openProjectButton: "Open", projectActive: "Open now",
   noProjects: "No projects in this folder yet. Create one on the right.",
+  exportDataset: "Export dataset…", importDataset: "Import dataset…",
+  exportDatasetHelp: "Save this task's images and annotations as one file, to train on another machine",
+  importDatasetHelp: "Add a dataset exported on another machine as a new task",
+  datasetExporting: "Exporting…", datasetImporting: "Importing…",
+  datasetExported: "Exported {images} images ({labeled} labeled, {size} MB) to {path}. On the other machine, open a project and choose Import dataset.",
+  datasetImported: "Imported task “{name}”: {images} images, {labeled} labeled.",
+  progressExporting: "Exporting files: {done} / {total}", progressImporting: "Importing files: {done} / {total}",
   projectLabel: "Project", allProjects: "All projects", tasksTitle: "Tasks", newTask: "New task",
   tasksHelp: "Each task trains one model. Its images, labels and training runs stay separate.",
   noTasks: "No tasks yet. Create one to start labeling and training.",
@@ -57,6 +64,13 @@ Object.assign(text.ja, {
   chooseFolder: "フォルダーを選択…", newProject: "新しいプロジェクト", openOther: "別のフォルダーにあるプロジェクトを開く",
   projectFolder: "プロジェクトフォルダー", openProjectButton: "開く", projectActive: "開いています",
   noProjects: "このフォルダーにはまだプロジェクトがありません。右側で作成してください。",
+  exportDataset: "データセットを書き出す…", importDataset: "データセットを読み込む…",
+  exportDatasetHelp: "このタスクの画像とラベルを 1 つのファイルに保存し、別の PC で学習できるようにします",
+  importDatasetHelp: "別の PC で書き出したデータセットを新しいタスクとして追加します",
+  datasetExporting: "書き出し中…", datasetImporting: "読み込み中…",
+  datasetExported: "画像 {images} 枚（ラベル付き {labeled} 枚、{size} MB）を {path} に書き出しました。別の PC でプロジェクトを開き、「データセットを読み込む」を選んでください。",
+  datasetImported: "タスク「{name}」を読み込みました：画像 {images} 枚、ラベル付き {labeled} 枚。",
+  progressExporting: "ファイルを書き出し中：{done} / {total}", progressImporting: "ファイルを読み込み中：{done} / {total}",
   projectLabel: "プロジェクト", allProjects: "プロジェクト一覧", tasksTitle: "タスク", newTask: "新しいタスク",
   tasksHelp: "タスクごとに 1 つのモデルを学習します。画像・ラベル・学習履歴はタスクごとに分かれます。",
   noTasks: "タスクがまだありません。作成すると、ラベル付けと学習を始められます。",
@@ -103,8 +117,8 @@ Object.assign(text.ja, {
 
 (() => {
   const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (match, key) => key in values ? values[key] : match);
-  const rootImages = () => rootProject.replace(/[\\/]+$/, "") + "\\images";
-  const scopeImages = () => project.replace(/[\\/]+$/, "") + "\\images";
+  const rootImages = () => joinPath(rootProject, "images");
+  const scopeImages = () => joinPath(project, "images");
   const TASK_ICONS = {detect: "annotate", pose: "tiles", classify: "layers"};
   let newTaskOpen = false, sourceTotal = null;
   const counts = new Map();  // image folder -> {total, labeled}
@@ -145,7 +159,7 @@ Object.assign(text.ja, {
       name.textContent = workflow.name;
       kind.className = "task-kind";
       kind.textContent = t(workflow.task);
-      const folder = workflow.path.replace(/[\\/]+$/, "") + "\\images";
+      const folder = joinPath(workflow.path, "images");
       meta.textContent = workflow.task === "classify" ? "" : countText(counts.get(folder.toLocaleLowerCase()));
       card.append(icon, name, kind, meta);
       card.onclick = () => perform(() => openTask(workflow));
@@ -155,7 +169,7 @@ Object.assign(text.ja, {
   async function refreshCounts() {
     if (!scopeReady) return;
     const requested = rootProject;
-    const folders = [rootImages(), ...workflows.filter(item => item.task !== "classify").map(item => item.path.replace(/[\\/]+$/, "") + "\\images")];
+    const folders = [rootImages(), ...workflows.filter(item => item.task !== "classify").map(item => joinPath(item.path, "images"))];
     await Promise.all(folders.map(count));
     if (requested !== rootProject) return;
     const source = counts.get(rootImages().toLocaleLowerCase());
@@ -166,7 +180,7 @@ Object.assign(text.ja, {
   }
   async function openTask(workflow) {
     if (!await switchScope(rootProject, workflow, workflows)) return;
-    const result = counts.get((workflow.path.replace(/[\\/]+$/, "") + "\\images").toLocaleLowerCase());
+    const result = counts.get(joinPath(workflow.path, "images").toLocaleLowerCase());
     // A task with images continues where the work is; an empty one stays on Images to add them.
     if (workflow.task !== "classify" && result && result.total) await navigateTo("review");
   }
@@ -178,7 +192,8 @@ Object.assign(text.ja, {
     $("newTaskOpen").setAttribute("aria-expanded", String(newTaskOpen));
     $("newTaskOpen").classList.toggle("hidden", newTaskOpen);
     $("sharedImagesButton").disabled = !scopeReady || scopeBusy;
-    $("createWorkflow").disabled = !scopeReady || scopeBusy;
+    $("createWorkflow").disabled = $("importDataset").disabled = !scopeReady || scopeBusy;
+    $("importDataset").title = t("importDatasetHelp");
     renderTasks();
   }
 
@@ -208,6 +223,9 @@ Object.assign(text.ja, {
     if ($("trainTask").value !== "classify") {
       $("plainImportHelp").textContent = t(shared ? "sourceImportHelp" : "unifiedImportHelp");
     }
+    $("exportDataset").classList.toggle("hidden", !currentWorkflow);
+    $("exportDataset").disabled = scopeBusy;
+    $("exportDataset").title = t("exportDatasetHelp");
     renderTileLimit();
   }
   async function refreshImageCount() {
@@ -310,7 +328,8 @@ Object.assign(text.ja, {
       if (!running) return;
       try {
         const state = await api("/projects/import-progress", {project: scope});
-        const key = {cutting: "progressCutting", copying: "progressCopying", checking: "progressChecking"}[state.stage];
+        const key = {cutting: "progressCutting", copying: "progressCopying", checking: "progressChecking",
+          exporting: "progressExporting", importing: "progressImporting"}[state.stage];
         if (running && key && state.total) {
           bar.max = state.total; bar.value = state.done;
           label.textContent = `${fill(t(key), state)} (${Math.floor(100 * state.done / state.total)}%)`;
@@ -393,7 +412,7 @@ Object.assign(text.ja, {
     $("workflowName").value = ""; newTaskOpen = false;
     if (recipe === "pose") $("trainKeypoints").value = "2";
     if (recipe === "crops") {
-      $("cropSource").value = parent.replace(/[\\/]+$/, "") + "\\images";
+      $("cropSource").value = joinPath(parent, "images");
       await navigateTo("crops");
       return;
     }
@@ -409,6 +428,40 @@ Object.assign(text.ja, {
   $("workflowName").onkeydown = event => { if (event.key === "Enter") $("createWorkflow").click(); };
   $("projectName").onkeydown = event => { if (event.key === "Enter") $("createProject").click(); };
 
+  // ---- Move a dataset to another machine -------------------------------------------------------
+  // Both ask for the file or folder first; only one long operation runs at a time.
+  async function transfer(id, kind, working, request, scope) {
+    requireProject();
+    if (scopeBusy) return null;
+    const status = $(id + "Status");
+    const picked = await api("/browse", {kind});
+    if (!picked.path || scopeBusy) return null;
+    scopeBusy = true; render();
+    status.textContent = t(working);
+    const finished = window.followImport(scope, id + "Progress");
+    try { return await request(picked.path); } catch (error) {
+      status.textContent = `${t("error")}: ${error.message}`;
+      throw error;
+    } finally { finished(); scopeBusy = false; render(); }
+  }
+  $("exportDataset").onclick = () => perform(async () => {
+    const task = project;
+    const result = await transfer("datasetExport", "folder", "datasetExporting",
+      destination => api("/datasets/export", {project: task, destination}), task);
+    if (result) $("datasetExportStatus").textContent = fill(t("datasetExported"), {...result, size: Math.max(1, Math.round(result.size / 1048576))});
+  });
+  $("importDataset").onclick = () => perform(async () => {
+    const parent = rootProject;
+    const result = await transfer("datasetImport", "file", "datasetImporting",
+      file => api("/datasets/import", {project: parent, file}), parent);
+    if (!result) return;
+    workflows = (await api("/workflows/list", {project: parent})).workflows;
+    renderWorkflows();
+    await refreshCounts();
+    $("datasetImportStatus").textContent = fill(t("datasetImported"), result);
+    toast($("datasetImportStatus").textContent);
+  });
+
   // ---- Hooks -----------------------------------------------------------------------------------
   function render() {
     renderProjectPage();
@@ -418,6 +471,7 @@ Object.assign(text.ja, {
   window.workflowUI.render = () => { originalRender(); render(); };
   const originalNavigate = window.workflowUI.navigate;
   window.workflowUI.navigate = async target => {
+    $("datasetExportStatus").textContent = $("datasetImportStatus").textContent = "";
     try { return await originalNavigate(target); } finally {
       render();
       const page = window.workflowUI.page;

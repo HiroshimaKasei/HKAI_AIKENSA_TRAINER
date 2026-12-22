@@ -17,7 +17,7 @@ function setup({workflow = null, task = "detect", workflows = []} = {}) {
     replaceChildren(...items) {this.children = items;}, append(...items) {this.children.push(...items);},
     focus() {this.focused = true;}, click() {if (this.onclick) return this.onclick();}
   };
-  const state = {canLeave: true, switchResult: true, failure: null, sizes: {}, counts: {}, recipe: "detect", timers: [], progress: {stage: null, done: 0, total: 0}};
+  const state = {canLeave: true, switchResult: true, failure: null, sizes: {}, counts: {}, recipe: "detect", picked: "", timers: [], progress: {stage: null, done: 0, total: 0}};
   element("trainTask").value = task;
   element("workflowName").value = "  Inspection  ";
   element("importTileWidth").valueAsNumber = 1024;
@@ -35,6 +35,8 @@ function setup({workflow = null, task = "detect", workflows = []} = {}) {
     rootProject: "C:\\project", currentWorkflow: workflow, workflows, scopeReady: true, scopeBusy: false,
     project: workflow ? workflow.path : "C:\\project", preferences: {project_parent: "C:\\projects"},
     localStorage: {getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value)},
+    joinPath: (base, name) => base.replace(/[\\/]+$/, "") + (base.startsWith("/") ? "/" : "\\") + name,
+    renderWorkflows() {calls.rendered = (calls.rendered || 0) + 1;},
     requireProject() {if (!context.scopeReady) throw Error("needProject");},
     setTimeout: action => {state.timers.push(action);}, translate() {}, perform: async action => action(), toast: message => calls.toasts.push(message),
     document: {
@@ -55,11 +57,14 @@ function setup({workflow = null, task = "detect", workflows = []} = {}) {
       }
       if (path === "/projects/import-progress") return state.progress;
       if (state.importing && path.endsWith("/import")) await state.importing;
+      if (path === "/browse") return {path: state.picked};
+      if (path === "/datasets/export" && !state.failure) return {path: "/media/usb/Parts.aikensa.zip", images: 8, labeled: 6, size: 5 << 20};
+      if (path === "/datasets/import" && !state.failure) return {name: "Clips", task: "detect", images: 8, labeled: 6};
       if (path === "/labels/images") return state.counts[data.folder] || {total: 0, labeled: 0};
       if (state.failure) throw state.failure;
       if (path === "/projects/import") return {count: 12};
       if (path === "/classification/import") return {count: 12, id: "tile-batch"};
-      return path === "/workflows/list" ? {workflows: [{name: "Inspection"}]} : {name: "Inspection", task: data.task, path: "C:\\project\\workflows\\Inspection"};
+      return path === "/workflows/list" ? {workflows: [{name: "Inspection", task: "detect", path: "C:\\project\\workflows\\Inspection"}]} : {name: "Inspection", task: data.task, path: "C:\\project\\workflows\\Inspection"};
     },
     async switchScope(...args) {
       calls.scopes.push(args);
@@ -434,4 +439,35 @@ test("a running import shows processed images and hides the bar when it ends or 
     await s.state.timers[0]();  // A poll that was still waiting does nothing.
     assert.equal(s.calls.api.length, before);
   }
+});
+
+test("a dataset is exported from its task and imported as a new task of the project", async () => {
+  const s = setup({workflow: TASK});
+  assert.equal(s.element("exportDataset").classList.contains("hidden"), false);
+  await s.element("exportDataset").onclick();  // The folder dialog was cancelled.
+  assert.deepEqual(s.calls.api.map(call => call.path), ["/browse"]);
+  s.state.picked = "/media/usb";
+  await s.element("exportDataset").onclick();
+  const call = s.calls.api.find(item => item.path === "/datasets/export");
+  assert.deepEqual(JSON.parse(JSON.stringify(call.data)), {project: TASK.path, destination: "/media/usb"});
+  assert.equal(s.element("datasetExportStatus").textContent, "datasetExported");
+  const p = setup();
+  assert.equal(p.element("exportDataset").classList.contains("hidden"), true);  // The project's own images are not a task.
+  p.state.picked = "/media/usb/Parts.aikensa.zip";
+  await p.element("importDataset").onclick();
+  assert.deepEqual(JSON.parse(JSON.stringify(p.calls.api.find(item => item.path === "/datasets/import").data)),
+    {project: "C:\\project", file: "/media/usb/Parts.aikensa.zip"});
+  assert.equal(p.calls.rendered, 1);
+  assert.equal(p.element("datasetImportStatus").textContent, "datasetImported");
+  p.state.failure = Error("The dataset file is damaged");
+  await assert.rejects(p.element("importDataset").onclick(), /damaged/);
+  assert.equal(p.element("datasetImportStatus").textContent, "error: The dataset file is damaged");
+  assert.equal(p.context.scopeBusy, false);
+});
+
+test("Linux projects use Linux paths", async () => {
+  const s = setup({workflow: {name: "Parts", task: "detect", path: "/home/me/project/workflows/Parts"}});
+  s.context.rootProject = "/home/me/project";
+  await s.element("importImages").onclick();
+  assert.equal(s.calls.api.find(item => item.path === "/projects/import").data.source, "/home/me/project/images");
 });

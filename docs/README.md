@@ -3,7 +3,8 @@
 For future development, start with [HANDOFF.md](HANDOFF.md),
 [ARCHITECTURE.md](ARCHITECTURE.md), and [DEVELOPMENT.md](DEVELOPMENT.md).
 
-Double-click `Start AIKENSA Trainer.bat`. A first start creates a virtual
+On Windows, double-click `Start AIKENSA Trainer.bat` (for Ubuntu, see
+[Ubuntu](#ubuntu)). A first start creates a virtual
 environment and downloads the CUDA PyTorch and YOLO dependencies (several GB).
 Python 3 with the Windows Python launcher, a recent NVIDIA driver, and internet
 access for installation are required. The launcher prefers standard Python
@@ -19,6 +20,33 @@ shows a console for a moment. It does not replace a shortcut that points
 elsewhere. Dragging this icon to the taskbar pins it; pinning the open window
 does not work.
 
+### Ubuntu
+
+Ubuntu 22.04 or newer with a recent NVIDIA driver. In a terminal, as your normal
+user (not with `sudo`):
+
+```bash
+git clone https://github.com/HiroshimaKasei/HKAI_AIKENSA_TRAINER.git
+cd HKAI_AIKENSA_TRAINER
+./aikensa-trainer.sh
+```
+
+The first start asks for your password to install a few Ubuntu packages (the
+window library, the file dialog, Python's venv), then downloads the CUDA PyTorch
+and YOLO dependencies (several GB) and opens the window. Afterwards:
+
+- `./aikensa-trainer.sh --shortcut` adds AIKENSA Trainer to the application menu
+  and the desktop.
+- `./aikensa-trainer.sh --setup` repairs or completes the installation.
+- `./aikensa-trainer.sh --browser` shows the app in the web browser, if the
+  window does not open or stays blank on your graphics driver.
+
+Settings and logs are in `~/.local/share/aikensa-trainer`. Everything else works
+as on Windows. Project and task names follow Windows' naming rules on both, so
+folders and datasets can be moved between them.
+
+### The window
+
 The window opens with a loading page that shows three steps:
 
 - **Update:** a clean Git checkout of the AIKENSA Trainer repository is updated
@@ -30,14 +58,15 @@ The window opens with a loading page that shows three steps:
 - **AIKENSA Trainer:** starts the hidden local server. If it cannot start, the
   page shows where the log is.
 
-One Trainer runs per Windows user. Double-clicking the icon again brings the
+One Trainer runs per user. Double-clicking the icon again brings the
 open window to the front.
 
 Use **Close** in the app header or the window's **X** to exit; both ask first.
 Save labels before closing. Closing stops training, predictions, crop jobs and
 the server. If only the window fails, training continues: start the app again to
 reconnect. The window needs the Microsoft Edge WebView2 Runtime, which is part
-of Windows 11. Logs are in `%LOCALAPPDATA%\AIKENSA Trainer\logs`.
+of Windows 11. Logs are in `%LOCALAPPDATA%\AIKENSA Trainer\logs`
+(Ubuntu: `~/.local/share/aikensa-trainer/logs`).
 
 ### Finding your way around
 
@@ -122,6 +151,25 @@ task of the right type, then on its Train page choose **Existing YOLO dataset**
 The project's own images (**Project source images** in the task list) can still
 be labeled and trained for projects made before tasks existed; the header then
 shows a task type list for them. Existing folders are not migrated.
+
+### Move a dataset to another machine
+
+Label on one machine and train on another, Windows or Ubuntu:
+
+1. Open the task and choose **Images → Export dataset…**, then a folder, for
+   example on a USB stick or a shared drive. This writes one file,
+   `<task>_<date>.aikensa.zip`, with the task's images, annotations, class
+   assignments, and the record of which tiles belong to the same original.
+2. On the other machine, open or create a project and choose **Import
+   dataset…** beside **New task**, then the file. It becomes a new task with the
+   same name; if that name is taken, `-2` is added. Existing tasks are never
+   changed.
+3. Open the task and train as usual.
+
+Training runs, weights and the project's source images are not included. To
+bring a trained model back, use the export in **Results**. The two copies are
+independent: labels changed afterwards are not synchronized. Import checks the
+whole file first; a damaged or unknown file adds nothing.
 
 ### Export annotation crops
 

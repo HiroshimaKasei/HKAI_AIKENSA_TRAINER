@@ -6,7 +6,7 @@ Read [docs/HANDOFF.md](docs/HANDOFF.md) first, then [docs/ARCHITECTURE.md](docs/
 
 - Inspect Git status and preserve existing local edits before making changes. Do not reset, clean, migrate, or delete user data as part of setup.
 - Treat ref/ as read-only reference material. Do not delete it without explicit confirmation. Do not commit datasets, reference files, checkpoints, virtual environments, user settings, or session tokens.
-- This is a local Windows desktop application: a WebView2 window on a loopback server. Preserve loopback-only binding, per-session authentication, and origin checks on state-changing endpoints.
+- This is a local desktop application for Windows (WebView2 window) and Ubuntu (WebKitGTK window) on a loopback server. Keep both working: no Windows-only calls outside an `os.name`/`WINDOWS` branch, and build paths in the page with `joinPath`. Preserve loopback-only binding, per-session authentication, and origin checks on state-changing endpoints.
 - Preserve original images and existing labels. Imports copy images; exports create fresh snapshots. Keep each original source in a single dataset split, including tiles and derived crops.
 - Run training and prediction in workers outside the web server. Report failures; never silently fall back from GPU to CPU.
 - Keep English and Japanese UI text synchronized. Preserve unsaved-label guards and explicit review/accept/save for model suggestions.

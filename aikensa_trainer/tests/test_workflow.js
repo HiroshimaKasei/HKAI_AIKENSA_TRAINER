@@ -37,6 +37,7 @@ function workspace(task = "detect") {
   const context = {
     text: {en: {}, ja: {}}, $: id => elements[id], t: key => key,
     project: "C:\\project\\workflows\\task", rootProject: "C:\\project", scopeReady: true, scopeBusy: false, currentWorkflow: {task},
+    joinPath: (base, name) => base.replace(/[\\/]+$/, "") + (base.startsWith("/") ? "/" : "\\") + name,
     requireProject() { if (!context.scopeReady) throw Error("needProject"); },
     updateTask() {}, translate() {},
     scanLabels: async () => { calls.scan++; },

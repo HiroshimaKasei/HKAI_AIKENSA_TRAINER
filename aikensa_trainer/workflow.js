@@ -144,7 +144,7 @@ Object.assign(text.ja, {
       render();
       window.scrollTo(0, 0);
       if (target === "labeling" && !$("labelFolder").value) {
-        if (!await window.labelEditor.openFolder(project.replace(/[\\\/]+$/, "") + "\\images")) return false;
+        if (!await window.labelEditor.openFolder(joinPath(project, "images"))) return false;
       }
       if (page === "labeling") window.labelEditor.resize();
       if (page === "classifyImages") await window.classificationReview.refresh();

@@ -202,6 +202,17 @@ The user asked for Assist to work on all images of the project at once, with the
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
 
+## Session 2026-12-22 (later): Ubuntu version, dataset export and import
+
+The user asked for an Ubuntu version, and to label on one machine, export the dataset with its annotations, and train on another.
+
+- dataset_transfer.py: `/datasets/export` (task → `.aikensa.zip`) and `/datasets/import` (→ new task). Buttons: Images page and project page. See DECISIONS.md.
+- Ubuntu: `aikensa-trainer.sh`; `settings.data_folder()`; app.py `WINDOWS` branches (GTK window, terminal for the setup, `window.show` file to raise the open window); dialog.py uses zenity; `joinPath` in the page; requirement markers in update.py; `.gitattributes` keeps LF in `*.sh`. The script must stay executable in Git (`git add --chmod=+x`).
+- projects.py: a project or task name that differs only in case is refused on every system.
+
+Verification on Windows: Python 146 passed; Node 75 passed; window_check.py opened and closed the real window. Browser check: a labeled detection task exported, imported into another project, listed with its labels, and trained for one CPU epoch.
+**Not verified: anything on real Ubuntu.** This PC has neither WSL nor Docker. The Linux branches were only simulated in tests, and of the script only its syntax, `--shortcut` and the unknown-option path were run, in Git Bash. The GitHub check first runs when this is pushed; read its result before relying on Ubuntu. It has no GPU, so CUDA training and the NVIDIA driver with the window need a real machine.
+
 ## Session 2026-12-22 (later): right-click label menu
 
 The user asked to change the ID with a right-click, and that detections must be changeable. labeling.js: `openLabelMenu` / `showLabelMenu` (`#labelMenu`; labels with colour and number key, New label…; arrows, 1–9, Esc) for the annotation under the pointer, for the whole selection when it is part of one, or for a pending suggestion. Rows of pending suggestions have a label menu too (`relabelSuggestion`; not in the undo history, since nothing is added yet).

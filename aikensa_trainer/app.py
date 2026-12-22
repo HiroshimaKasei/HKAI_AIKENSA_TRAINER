@@ -1,6 +1,7 @@
-"""Desktop window of AIKENSA Trainer (pywebview -> Microsoft Edge WebView2), like HKAI_AIKENSA.
+"""Desktop window of AIKENSA Trainer: pywebview on Microsoft Edge WebView2 (Windows) or WebKitGTK (Ubuntu).
 
-    pythonw -m aikensa_trainer.app
+    pythonw -m aikensa_trainer.app      (Windows)
+    python -m aikensa_trainer.app       (Ubuntu; ./aikensa-trainer.sh does this)
 
 Opens the window with a loading page at once, updates a clean checkout, starts the server as a
 hidden process and then shows the app. Training belongs to the server, so a failing window does not
@@ -12,6 +13,7 @@ import html
 import json
 import logging
 import os
+import shutil
 import subprocess
 import sys
 import threading
@@ -28,7 +30,8 @@ TITLE = "AIKENSA Trainer"
 APP_ID = "HiroshimaKasei.AIKENSATrainer"
 PACKAGE = Path(__file__).parent
 ICON = PACKAGE / "favicon.ico"
-SETUP = update.ROOT / "Run AIKENSA Trainer.bat"
+WINDOWS = os.name == "nt"
+SETUP = update.ROOT / ("Run AIKENSA Trainer.bat" if WINDOWS else "aikensa-trainer.sh")
 STEPS = ("update", "packages", "server")
 START_SECONDS = 90
 TEXT = {
@@ -39,7 +42,7 @@ TEXT = {
         "no_git": "Not updated: Git is not installed", "failed": "Not updated: starting the installed version",
         "skipped": "Not checked", "running": "Already running", "ready": "Ready", "start": "Starting…",
         "installing": "Installing in the setup window…",
-        "setup_failed": "Some program packages are still missing: {detail}\nCheck the internet connection, then run \"Run AIKENSA Trainer.bat\".",
+        "setup_failed": "Some program packages are still missing: {detail}\nCheck the internet connection, then run \"{setup}\".",
         "start_failed": "AIKENSA Trainer could not start.\nDetails: {detail}",
         "stopped": "AIKENSA Trainer stopped unexpectedly. Running jobs have ended.\nClose this window and start it again.\nDetails: {detail}",
         "no_webview": "Microsoft Edge WebView2 Runtime is required. Install it from Microsoft, then start AIKENSA Trainer again.",
@@ -52,7 +55,7 @@ TEXT = {
         "no_git": "更新なし: Git がインストールされていません", "failed": "更新なし: インストール済みのバージョンを起動します",
         "skipped": "確認していません", "running": "起動済み", "ready": "準備完了", "start": "起動中…",
         "installing": "セットアップ画面でインストール中…",
-        "setup_failed": "不足しているプログラム部品があります: {detail}\nインターネット接続を確認し、「Run AIKENSA Trainer.bat」を実行してください。",
+        "setup_failed": "不足しているプログラム部品があります: {detail}\nインターネット接続を確認し、「{setup}」を実行してください。",
         "start_failed": "AIKENSA Trainer を起動できませんでした。\n詳細: {detail}",
         "stopped": "AIKENSA Trainer が予期せず停止しました。実行中の処理は終了しています。\nこのウィンドウを閉じて、もう一度起動してください。\n詳細: {detail}",
         "no_webview": "Microsoft Edge WebView2 ランタイムが必要です。Microsoft からインストールし、AIKENSA Trainer をもう一度起動してください。",
@@ -97,6 +100,8 @@ def _user32():
 
 def focus_window(path, wait=5):
     """Bring the window that is already open to the front. It may still be starting, so wait briefly."""
+    if not WINDOWS:
+        return request_window(path.with_name("window.show"), wait)
     user32 = _user32()
     deadline = time.monotonic() + wait
     while True:
@@ -117,10 +122,36 @@ def focus_window(path, wait=5):
         time.sleep(0.1)
 
 
+def request_window(request, wait):
+    """Linux has no common way to raise another program's window, so ask the running app to do it."""
+    request.touch()
+    deadline = time.monotonic() + wait
+    while request.exists():
+        if time.monotonic() >= deadline:
+            request.unlink(missing_ok=True)
+            return False
+        time.sleep(0.1)
+    return True
+
+
+# Terminal programs and how each takes a command, Ubuntu's own first.
+TERMINALS = (("gnome-terminal", "--"), ("ptyxis", "--"), ("konsole", "-e"), ("xfce4-terminal", "-x"),
+             ("x-terminal-emulator", "-e"), ("xterm", "-e"))
+
+
 def open_setup():
-    """Install missing packages in a visible console, which starts the app again afterwards."""
+    """Install missing packages in a visible console, which starts the app again afterwards.
+
+    Returns False when there is no terminal program to show it in (Linux only)."""
+    if not WINDOWS:
+        for name, option in TERMINALS:
+            if shutil.which(name):
+                subprocess.Popen([name, option, "bash", str(SETUP), "--setup"], cwd=update.ROOT, start_new_session=True)
+                return True
+        return False
     subprocess.Popen(f'cmd.exe /s /c ""{SETUP}""', cwd=update.ROOT,
                      creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
+    return True
 
 
 class App:
@@ -172,11 +203,13 @@ class App:
                 return
             missing = update.missing_packages()
             if missing and self.after_setup:
-                self.fail("setup_failed", "packages", detail=", ".join(missing))
+                self.fail("setup_failed", "packages", detail=", ".join(missing), setup=SETUP.name)
                 return
             if missing:
                 self.step("packages", "running", self.text("installing"))
-                open_setup()
+                if open_setup() is False:  # no terminal program to show the installation in
+                    self.fail("setup_failed", "packages", detail=", ".join(missing), setup=SETUP.name)
+                    return
                 self.quit()
                 return
             self.step("packages", "done")
@@ -207,7 +240,7 @@ class App:
         logs = data_folder() / "logs"
         logs.mkdir(parents=True, exist_ok=True)
         # The window runs without a console; workers need python.exe, not pythonw.exe.
-        python = Path(sys.executable).with_name("python.exe")
+        python = Path(sys.executable).with_name("python.exe") if WINDOWS else sys.executable
         deadline = time.monotonic() + START_SECONDS
         while time.monotonic() < deadline and not self.closing.is_set():
             with (logs / "server.log").open("w", encoding="utf-8") as stream:
@@ -240,7 +273,11 @@ class App:
 
     def watch(self):
         """Close the window once the server has finished closing; report a server that died."""
+        request = data_folder() / "window.show"
         while not self.finished.wait(0.3):
+            if not WINDOWS and request.exists():
+                request.unlink(missing_ok=True)
+                self.window.restore()
             current = instance.read_session()
             if current is None or current["token"] != self.session["token"]:
                 self.quit()
@@ -289,6 +326,8 @@ class App:
         return bool(answer and answer[0])
 
     def confirm_force(self):
+        if not WINDOWS:
+            return self.window.create_confirmation_dialog(TITLE, self.text("force"))
         # MB_YESNO | MB_ICONWARNING | MB_DEFBUTTON2 | MB_SETFOREGROUND | MB_TOPMOST; IDYES is 6
         return _user32().MessageBoxW(None, self.text("force"), TITLE, 0x4 | 0x30 | 0x100 | 0x10000 | 0x40000) == 6
 
@@ -348,6 +387,30 @@ def use_native_dialogs(window):
     form.Invoke(Action(apply))
 
 
+def webkit_available():
+    """Whether this Python sees Ubuntu's GTK and WebKit packages (apt, not pip)."""
+    # The NVIDIA driver and WebKit's newer renderer can leave the window blank; the older path works.
+    os.environ.setdefault("WEBKIT_DISABLE_DMABUF_RENDERER", "1")
+    try:
+        import gi
+
+        gi.require_version("Gtk", "3.0")
+        gi.require_version("WebKit2", "4.1")
+    except (ImportError, ValueError):
+        return False
+    return True
+
+
+def linux_icon(folder):
+    """GTK does not read every .ico file, so give it a PNG."""
+    from PIL import Image
+
+    path = folder / "icon.png"
+    with Image.open(ICON) as icon:
+        icon.convert("RGBA").save(path)
+    return str(path)
+
+
 def main(argv=None):
     arguments = sys.argv[1:] if argv is None else argv
     folder = data_folder()
@@ -368,9 +431,12 @@ def main(argv=None):
         except ImportError:
             if "--after-setup" in arguments:
                 raise
-            open_setup()
+            return 0 if open_setup() else 1
+        if not WINDOWS and not webkit_available():
+            if "--after-setup" in arguments or not open_setup():
+                raise RuntimeError(f"WebKitGTK is not available to Python. Run {SETUP.name} --setup")
             return 0
-        if os.name == "nt":
+        if WINDOWS:
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(APP_ID)
         language, theme = preferences()
         window = webview.create_window(
@@ -381,6 +447,10 @@ def main(argv=None):
 
         def started():
             window.events.shown.wait()
+            if not WINDOWS:
+                window.events.loaded.wait(15)
+                app.run()
+                return
             handle = window.native.Handle.ToInt64()
             window_file.write_text(json.dumps({"window": handle, "pid": os.getpid()}), encoding="utf-8")
             if webview.renderer != "edgechromium":
@@ -395,7 +465,8 @@ def main(argv=None):
             app.run()
 
         try:
-            webview.start(started, gui="edgechromium", private_mode=False, storage_path=str(folder / "webview"), icon=str(ICON))
+            webview.start(started, gui="edgechromium" if WINDOWS else "gtk", private_mode=False,
+                          storage_path=str(folder / "webview"), icon=str(ICON) if WINDOWS else linux_icon(folder))
         finally:
             app.finished.set()
             app.finish()

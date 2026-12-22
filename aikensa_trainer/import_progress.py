@@ -28,7 +28,8 @@ def track(project):
 
 
 def report(stage, done, total):
-    """Stages: 'cutting' source images, 'copying' finished images, 'checking' images of class folders."""
+    """Stages: 'cutting' source images, 'copying' finished images, 'checking' images of class folders,
+    'exporting' and 'importing' files of a dataset."""
     record = getattr(_current, "record", None)
     if record is not None:
         with _lock:

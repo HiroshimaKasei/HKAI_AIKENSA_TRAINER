@@ -1523,7 +1523,7 @@
     await autoSave.flush();
     if (dirty()) throw Error(t("saveBeforeTrain"));
     requireProject();
-    const projectImages = project.replace(/[\\\/]+$/, "") + "\\images";
+    const projectImages = joinPath(project, "images");
     const folderKey = state.folder.replace(/\//g, "\\").toLocaleLowerCase();
     const projectKey = projectImages.replace(/\//g, "\\").toLocaleLowerCase();
     $("trainSource").value = folderKey === projectKey || folderKey.startsWith(projectKey + "\\") ? projectImages : state.folder;

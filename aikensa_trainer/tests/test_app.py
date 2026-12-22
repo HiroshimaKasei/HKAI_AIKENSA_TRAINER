@@ -159,6 +159,47 @@ class AppTests(unittest.TestCase):
         focus.assert_called_once_with(self.folder / "window.json")
         self.assertFalse(app.focus_window(self.folder / "window.json", wait=0))
 
+    def test_linux_second_start_asks_the_open_window_to_come_forward(self):
+        request = self.folder / "window.show"
+        with patch.object(app, "WINDOWS", False):
+            self.assertFalse(app.focus_window(self.folder / "window.json", wait=0))
+            self.assertFalse(request.exists())
+            self.window.restore = Mock()
+            self.app.session = self.session
+            self.save_session()
+            with patch.object(self.app, "server_alive", return_value=True):
+                watcher = threading.Thread(target=self.app.watch, daemon=True)
+                watcher.start()
+                self.assertTrue(app.focus_window(self.folder / "window.json"))
+                self.app.finished.set()
+                watcher.join(5)
+        self.window.restore.assert_called_once_with()
+
+    def test_linux_setup_opens_in_a_terminal_or_is_explained(self):
+        with patch.object(app, "WINDOWS", False), patch.object(app.subprocess, "Popen") as start:
+            with patch.object(app.shutil, "which", side_effect=lambda name: name == "konsole"):
+                self.assertTrue(app.open_setup())
+            self.assertEqual(start.call_args.args[0][:3], ["konsole", "-e", "bash"])
+            with patch.object(app.shutil, "which", return_value=None):
+                self.assertFalse(app.open_setup())
+                with patch.object(instance, "running_session", return_value=None), \
+                        patch.object(update, "missing_packages", return_value=["sahi"]):
+                    app.App(self.window, check_update=False).run()
+        self.assertEqual(self.window.destroyed, 0)
+        self.assertIn("sahi", self.window.scripts[-1])
+
+    def test_folder_picker_uses_the_linux_desktop_dialog(self):
+        from aikensa_trainer import dialog
+
+        answer = Mock(returncode=0, stdout="/home/me/images\n")
+        with patch.object(dialog.os, "name", "posix"), patch.object(dialog.shutil, "which", return_value="/usr/bin/zenity"), \
+                patch.object(dialog.subprocess, "run", return_value=answer) as run:
+            self.assertEqual(dialog.pick("folder"), "/home/me/images")
+            self.assertIn("--directory", run.call_args.args[0])
+            answer.returncode, answer.stdout = 1, ""
+            self.assertEqual(dialog.pick("file"), "")
+            self.assertNotIn("--directory", run.call_args.args[0])
+
     def test_server_keeps_its_port_and_opens_no_browser_for_the_app(self):
         first = server.create_server(False)
         self.addCleanup(first.server_close)

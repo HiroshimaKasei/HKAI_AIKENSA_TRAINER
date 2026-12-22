@@ -1,0 +1,45 @@
+name: Ubuntu
+
+# The app is developed on Windows; this runs the tests and opens the window once on Ubuntu.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ubuntu packages (the list of aikensa-trainer.sh)
+        run: |
+          eval "$(grep '^PACKAGES=' aikensa-trainer.sh)"
+          sudo apt-get update
+          sudo apt-get install -y "${PACKAGES[@]}" xvfb
+      - name: Python packages (PyTorch without CUDA; there is no GPU here)
+        run: |
+          /usr/bin/python3 -m venv --system-site-packages .aikensa-venv-cpython
+          .aikensa-venv-cpython/bin/python -m pip install --upgrade pip
+          .aikensa-venv-cpython/bin/python -m pip install torch torchvision --index-url https://download.pytorch.org/whl/cpu
+          .aikensa-venv-cpython/bin/python -m pip install -r aikensa_trainer/requirements.txt
+          .aikensa-venv-cpython/bin/python -m aikensa_trainer.update
+      - name: Python tests
+        run: .aikensa-venv-cpython/bin/python -m unittest discover -s aikensa_trainer/tests
+      - name: Page tests
+        run: node --test aikensa_trainer/tests/test_*.js
+      - name: Launcher
+        run: |
+          bash -n aikensa-trainer.sh
+          test -x aikensa-trainer.sh
+          ./aikensa-trainer.sh --shortcut
+      - name: Open the window and close it again
+        run: xvfb-run -a .aikensa-venv-cpython/bin/python aikensa_trainer/tests/window_check.py
