@@ -216,7 +216,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = projects.source_image_size(data["source"])
             elif self.path == "/projects/import":
                 with import_progress.track(data["project"]):
-                    body = projects.import_images(data["project"], data["source"], data.get("tiling"))
+                    body = projects.import_images(data["project"], data["source"], data.get("tiling"),
+                                                  data.get("percent", 100))
             elif self.path == "/projects/import-progress":
                 # Not a project write: it is read while the import holds that lock.
                 body = import_progress.read(data["project"])
@@ -271,7 +272,8 @@ class Handler(BaseHTTPRequestHandler):
                 body = crops.export_classification(data["project"], data["batch"], data["destination"])
             elif self.path == "/classification/import":
                 with import_progress.track(data["project"]):
-                    body = classification.import_images(data["project"], data["source"], data.get("tiling"))
+                    body = classification.import_images(data["project"], data["source"], data.get("tiling"),
+                                                  data.get("percent", 100))
             elif self.path == "/classification/assign":
                 if "changes" in data:
                     body = classification.assign_many(data["project"], data["changes"])

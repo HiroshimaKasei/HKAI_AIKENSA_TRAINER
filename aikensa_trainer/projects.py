@@ -1,7 +1,10 @@
 """Local project management and image import."""
 
+import filecmp
 import json
 import os
+import random
+import re
 import shutil
 import tempfile
 import threading
@@ -221,15 +224,8 @@ def source_image_size(source):
     return _largest_image_size(inputs)
 
 
-def create_tiled_workflow(project, source, name, task, width, height, overlap_percent, unit="pixels"):
-    """Cut each image into overlapping tiles of a fixed pixel size, or of a percentage of its own size."""
-    if unit not in {"pixels", "percent"}:
-        raise ValueError("Tile size must be in pixels or percent")
-    percent = unit == "percent"
-    if percent:
-        if any(type(value) not in {int, float} or not 0 < value <= 100 for value in (width, height)):
-            raise ValueError("Tile width and height must be more than 0% and at most 100% of the image")
-    elif type(width) is not int or type(height) is not int or min(width, height) < 1:
+def create_tiled_workflow(project, source, name, task, width, height, overlap_percent, choose=None):
+    if type(width) is not int or type(height) is not int or min(width, height) < 1:
         raise ValueError("Tile width and height must be positive whole numbers")
     if (type(overlap_percent) not in {int, float} or not 0 <= overlap_percent < 100):
         raise ValueError("Overlap must be at least 0% and less than 100%")
@@ -243,18 +239,13 @@ def create_tiled_workflow(project, source, name, task, width, height, overlap_pe
             width, height = min(width, largest["width"]), min(height, largest["height"])
 
     def crops(path, image, index):
-        tile_width, tile_height = width, height
-        if percent:
-            tile_width = max(1, round(image.width * width / 100))
-            tile_height = max(1, round(image.height * height / 100))
-        for y in tile_starts(image.height, tile_height, overlap):
-            for x in tile_starts(image.width, tile_width, overlap):
-                yield (f"{path.stem[:60]}_{index:06d}_y{y:06d}_x{x:06d}.png",
-                       (x, y, x + tile_width, y + tile_height))
+        for y in tile_starts(image.height, height, overlap):
+            for x in tile_starts(image.width, width, overlap):
+                yield f"{path.stem[:60]}_{index:06d}_y{y:06d}_x{x:06d}.png", (x, y, x + width, y + height)
 
-    result = _create_cropped_workflow(project, source, name, task, crops, None if percent else fit,
-                                      lambda: {"width": width, "height": height, "unit": unit,
-                                               "overlap_percent": overlap_percent})
+    result = _create_cropped_workflow(project, source, name, task, crops, fit,
+                                      lambda: {"width": width, "height": height, "overlap_percent": overlap_percent},
+                                      choose)
     result.update(width=width, height=height)
     return result
 
@@ -278,7 +269,7 @@ def image_side(path):
     return sides[0] if sides else None
 
 
-def create_end_cropped_workflow(project, source, name, task, left, right):
+def create_end_cropped_workflow(project, source, name, task, left, right, choose=None):
     """Crop each image to a horizontal x range: [from, to) like image[:, from:to].
 
     Images named with "left" keep the left range and "right" images the right range;
@@ -298,10 +289,10 @@ def create_end_cropped_workflow(project, source, name, task, left, right):
 
     return _create_cropped_workflow(project, source, name, task, crops, None,
                                     lambda: {"mode": "ends", "left": list(ranges["left"]),
-                                             "right": list(ranges["right"])})
+                                             "right": list(ranges["right"])}, choose)
 
 
-def _create_cropped_workflow(project, source, name, task, crops, fit, settings):
+def _create_cropped_workflow(project, source, name, task, crops, fit, settings, choose=None):
     """Write the crops of every source image into a new workspace and record their originals."""
     root = project_root(project)
     if task not in {"detect", "pose"}:
@@ -311,6 +302,9 @@ def _create_cropped_workflow(project, source, name, task, crops, fit, settings):
         raise ValueError("No supported images found in the selected folder")
     if fit:
         fit(inputs)
+    chosen = choose(inputs) if choose else inputs
+    # Numbers follow the whole folder, so an image keeps its tile names whichever share is imported.
+    numbers = {path: index for index, path in enumerate(inputs, start=1)}
     list_workflows(str(root))
     directory = root / "workflows"
     directory.mkdir(exist_ok=True)
@@ -321,8 +315,9 @@ def _create_cropped_workflow(project, source, name, task, crops, fit, settings):
         if destination.exists() or destination.is_symlink():
             raise ValueError("A workspace with this name already exists")
         tiles, manifests = {}, {}
-        for index, path in enumerate(inputs, start=1):
-            import_progress.report("cutting", index - 1, len(inputs))
+        for done, path in enumerate(chosen):
+            import_progress.report("cutting", done, len(chosen))
+            index = numbers[path]
             source_name = path.relative_to(source_folder).as_posix()
             original = str(original_image(path, manifests))
             try:
@@ -341,13 +336,52 @@ def _create_cropped_workflow(project, source, name, task, crops, fit, settings):
                 raise ValueError("A workspace with this name already exists")
             Path(staged["path"]).rename(destination)
     return {"name": name, "task": task, "path": str(destination), "images": str(destination / "images"),
-            "source_count": len(inputs), "tile_count": len(tiles), "width": None, "height": None}
+            "source_count": len(chosen), "tile_count": len(tiles), "width": None, "height": None}
+
+
+def choose_images(inputs, percent, added):
+    """The share of a folder to import: percent of all its images, picked at random among those not added yet.
+
+    Random rather than every n-th image, because names often alternate (left, right, left, ...). The fixed
+    seed makes the choice repeatable; a later import continues with the images that are left.
+    """
+    if type(percent) not in {int, float} or not 0 < percent <= 100:
+        raise ValueError("The share of images must be more than 0% and at most 100%")
+    left = [item for item in inputs if not added(item)]
+    if not left:
+        raise ValueError("Every image in this folder has already been added")
+    count = min(len(left), max(1, int(len(inputs) * percent / 100 + 0.5)))
+    picked = random.Random(0).sample(range(len(left)), count)
+    return [left[index] for index in sorted(picked)]
+
+
+TILE_KINDS = {"grid": re.compile(r"_y\d{6}_x\d{6}$"), "ends": re.compile(r"_(left|right)_x\d{6}$")}
+
+
+def tiling_kind(tiling):
+    return "full" if tiling is None else "ends" if isinstance(tiling, dict) and tiling.get("mode") == "ends" else "grid"
+
+
+def _cut_originals(root, kind):
+    """Originals whose tiles (or end crops) are already in this project's images."""
+    manifest = root / ".aikensa" / "image-tiles.json"
+    data = json.loads(manifest.read_text(encoding="utf-8")) if manifest.exists() else {}
+    tiles = data.get("tiles") if isinstance(data, dict) else None
+    return {item["original"] for name, item in (tiles.items() if isinstance(tiles, dict) else ())
+            if isinstance(item, dict) and "original" in item and TILE_KINDS[kind].search(Path(name).stem)
+            and (root / "images" / name).is_file()}
+
+
+def is_added_original(originals):
+    """Test for images that were added themselves; a tile shares its original with others, so it never counts."""
+    manifests = {}
+    return lambda path: str(path.resolve()) in originals and original_image(path, manifests) == path.resolve()
 
 
 @contextmanager
-def tiled_import_source(source, tiling):
+def tiled_import_source(source, tiling, choose=None):
     """Prepare tiles or end crops off-workspace; callers publish only a completed import."""
-    grid = isinstance(tiling, dict) and set(tiling) - {"unit"} == {"width", "height", "overlap_percent"}
+    grid = isinstance(tiling, dict) and set(tiling) == {"width", "height", "overlap_percent"}
     ends = isinstance(tiling, dict) and set(tiling) == {"mode", "left", "right"} and tiling["mode"] == "ends"
     if not grid and not ends:
         raise ValueError("Specify tile width, height and overlap percentage, or left and right crop ranges")
@@ -356,12 +390,13 @@ def tiled_import_source(source, tiling):
     with tempfile.TemporaryDirectory(prefix="aikensa-import-tiles-") as temporary:
         staging = create_project(temporary, "staging")["project"]
         if ends:
-            yield create_end_cropped_workflow(staging, source, "tiles", "pose", tiling["left"], tiling["right"])
+            yield create_end_cropped_workflow(staging, source, "tiles", "pose", tiling["left"], tiling["right"], choose)
         else:
-            yield create_tiled_workflow(staging, source, "tiles", "detect", **tiling)
+            yield create_tiled_workflow(staging, source, "tiles", "detect", **tiling, choose=choose)
 
 
-def import_images(project, source, tiling=None):
+def import_images(project, source, tiling=None, percent=100):
+    """Copy a folder's images, or a share of them, into the project; images it already has are left out."""
     if tiling is not None:
         root = project_root(project)
         if isinstance(source, str) and source.strip():
@@ -369,7 +404,8 @@ def import_images(project, source, tiling=None):
             destination = (root / "images").resolve()
             if source_path == destination or source_path in destination.parents or destination in source_path.parents:
                 raise ValueError("Source and project images folder must not overlap")
-        with tiled_import_source(source, tiling) as tiled:
+        added = is_added_original(_cut_originals(root, tiling_kind(tiling)))
+        with tiled_import_source(source, tiling, lambda inputs: choose_images(inputs, percent, added)) as tiled:
             result = import_images(project, tiled["images"])
             result.update(source_count=tiled["source_count"], tile_count=tiled["tile_count"],
                           tile_width=tiled["width"], tile_height=tiled["height"])
@@ -409,14 +445,21 @@ def import_images(project, source, tiling=None):
                     raise ValueError(f"Imported images have conflicting names: {relative}")
                 targets.add(name_key)
                 stems.add(stem_key)
-                if target.parent.exists():
-                    if any(item.stem.casefold() == target.stem.casefold() and
-                           (item.suffix.lower() in IMAGE_SUFFIXES or item.suffix.lower() == ".json")
-                           for item in target.parent.iterdir() if item.is_file()):
-                        raise ValueError(f"An image or annotation with this name already exists: {relative}")
                 inputs.append((path, target))
         if not inputs:
             raise ValueError("No supported images found in the selected folder")
+        # Only the very same picture counts as added; another picture with its name is refused below.
+        inputs = choose_images(inputs, percent, lambda item: item[1].is_file() and filecmp.cmp(*item, shallow=False))
+        present = {}
+        for path, target in inputs:
+            folder = target.parent
+            if folder not in present:
+                present[folder] = {item.stem.casefold() for item in folder.iterdir() if item.is_file() and
+                                   (item.suffix.lower() in IMAGE_SUFFIXES or item.suffix.lower() == ".json")
+                                   } if folder.exists() else set()
+            if target.stem.casefold() in present[folder]:
+                raise ValueError("An image or annotation with this name already exists: "
+                                 f"{target.relative_to(destination)}")
         # Preserve tile ancestry when shared images are copied into another task.
         # Otherwise sibling tiles could be assigned to different training splits.
         manifests, additions = {}, {}

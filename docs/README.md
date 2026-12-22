@@ -71,10 +71,16 @@ The project's **source images** are the original images shared by its tasks,
 kept full size. Add them with **Add or view source images** on the project
 page. A task does not change them: it copies them when you add images to it.
 
-Each task's **Images** page has one **Add images** card with two choices:
+Each task's **Images** page has one **Add images** card with these choices:
 
 - **Images from:** **Project source images** (copies the project's source
   images into this task) or **Another folder**.
+- **Share of images (%):** how many of the folder's images to add. 10% of 300
+  images adds 30, picked at random; the page shows the number. Adding again
+  continues with images that are not in the task yet, so another 10% adds 30
+  different ones and 100% adds the rest. Tiles and end crops of the same image
+  count separately. Another picture with the name of an existing one is still
+  refused.
 - **Prepare as:**
   - **Full images** copies each image as it is.
   - **Grid tiles** cuts each image into overlapping tiles of the width,
@@ -83,12 +89,9 @@ Each task's **Images** page has one **Add images** card with two choices:
     page shows that size and lowers any larger value to it (for example, a
     1024 px height becomes 512 px for 3072 × 512 images). Each field
     remembers the value you entered (1024 px by default), so it goes back up
-    for larger images. With **Tile size in: % of each image**, width and height
-    are a percentage of every image's own size (25% × 100% by default), so
-    images of different sizes get the same number of tiles; the page shows the
-    pixel size on the largest image.
-  - **Left and right ends** (keypoint tasks, and the project's source images)
-    keeps a From x / To x range for left images and one for right images. A
+    for larger images.
+  - **Left and right ends** (detection and keypoint tasks, and the project's
+    source images) keeps a From x / To x range for left images and one for right images. A
     range keeps the columns from From x up to, but not including, To x (like
     `image[:, from:to]`). Images whose file name contains "left" keep the left
     range, "right" images keep the right range, and images naming neither side

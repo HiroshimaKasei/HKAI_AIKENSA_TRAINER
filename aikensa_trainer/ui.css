@@ -703,7 +703,9 @@ body.page-settings header #openSettings { border-color: var(--blue); background:
   #labeling.explorer-collapsed .label-workspace { grid-template-columns: minmax(0, 1fr) 290px; }
 }
 #importTileOptions.import-prep { padding: 14px 16px; border: 1px solid var(--border); margin: 8px 0 4px; }
-#importTileUnitRow .choice-caption { margin-top: 0; }
+.import-share label { margin-top: 16px; }
+.import-share-row { display: flex; align-items: center; gap: 14px; }
+.import-share-row input { width: 110px; flex: none; }
 .import-progress { display: flex; align-items: center; gap: 14px; margin-top: 14px; }
 .import-progress.hidden { display: none; }
 .import-progress progress { flex: 0 1 420px; min-width: 120px; height: 10px; accent-color: var(--blue); }

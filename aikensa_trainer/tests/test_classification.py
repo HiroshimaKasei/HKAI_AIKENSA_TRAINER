@@ -24,7 +24,8 @@ class ClassificationTests(unittest.TestCase):
 
     def test_import_organize_and_prepare_preserves_sources(self):
         first = classification.import_images(str(self.root), str(self.source))
-        second = classification.import_images(str(self.root), str(self.source))
+        # A second batch from the same originals, here as one tile each.
+        second = classification.import_images(str(self.root), str(self.source), {"width": 20, "height": 20, "overlap_percent": 0})
         for batch, label in ((first["id"], "OK"), (second["id"], "NG")):
             for index in range(4):
                 classification.assign(str(self.root), batch, index, label)
@@ -102,6 +103,15 @@ class ClassificationTests(unittest.TestCase):
     def labels(self):
         return sorted((Path(item["source"]).parts[-1], item["label"]) for batch in crops.list_batches(str(self.root))
                       for item in batch["items"])
+
+    def test_a_share_of_unsorted_images_continues_with_the_images_that_are_left(self):
+        folder = self.folder("mixed", [(i, 9, 9) for i in range(10)])
+        tiling = {"width": 10, "height": 20, "overlap_percent": 0}
+        for prepared, files in ((None, 1), (tiling, 2)):
+            counts = [classification.import_images(str(self.root), folder, prepared, share)["count"] for share in (30, 30, 100)]
+            self.assertEqual(counts, [3 * files, 3 * files, 4 * files])
+            with self.assertRaisesRegex(ValueError, "already been added"):
+                classification.import_images(str(self.root), folder, prepared)
 
     def test_class_folder_import_reports_every_image(self):
         from unittest.mock import patch

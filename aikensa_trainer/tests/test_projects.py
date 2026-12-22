@@ -38,7 +38,7 @@ class ProjectTests(unittest.TestCase):
         self.assertEqual((project / "images" / "one.png").read_bytes(), (self.source / "one.png").read_bytes())
         self.assertTrue((project / "images" / "nested" / "two.jpg").exists())
         self.assertFalse((project / "images" / "one.json").exists())
-        with self.assertRaisesRegex(ValueError, "already exists"):
+        with self.assertRaisesRegex(ValueError, "already been added"):
             import_images(str(project), str(self.source))
         self.assertTrue((self.source / "one.png").exists())
 
@@ -291,25 +291,43 @@ class ProjectTests(unittest.TestCase):
         counts = export_labelme(copied["images"], self.root / "split", "detect", ["part"])
         self.assertEqual((counts["train"], counts["val"]), (4, 4))
 
-    def test_percent_tiles_follow_each_image_and_validate(self):
-        source = self.root / "mixed"
+    def many(self, count):
+        source = self.root / "many"
         source.mkdir()
-        Image.new("RGB", (400, 100)).save(source / "long.png")
-        Image.new("RGB", (200, 50)).save(source / "short.png")
-        project = create_project(str(self.root), "percent")["project"]
-        result = import_images(project, str(source), {"unit": "percent", "width": 25, "height": 100, "overlap_percent": 0})
-        self.assertEqual((result["source_count"], result["tile_count"]), (2, 8))
-        sizes = {}
-        for path in Path(result["images"]).iterdir():
-            with Image.open(path) as tile:
-                sizes.setdefault(path.name.split("_")[0], set()).add(tile.size)
-        self.assertEqual(sizes, {"long": {(100, 100)}, "short": {(50, 50)}})
-        for width, height in ((0, 50), (101, 50), (50, True), ("25", 50), (float("nan"), 50)):
+        for index in range(count):
+            Image.new("RGB", (40, 10), (index, 0, 0)).save(source / f"img_{index:03d}.png")
+        return source
+
+    def test_a_share_of_the_images_is_imported_and_the_next_import_continues(self):
+        source = self.many(30)
+        ends = {"mode": "ends", "left": [0, 10], "right": [30, 40]}
+        for name, tiling, files in (("full", None, 1), ("grid", {"width": 20, "height": 10, "overlap_percent": 0}, 2), ("ends", ends, 2)):
+            project = create_project(str(self.root), name)["project"]
+            images = Path(project) / "images"
+            first = import_images(project, str(source), tiling, 10)
+            self.assertEqual(first["count"], 3 * files)  # 10% of 30 images
+            stems = {path.name[:7] for path in images.iterdir()}
+            self.assertEqual(len(stems), 3)
+            import_images(project, str(source), tiling, 10)
+            self.assertEqual(len({path.name[:7] for path in images.iterdir()}), 6)
+            self.assertEqual(import_images(project, str(source), tiling)["count"], 24 * files)  # the rest
+            self.assertEqual(len(list(images.iterdir())), 30 * files)
+            with self.assertRaisesRegex(ValueError, "already been added"):
+                import_images(project, str(source), tiling, 10)
+        # Tiles do not stand in the way of end crops of the same images.
+        self.assertEqual(import_images(str(self.root / "grid"), str(source), ends)["count"], 60)
+
+    def test_share_is_validated_and_a_different_picture_with_the_same_name_is_refused(self):
+        source = self.many(3)
+        project = create_project(str(self.root), "checked")["project"]
+        for percent in (0, -1, 101, True, "10", None, float("nan")):
             with self.assertRaisesRegex(ValueError, "at most 100%"):
-                import_images(project, str(source), {"unit": "percent", "width": width, "height": height, "overlap_percent": 0})
-        with self.assertRaisesRegex(ValueError, "pixels or percent"):
-            import_images(project, str(source), {"unit": "cm", "width": 10, "height": 10, "overlap_percent": 0})
-        self.assertEqual(len(list(Path(result["images"]).iterdir())), 8)
+                import_images(project, str(source), None, percent)
+        self.assertEqual(import_images(project, str(source), None, 1)["count"], 1)  # never nothing
+        import_images(project, str(source))
+        Image.new("RGB", (40, 10), (0, 255, 0)).save(source / "img_001.png")
+        with self.assertRaisesRegex(ValueError, "already exists"):
+            import_images(project, str(source))
 
     def test_import_reports_processed_images_only_while_it_runs(self):
         from unittest.mock import patch

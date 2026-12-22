@@ -202,6 +202,16 @@ The user asked for Assist to work on all images of the project at once, with the
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
 
+## Session 2026-12-22 (later): share of images, end crops in detection
+
+The percentage in the previous request meant the number of images (10% of 300 = 30), not the tile size. The tile-size percentage (`unit`, committed in a75330a) was removed again; image-tiles.json files written with it stay readable.
+
+- projects.py `choose_images`: percent of all images in the folder, at least one, random with a fixed seed, only from images not added yet. "Added" means: full copies with identical content under the same name; tiles / end crops by original and kind in image-tiles.json (`_cut_originals`); classification by batch `prepared` and source. Tile numbers follow the whole folder, so names do not depend on the share.
+- Changed at 100% too: adding a folder again now adds only its new images instead of refusing the whole folder (detection, keypoints) or duplicating it (classification).
+- training-plan.js: **Share of images (%)** with the resulting number, reset to 100 for a new task; **Left and right ends** also for detection; after an import the editor rereads its folder (before, a second import was not listed until Refresh).
+
+Verification: Python 138 passed; Node 69 passed. Browser check on an isolated server with 300 images in a detection task with end crops: 10% → 60 crops, 10% → 60 more, 100% → the remaining 480, then all listed in Annotate. Not tried in the desktop window or on the user's project.
+
 ## Session 2026-12-22: percent tiles and import progress
 
 The user asked for tile size as a percentage of the image and for a display of how many images have been processed.

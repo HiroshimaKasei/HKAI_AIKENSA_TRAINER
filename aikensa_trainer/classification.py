@@ -13,7 +13,7 @@ from PIL import Image
 
 from aikensa_trainer import crops, import_progress
 from aikensa_trainer.dataset import IMAGE_SUFFIXES, original_image
-from aikensa_trainer.projects import RESERVED_NAMES, tiled_import_source
+from aikensa_trainer.projects import RESERVED_NAMES, choose_images, is_added_original, tiled_import_source, tiling_kind
 from aikensa_trainer.training import project_root
 
 
@@ -181,7 +181,13 @@ def class_summary(project):
             "unassigned": unassigned, "discarded": discarded}
 
 
-def import_images(project, source, tiling=None, *, _source_label=None):
+def _added_sources(project, kind):
+    """Images already imported in this preparation. Batches from before it was recorded do not count."""
+    return {item["source"] for batch in crops.list_batches(project)
+            if batch["status"] == "completed" and batch.get("prepared") == kind for item in batch["items"]}
+
+
+def import_images(project, source, tiling=None, percent=100, *, _source_label=None, _prepared="full"):
     if tiling is not None:
         root = project_root(project)
         if isinstance(source, str) and source.strip():
@@ -189,8 +195,11 @@ def import_images(project, source, tiling=None, *, _source_label=None):
             storage = (root / ".aikensa").resolve()
             if source_path == storage or storage in source_path.parents:
                 raise ValueError("Choose a folder outside the workspace storage")
-        with tiled_import_source(source, tiling) as tiled:
-            result = import_images(project, tiled["images"], _source_label=str(Path(source).expanduser().resolve()))
+        kind = tiling_kind(tiling)
+        added = is_added_original(_added_sources(project, kind))
+        with tiled_import_source(source, tiling, lambda inputs: choose_images(inputs, percent, added)) as tiled:
+            result = import_images(project, tiled["images"], _prepared=kind,
+                                   _source_label=str(Path(source).expanduser().resolve()))
             result.update(source_count=tiled["source_count"], tile_count=tiled["tile_count"],
                           tile_width=tiled["width"], tile_height=tiled["height"])
             return result
@@ -208,6 +217,7 @@ def import_images(project, source, tiling=None, *, _source_label=None):
                     and source in p.resolve().parents and storage not in p.resolve().parents)
     if not images:
         raise ValueError("No supported images found in the selected folder")
+    images = choose_images(images, percent, is_added_original(_added_sources(project, _prepared)))
     batch = uuid.uuid4().hex
     directory = root / ".aikensa" / "crops" / batch
     directory.mkdir(parents=True)
@@ -220,7 +230,7 @@ def import_images(project, source, tiling=None, *, _source_label=None):
             name = f"image_{i:08d}{image.suffix.lower()}"
             shutil.copy2(image, directory / name)
             items.append({"file": name, "source": str(original_image(image, manifests)), "label": None})
-        data = {"id": batch, "source": _source_label or str(source), "method": "import",
+        data = {"id": batch, "source": _source_label or str(source), "method": "import", "prepared": _prepared,
                 "status": "completed", "items": items}
         (directory / "batch.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
     except Exception:

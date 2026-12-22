@@ -23,6 +23,7 @@ function setup({workflow = null, task = "detect", workflows = []} = {}) {
   element("importTileWidth").valueAsNumber = 1024;
   element("importTileHeight").valueAsNumber = 1024;
   element("importTileOverlap").valueAsNumber = 20;
+  element("importShare").valueAsNumber = 100;
   element("importPrepFull").checked = true;
   element("importFromSource").checked = true;
   for (const [id, value] of [["importPrepFull", "full"], ["importTileModeGrid", "grid"], ["importTileModeEnds", "ends"],
@@ -190,7 +191,7 @@ test("source images come from a folder, stay plain images and return to the proj
   await s.element("importImages").onclick();
   const call = s.calls.api.find(item => item.path.endsWith("/import"));
   assert.equal(call.path, "/projects/import");
-  assert.deepEqual(JSON.parse(JSON.stringify(call.data)), {project: "C:\\project", source: "C:\\incoming"});
+  assert.deepEqual(JSON.parse(JSON.stringify(call.data)), {project: "C:\\project", source: "C:\\incoming", percent: 100});
   assert.equal(s.calls.navigation.at(-1), "dashboard");
   assert.equal(s.context.scopeBusy, false);
   assert.equal(s.element("importImages").disabled, false);
@@ -202,7 +203,7 @@ test("a task copies the project's source images, or a chosen folder, into the ta
   assert.equal(s.element("importFolderRow").classList.contains("hidden"), true);
   await s.element("importImages").onclick();
   let call = s.calls.api.find(item => item.path === "/projects/import");
-  assert.deepEqual(JSON.parse(JSON.stringify(call.data)), {project: TASK.path, source: "C:\\project\\images"});
+  assert.deepEqual(JSON.parse(JSON.stringify(call.data)), {project: TASK.path, source: "C:\\project\\images", percent: 100});
   assert.equal(s.calls.navigation.at(-1), "review");
   const folder = setup({workflow: TASK});
   await folder.from("folder");
@@ -266,10 +267,6 @@ test("tile width and height follow the largest image in the import source", asyn
     assert.equal(s.element("importTileLimit").textContent, message);
     assert.deepEqual([width.max, height.max, height.valueAsNumber], ["", "", 1024]);
   }
-  const before = s.calls.api.length;
-  await s.prep("full");
-  assert.equal(s.calls.api.length, before);
-  assert.equal(s.element("importTileLimit").textContent, "");
 });
 
 test("tiles from the project's source images are sized from those images", async () => {
@@ -315,7 +312,7 @@ test("grid tiles send their settings with the import", async () => {
   s.element("importTileOverlap").valueAsNumber = 0;
   await s.element("importImages").onclick();
   const call = s.calls.api.find(item => item.path === "/projects/import");
-  assert.deepEqual(JSON.parse(JSON.stringify(call.data.tiling)), {width: 2048, height: 1024, overlap_percent: 0, unit: "pixels"});
+  assert.deepEqual(JSON.parse(JSON.stringify(call.data.tiling)), {width: 2048, height: 1024, overlap_percent: 0});
   assert.equal(s.element("imageImportStatus").textContent, "12 importedImages");
 });
 
@@ -367,8 +364,20 @@ test("keypoint tasks can crop left and right ends; the right range follows the w
   assert.equal(s.element("importEndRightFrom").valueAsNumber, 300);
 });
 
-test("end crops are not offered in detection tasks and invalid ranges do not import", async () => {
+test("detection tasks can crop left and right ends too", async () => {
   const s = setup({workflow: TASK});
+  s.state.sizes = {"C:\\project\\images": {count: 6, width: 5742, height: 932}};
+  s.element("labelFolder").value = "C:\\project\\workflows\\Parts\\images";
+  await s.prep("ends");
+  assert.equal(s.element("importPrepEndsLabel").classList.contains("hidden"), false);
+  await s.element("importImages").onclick();
+  const call = s.calls.api.find(item => item.path === "/projects/import");
+  assert.deepEqual(JSON.parse(JSON.stringify(call.data.tiling)), {mode: "ends", left: [0, 512], right: [5230, 5742]});
+  assert.equal(s.element("labelFolder").value, "");  // The editor lists the added images.
+});
+
+test("end crops are not offered in classification tasks and invalid ranges do not import", async () => {
+  const s = setup({workflow: {name: "Sort", task: "classify", path: "C:\\project\\workflows\\Sort"}, task: "classify"});
   await s.prep("ends");
   assert.equal(s.element("importPrepEndsLabel").classList.contains("hidden"), true);
   assert.equal(s.element("importPrepFull").checked, true);
@@ -382,33 +391,27 @@ test("end crops are not offered in detection tasks and invalid ranges do not imp
   }
 });
 
-test("tile size can be a percentage of each image and keeps its own values", async () => {
+test("a share of the images can be imported and the page says how many that is", async () => {
   const s = setup({workflow: TASK});
-  s.state.sizes = {"C:\\project\\images": {count: 6, width: 5742, height: 932}};
-  await s.prep("grid");
-  const unit = name => {
-    s.element("importTileUnitPercent").checked = name === "percent";
-    s.element("importTileUnitPixels").checked = name === "pixels";
-    s.element("importTileUnitPercent").onchange();
-  };
-  const width = s.element("importTileWidth"), height = s.element("importTileHeight");
-  unit("percent");
-  assert.deepEqual([width.valueAsNumber, height.valueAsNumber, width.max, width.step], [25, 100, "100", "any"]);
-  assert.equal(s.element("importTileWidthLabel").textContent, "tileWidthPercent");
-  assert.equal(s.element("importTileLimit").textContent, "tilePercentHint");
-  width.valueAsNumber = 40; width.onchange();
-  unit("pixels");
-  assert.deepEqual([width.valueAsNumber, height.valueAsNumber, width.max], [1024, 932, "5742"]);
-  assert.equal(s.element("importTileWidthLabel").textContent, "tileWidth");
-  unit("percent");
-  assert.equal(width.valueAsNumber, 40);
-  await s.element("importImages").onclick();
-  const call = s.calls.api.find(item => item.path === "/projects/import");
-  assert.deepEqual(JSON.parse(JSON.stringify(call.data.tiling)), {width: 40, height: 100, overlap_percent: 20, unit: "percent"});
-  for (const value of [0, -5, 101, NaN]) {
-    width.valueAsNumber = value;
-    await assert.rejects(s.element("importImages").onclick(), /invalidImportPercent/);
+  s.state.sizes = {"C:\\project\\images": {count: 300, width: 5742, height: 932}};
+  await s.prep("full");
+  const share = s.element("importShare"), hint = s.element("importShareHint");
+  assert.equal(hint.textContent, "shareAll");
+  s.context.t = key => key === "sharePart" ? "{count} of {total}" : key;
+  for (const [value, text] of [[10, "30 of 300"], [0.1, "1 of 300"], [33.5, "101 of 300"]]) {
+    share.valueAsNumber = value; share.oninput();
+    assert.equal(hint.textContent, text);
   }
+  share.valueAsNumber = 10;
+  await s.element("importImages").onclick();
+  assert.equal(s.calls.api.find(item => item.path === "/projects/import").data.percent, 10);
+  const before = s.calls.api.length;
+  for (const value of [0, -5, 101, NaN]) {
+    share.valueAsNumber = value; share.oninput();
+    assert.equal(hint.textContent, "invalidImportShare");
+    await assert.rejects(s.element("importImages").onclick(), /invalidImportShare/);
+  }
+  assert.equal(s.calls.api.length, before);
 });
 
 test("a running import shows processed images and hides the bar when it ends or fails", async () => {
