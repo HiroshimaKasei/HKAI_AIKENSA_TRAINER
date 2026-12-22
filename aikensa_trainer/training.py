@@ -12,6 +12,7 @@ from pathlib import Path
 
 from aikensa_trainer import augmentation as augment_settings
 from aikensa_trainer import processes
+from aikensa_trainer.settings import training_workers
 
 
 def gpu_status():
@@ -144,6 +145,7 @@ def start_training(data):
     gpu = gpu_status()
     if device == "0" and not gpu["available"]:
         raise ValueError(gpu["message"])
+    workers = training_workers()
     run_id = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S-") + uuid.uuid4().hex[:8]
     run_dir = root / ".aikensa" / "runs" / run_id
     if labeled is not None:
@@ -152,7 +154,7 @@ def start_training(data):
         dataset = run_dir / "dataset"
     run_dir.mkdir(parents=True)
     job = {"id": run_id, "task": task, "dataset": str(dataset), "model": model,
-           "epochs": epochs, "imgsz": imgsz, "batch": batch, "device": device,
+           "epochs": epochs, "imgsz": imgsz, "batch": batch, "device": device, "workers": workers,
            "status": "starting", "created": datetime.now(timezone.utc).isoformat(),
            "experiment": experiment}
     if labeled is not None:
@@ -215,6 +217,28 @@ def runs(project):
             result.append({"id": path.parent.name, "status": "unreadable", "error": str(exc),
                            "experiment": DEFAULT_EXPERIMENT})
     return result
+
+
+def run_progress(project, run=None):
+    """The run the Train page shows: the newest active one, else the given one with its final status."""
+    root = project_root(project) / ".aikensa" / "runs"
+    shown = None
+    for path in sorted(root.glob("*/job.json"), reverse=True) if root.is_dir() else ():
+        try:
+            job = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue  # Results lists unreadable runs
+        active = job.get("status") in ACTIVE_STATUSES
+        if not active and (shown is not None or path.parent.name != run):
+            continue
+        shown = {key: job.get(key) for key in ("id", "status", "error", "model", "experiment", "epochs")}
+        try:
+            shown["progress"] = json.loads((path.parent / "progress.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            shown["progress"] = None  # nothing reported yet
+        if active:
+            break
+    return {"run": shown}
 
 
 def import_run(project, folder, experiment=None):

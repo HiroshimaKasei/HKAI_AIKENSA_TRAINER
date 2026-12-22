@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import sys
 import time
 import traceback
@@ -82,6 +83,66 @@ def classification_trainer(effects=(), whole_image=False):
     return Trainer
 
 
+class LiveProgress:
+    """Writes progress.json about once a second, so the page can show epochs, batches and losses while training.
+
+    Showing progress must never end a training, so problems here are only logged.
+    """
+
+    EVENTS = ("on_train_start", "on_train_epoch_start", "on_train_batch_end", "on_val_start", "on_val_batch_end",
+              "on_fit_epoch_end", "on_train_end")
+
+    def __init__(self, path, interval=1.0):
+        self.path, self.interval = path, interval
+        self.data, self.written, self.epoch_started = {"epoch": 0}, 0.0, None
+
+    def attach(self, model):
+        for event in self.EVENTS:
+            model.add_callback(event, lambda source, event=event: self.handle(event, source))
+
+    def handle(self, event, source):
+        try:
+            getattr(self, event)(source)
+            now = time.monotonic()
+            # Every change of phase is written at once; batches only when the last write is old enough.
+            if not event.endswith("batch_end") or now - self.written >= self.interval:
+                self.written = now
+                write_job(self.path, self.data)
+        except Exception:
+            traceback.print_exc()
+
+    def on_train_start(self, trainer):
+        self.data = {"phase": "training", "epoch": trainer.start_epoch + 1, "epochs": trainer.epochs,
+                     "batch": 0, "batches": len(trainer.train_loader)}
+
+    def on_train_epoch_start(self, trainer):
+        self.epoch_started = time.monotonic()
+        self.data.update(phase="training", epoch=trainer.epoch + 1, epochs=trainer.epochs, batch=0,
+                         batches=len(trainer.train_loader))
+
+    def on_train_batch_end(self, trainer):
+        if self.data["batch"] == 0 and "epoch_seconds" not in self.data:
+            self.epoch_started = time.monotonic()  # the first batch waits for the workers and the GPU to start
+        self.data["batch"] = min(self.data["batch"] + 1, self.data["batches"])
+        if time.monotonic() - self.written >= self.interval and trainer.tloss:
+            self.data["losses"] = {name: float(value) for name, value in trainer.tloss.items()}
+
+    def on_val_start(self, validator):
+        self.data.update(phase="validating", batch=0, batches=len(validator.dataloader))
+
+    def on_val_batch_end(self, validator):
+        self.data["batch"] = min(self.data["batch"] + 1, self.data["batches"])
+
+    def on_fit_epoch_end(self, trainer):
+        if self.epoch_started is not None:  # not for the final check of the best weights
+            self.data["epoch_seconds"] = time.monotonic() - self.epoch_started
+            self.epoch_started = None
+        self.data["metrics"] = {name: float(value) for name, value in trainer.metrics.items() if name.startswith("metrics/")}
+
+    def on_train_end(self, trainer):
+        self.data.update(phase="finishing", batch=0, batches=0)
+
+
 def main(run_dir):
     directory = Path(run_dir)
     path = directory / "job.json"
@@ -124,13 +185,17 @@ def main(run_dir):
 
             extra["trainer"] = classification_trainer(augmentation.build_transforms(job.get("effects") or []), True)
             extra["scale"] = 0.0  # no random crop: it could cut a defect out of an image labeled NG
+        LiveProgress(directory / "progress.json").attach(model)
         model.train(data=job["dataset"], epochs=job["epochs"], imgsz=job["imgsz"],
                     batch=job["batch"], device=job["device"], project=str(directory),
-                    name="output", exist_ok=False, workers=0, plots=True, **extra)
+                    name="output", exist_ok=False, workers=job.get("workers", 0), plots=True, **extra)
         job["status"] = "completed"
     except Exception as exc:
         job["status"] = "failed"
         job["error"] = f"{type(exc).__name__}: {exc}"
+        if job.get("workers") and re.search(r"DataLoader worker|paging file|shared memory|\bshm\b|WinError 1455", str(exc)):
+            job["error"] += (f" The {job['workers']} data loading workers may have run out of memory: "
+                             "lower their number in Settings, or use 0.")
         traceback.print_exc()
     write_job(path, job)
 

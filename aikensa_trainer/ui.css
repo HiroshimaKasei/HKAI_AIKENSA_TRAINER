@@ -713,3 +713,18 @@ body.page-settings header #openSettings { border-color: var(--blue); background:
 .card-head .toolbar { margin: 0; }
 .dataset-status { overflow-wrap: anywhere; }
 .dataset-status:empty { display: none; }
+.settings-section { margin: 26px 0 0; padding-top: 18px; border-top: 1px solid var(--border); }
+#settingsWorkers { max-width: 140px; }
+/* Live training progress: first in the Train page's side column. */
+.train-live { margin: 0; padding: 16px 18px; border-color: var(--blue); }
+.train-readiness > .train-live { grid-column: 1 / -1; }
+.train-live.hidden { display: none; }
+.train-live.bad { border-color: var(--bad); }
+.train-live h2 { margin: 0; }
+.train-live p { margin: 2px 0 0; }
+#trainLiveBars { display: grid; gap: 5px; margin-top: 12px; }
+#trainLiveBars.hidden { display: none; }
+.train-live progress { width: 100%; height: 12px; accent-color: var(--blue); }
+.train-live progress.thin { height: 7px; }
+#trainLiveDetail { margin-top: 10px; white-space: pre-line; overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
+.train-live .toolbar { margin-top: 12px; }

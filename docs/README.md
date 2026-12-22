@@ -91,8 +91,16 @@ window.
   (Annotate is **Check classes** for classification). Each task has its own
   images, labels and training runs.
 
-Preferences (projects folder, default import folder, language, appearance) are
-stored per Windows user in `%LOCALAPPDATA%\AIKENSA Trainer\settings.json`.
+Preferences (projects folder, default import folder, language, appearance, data
+loading workers) are stored per user in `%LOCALAPPDATA%\AIKENSA Trainer\settings.json`.
+
+**Data loading workers** (Settings → Training, 0–16, default 2) are extra
+processes that prepare images while the GPU trains. The number is used by every
+training started on this PC from then on. More is not always faster: on the RTX
+5060 PC with 1680 × 932 images, an epoch took 12.7 s with 0 workers, 7.0 s with
+2, 7.4 s with 4 and 8.7 s with 8 (batch 2), while memory use rose from 2.9 to
+10.9 GB. Checking the validation images uses up to twice the number. If a training stops with a memory or paging file error, lower the
+number; 0 uses no extra processes.
 
 ### Source images and tiling
 
@@ -225,7 +233,12 @@ labels.
    shown, when the split does not total 100%, the checked folder has no saved
    labels, no prepared dataset is chosen, or GPU 0 is selected but unavailable
    (the app does not switch to CPU for you). The start confirmation repeats the
-   run summary and the augmentation level. Saved detection/pose
+   run summary and the augmentation level. After starting, the page stays open
+   and **Training now** at the top of the side column shows the live progress:
+   the whole training (epoch, percent, time left), the current epoch (batches,
+   then validation images), losses and the latest score, with **Stop training**
+   and **Open results**. You can leave the page and come back; the training
+   continues. The time left appears after the first epoch. Saved detection/pose
    labels are converted automatically. Classification defaults to **Assigned
    images in this workspace**, shows the number of images per class, and
    prepares a new dataset when training starts. Unassigned/discarded images

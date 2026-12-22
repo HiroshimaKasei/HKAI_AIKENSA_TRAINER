@@ -24,6 +24,25 @@ class SettingsTests(unittest.TestCase):
                 settings.save_settings({"project_parent": ""})
                 self.assertEqual(settings.load_settings()["project_parent"], "")
 
+    def test_data_loading_workers_have_a_default_and_limits(self):
+        page = (Path(settings.__file__).with_name("index.html")).read_text(encoding="utf-8")
+        self.assertIn(f'id="settingsWorkers" type="number" min="0" max="{settings.MAX_WORKERS}" step="1" '
+                      f'value="{settings.DEFAULT_WORKERS}"', page)
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "settings.json"
+            with patch.object(settings, "SETTINGS_PATH", path):
+                self.assertEqual(settings.training_workers(), settings.DEFAULT_WORKERS)
+                for value in ("0", "8", "16"):
+                    settings.save_settings({"train_workers": value})
+                    self.assertEqual(settings.training_workers(), int(value))
+                for value in ("17", "-1", "2.5", "", "many", "\u0662"):
+                    with self.assertRaisesRegex(ValueError, "from 0 to 16"):
+                        settings.save_settings({"train_workers": value})
+                self.assertEqual(settings.training_workers(), 16)
+                path.write_text(json.dumps({"train_workers": "99"}))
+                with self.assertRaisesRegex(ValueError, "Invalid settings file"):
+                    settings.training_workers()
+
     def test_invalid_file_is_not_overwritten(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "settings.json"

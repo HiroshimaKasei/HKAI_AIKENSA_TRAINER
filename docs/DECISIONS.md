@@ -228,3 +228,9 @@ project's shared images, which new tasks then silently copied.
 - **WEBKIT_DISABLE_DMABUF_RENDERER=1** is set by default because WebKitGTK can show a blank window with NVIDIA's driver.
 - **One launcher script** (`aikensa-trainer.sh`) for setup, start and menu entry. PyTorch comes from the same CUDA index as on Windows; there is no silent CPU installation.
 - **Dataset files hold one task, without runs or weights**, so they stay small and can only add a new task. YOLO exports were not reused: they lose tile groups, group IDs and unlabeled images, and cannot be edited further.
+
+## Data loading workers and live progress (2026-12-22)
+
+- Training used `workers=0` since the first version, without a recorded reason; it is a common precaution on Windows, where every worker is a full process. It is now a per-PC setting, because the best number depends on the machine. **Default 2:** measured on this PC (RTX 5060, 16 threads, 32 GB; yolo26n, 640 px, 120 generated 1680×932 PNG images), it nearly halved the epoch time at batch 2 (12.7 → 7.0 s) and batch 8 (5.7 → 3.1 s). 4 and 8 workers were not faster than 2 at either batch size and used more memory (up to 10.9 GB instead of 6.4). Workers start with the training, so very short trainings gain little.
+- A failure that looks like exhausted memory with workers names the setting; the training is not restarted with other settings by itself.
+- After **Start training** the Train page stays open, because the live progress is there. It used to switch to Results.

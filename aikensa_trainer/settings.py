@@ -16,7 +16,13 @@ def data_folder():
 
 SETTINGS_PATH = data_folder() / "settings.json"
 LOCK = threading.Lock()
-KEYS = {"project_parent", "import_folder", "language", "theme"}
+KEYS = {"project_parent", "import_folder", "language", "theme", "train_workers"}
+# Processes that load images while the model trains. Each one needs memory of its own, so the default is small.
+DEFAULT_WORKERS, MAX_WORKERS = 2, 16
+
+
+def _valid_workers(value):
+    return value.isascii() and value.isdigit() and int(value) <= MAX_WORKERS
 
 
 def _read():
@@ -28,7 +34,8 @@ def _read():
     if any(not isinstance(value, str) for value in data.values()):
         raise ValueError(f"Invalid settings file: {SETTINGS_PATH}")
     if ("language" in data and data["language"] not in {"en", "ja"} or
-            "theme" in data and data["theme"] not in {"light", "dark"}):
+            "theme" in data and data["theme"] not in {"light", "dark"} or
+            "train_workers" in data and not _valid_workers(data["train_workers"])):
         raise ValueError(f"Invalid settings file: {SETTINGS_PATH}")
     return data
 
@@ -36,6 +43,10 @@ def _read():
 def load_settings():
     with LOCK:
         return _read()
+
+
+def training_workers():
+    return int(load_settings().get("train_workers", DEFAULT_WORKERS))
 
 
 def save_settings(changes):
@@ -54,6 +65,8 @@ def save_settings(changes):
             raise ValueError("Invalid language")
         if key == "theme" and value not in {"light", "dark"}:
             raise ValueError("Invalid theme")
+        if key == "train_workers" and not _valid_workers(value):
+            raise ValueError(f"Data loading workers must be a whole number from 0 to {MAX_WORKERS}")
     with LOCK:
         data = _read()
         data.update(changes)

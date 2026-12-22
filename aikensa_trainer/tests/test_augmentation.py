@@ -62,6 +62,9 @@ class AugmentationSettingsTests(unittest.TestCase):
 @unittest.skipUnless(HAS_ALBUMENTATIONS, "albumentations is not installed")
 class AlbumentationsTests(unittest.TestCase):
     def setUp(self):
+        workers = patch("aikensa_trainer.training.training_workers", return_value=3)
+        workers.start()
+        self.addCleanup(workers.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
 

@@ -202,6 +202,15 @@ The user asked for Assist to work on all images of the project at once, with the
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
 
+## Session 2026-12-22 (later): workers setting, live training progress
+
+The user asked why training used 0 workers and wanted the number on the Settings page, and live progress on the Train page like YOLO's progress bar.
+
+- settings.py: `train_workers` ("0"–"16", default 2, `training_workers()`); training.py stores it as `workers` in job.json; worker.py uses it (0 for jobs without it) and points to the setting after a memory failure. An older version of the app refuses a settings file with this key.
+- worker.py `LiveProgress`, `/runs/progress` (training.run_progress), training-progress.js and `#trainLive`. Starting a training no longer switches to Results.
+
+Verification: Python 149 passed; Node 78 passed. Isolated server on the RTX 5060: workers saved in Settings as 3 and used by a 4-epoch detection training on 120 generated images; the card followed loading, batches, validation, saving and the end; leaving the page and coming back, Japanese, and Stop (all processes gone within 0.3 s). Afterwards the time estimate was changed to leave out the start-up and to disappear while saving; that change has only been tested automatically. Not tried: pose and classification with live progress, Ubuntu, the user's own project.
+
 ## Session 2026-12-22 (later): Ubuntu version, dataset export and import
 
 The user asked for an Ubuntu version, and to label on one machine, export the dataset with its annotations, and train on another.

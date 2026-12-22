@@ -12,12 +12,15 @@ from PIL import Image
 
 from aikensa_trainer.run_results import run_histories
 from aikensa_trainer.training import (create_experiment, experiment_name, experiments, import_run, move_run, runs,
-                                      start_training)
-from aikensa_trainer.worker import main as run_worker
+                                      run_progress, start_training)
+from aikensa_trainer.worker import LiveProgress, main as run_worker
 
 
 class TrainingTests(unittest.TestCase):
     def setUp(self):
+        workers = patch("aikensa_trainer.training.training_workers", return_value=3)
+        workers.start()
+        self.addCleanup(workers.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
 
@@ -81,9 +84,68 @@ class TrainingTests(unittest.TestCase):
             run_worker(run_dir)
         job = json.loads((run_dir / "job.json").read_text())
         self.assertEqual(job["status"], "completed")
+        self.assertEqual((job["workers"], model.train.call_args.kwargs["workers"]), (3, 3))
         self.assertEqual([job["dataset_counts"][k] for k in ("train", "val", "test")], [3, 1, 1])
         self.assertEqual(model.train.call_args.kwargs["data"], str(run_dir / "dataset" / "dataset.yaml"))
         self.assertTrue((run_dir / "dataset" / "images" / "test").is_dir())
+
+    def run_with(self, train, **job):
+        directory = self.root / ".aikensa" / "runs" / "live"
+        directory.mkdir(parents=True, exist_ok=True)
+        (directory / "job.json").write_text(json.dumps({
+            "id": "live", "task": "detect", "dataset": "data.yaml", "model": "yolo.pt", "epochs": 2, "imgsz": 64,
+            "batch": 1, "device": "cpu", "status": "starting", **job}))
+        callbacks = {}
+        model = Mock(task="detect", add_callback=lambda event, call: callbacks.setdefault(event, call))
+        model.train = lambda **options: train(callbacks)
+        with patch.dict(sys.modules, {"ultralytics": types.SimpleNamespace(YOLO=Mock(return_value=model))}), \
+                patch.dict(os.environ), patch("traceback.print_exc"):
+            run_worker(directory)
+        return directory, json.loads((directory / "job.json").read_text())
+
+    def test_memory_failure_with_workers_points_to_the_setting(self):
+        def fail(_):
+            raise RuntimeError("DataLoader worker (pid(s) 1234) exited unexpectedly")
+
+        self.assertIn("lower their number in Settings", self.run_with(fail, workers=4)[1]["error"])
+        self.assertNotIn("Settings", self.run_with(fail, workers=0)[1]["error"])
+
+    def test_live_progress_follows_epochs_batches_and_validation(self):
+        seen = []
+
+        def snapshot():
+            shown = run_progress(str(self.root))["run"]
+            seen.append((shown["status"], shown["progress"] and tuple(shown["progress"].get(k) for k in ("phase", "epoch", "batch", "batches"))))
+
+        def train(call):
+            snapshot()
+            trainer = types.SimpleNamespace(start_epoch=0, epoch=0, epochs=2, train_loader=[0] * 3, tloss={"box_loss": 1.5},
+                                            metrics={"metrics/mAP50(B)": 0.5, "val/box_loss": 2})
+            validator = types.SimpleNamespace(dataloader=[0] * 4)
+            call["on_train_start"](trainer)
+            for trainer.epoch in range(2):
+                call["on_train_epoch_start"](trainer)
+                for _ in trainer.train_loader:
+                    call["on_train_batch_end"](trainer)
+                snapshot()
+                call["on_val_start"](validator)
+                call["on_val_batch_end"](validator)
+                snapshot()
+                call["on_fit_epoch_end"](trainer)
+            trainer.metrics = None  # a problem in the display does not stop the training
+            call["on_fit_epoch_end"](trainer)
+
+        with patch("aikensa_trainer.worker.LiveProgress", lambda path: LiveProgress(path, interval=0)):
+            directory, job = self.run_with(train)
+        self.assertEqual(job["status"], "completed")
+        self.assertEqual(seen, [("running", None), ("running", ("training", 1, 3, 3)), ("running", ("validating", 1, 1, 4)),
+                                ("running", ("training", 2, 3, 3)), ("running", ("validating", 2, 1, 4))])
+        progress = json.loads((directory / "progress.json").read_text())
+        self.assertEqual((progress["losses"], progress["metrics"]), ({"box_loss": 1.5}, {"metrics/mAP50(B)": 0.5}))
+        self.assertGreaterEqual(progress["epoch_seconds"], 0)
+        # Without an active run only the run the page asks for is shown, with its final status.
+        self.assertIsNone(run_progress(str(self.root))["run"])
+        self.assertEqual(run_progress(str(self.root), "live")["run"]["status"], "completed")
 
     def test_pose_box_padding_is_stored_as_a_fraction_and_validated(self):
         base = {"project": str(self.root), "task": "pose", "model": "yolo-pose.pt",
@@ -184,6 +246,9 @@ if __name__ == "__main__":
 
 class SubProjectTests(unittest.TestCase):
     def setUp(self):
+        workers = patch("aikensa_trainer.training.training_workers", return_value=3)
+        workers.start()
+        self.addCleanup(workers.stop)
         self.temp = tempfile.TemporaryDirectory()
         self.root = Path(self.temp.name)
 
