@@ -19,7 +19,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: Ubuntu packages (the list of aikensa-trainer.sh)
         run: |
           eval "$(grep '^PACKAGES=' aikensa-trainer.sh)"
@@ -33,13 +33,17 @@ jobs:
           .aikensa-venv-cpython/bin/python -m pip install -r aikensa_trainer/requirements.txt
           .aikensa-venv-cpython/bin/python -m aikensa_trainer.update
       - name: Python tests
-        run: .aikensa-venv-cpython/bin/python -m unittest discover -s aikensa_trainer/tests
+        run: python3 .github/report.py .aikensa-venv-cpython/bin/python -m unittest discover -s aikensa_trainer/tests
+      # The steps below also run after a failed one, so a single run shows every problem.
       - name: Page tests
-        run: node --test aikensa_trainer/tests/test_*.js
+        if: ${{ !cancelled() }}
+        run: python3 .github/report.py node --test aikensa_trainer/tests/test_*.js
       - name: Launcher
+        if: ${{ !cancelled() }}
         run: |
           bash -n aikensa-trainer.sh
           test -x aikensa-trainer.sh
           ./aikensa-trainer.sh --shortcut
       - name: Open the window and close it again
-        run: xvfb-run -a .aikensa-venv-cpython/bin/python aikensa_trainer/tests/window_check.py
+        if: ${{ !cancelled() }}
+        run: python3 .github/report.py xvfb-run -a .aikensa-venv-cpython/bin/python aikensa_trainer/tests/window_check.py

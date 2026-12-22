@@ -1,5 +1,6 @@
 import json
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -72,7 +73,8 @@ class AppTests(unittest.TestCase):
                 patch.object(app.subprocess, "Popen", return_value=Mock(**{"poll.return_value": None})) as popen:
             self.app.run()
         command = popen.call_args.args[0]
-        self.assertEqual(Path(command[0]).name, "python.exe")
+        # Workers need a Python with a console on Windows; elsewhere the app's own one is right.
+        self.assertEqual(Path(command[0]), Path(sys.executable).with_name("python.exe") if app.WINDOWS else Path(sys.executable))
         self.assertEqual(command[-2:], ["aikensa_trainer.server", "--app"])
         self.assertTrue(self.app.shown)
         self.assertTrue(any('"update","warn"' in script for script in self.window.scripts))
