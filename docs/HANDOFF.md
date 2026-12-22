@@ -202,6 +202,12 @@ The user asked for Assist to work on all images of the project at once, with the
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
 
+## Session 2026-12-22 (later): right-click label menu
+
+The user asked to change the ID with a right-click, and that detections must be changeable. labeling.js: `openLabelMenu` / `showLabelMenu` (`#labelMenu`; labels with colour and number key, New label…; arrows, 1–9, Esc) for the annotation under the pointer, for the whole selection when it is part of one, or for a pending suggestion. Rows of pending suggestions have a label menu too (`relabelSuggestion`; not in the undo history, since nothing is added yet).
+
+Verification: Python 138 passed; Node 73 passed (the menu itself has no Node test). Browser check on an isolated server: one annotation, two selected ones (auto-saved), Esc, and suggestions changed by menu key and by list, then accepted and saved. The stock model found nothing on the drawn test images, so two suggestions were injected into its answer. Not tried in the desktop window or on the user's project.
+
 ## Session 2026-12-22 (later): label colours, box select, changing several annotations
 
 The user asked for detections in different colours, box select, and changing the ID. Read as: one colour per label (class), and changing the label of all selected annotations.

@@ -14,7 +14,8 @@
     autoOverlapSkipped: "{count} unchecked: a box is already on that object.",
     labelChangeClass: "Change the label of annotation {object}", labelNewClass: "New label…",
     labelNewClassPrompt: "Name of the new label:", labelBadClass: "Labels cannot be empty or contain commas.",
-    labelSelectHelp: "To select several annotations, drag a box around them with Select. Start on an empty spot, or hold Shift to start anywhere. Ctrl+click adds or removes one.",
+    labelMenuTitle: "Change label", labelMenuTitleMany: "Change label of {count}",
+    labelSelectHelp: "Right-click an annotation or a suggestion to change its label. To select several annotations, drag a box around them with Select. Start on an empty spot, or hold Shift to start anywhere. Ctrl+click adds or removes one.",
     labelSelected: "{count} selected", labelChangeAll: "Change label to…", labelDeleteAll: "Delete selected",
     labelApply: "Apply to selected", labelDeleteObject: "Delete annotation {object}", labelUnsaved: "Discard unsaved annotation changes?",
     labelEmpty: "Save an empty annotation as a confirmed negative image?",
@@ -43,7 +44,8 @@
     autoOverlapSkipped: "{count} 件はチェックを外しました：その対象にはすでに矩形があります。",
     labelChangeClass: "ラベル {object} のラベル名を変更", labelNewClass: "新しいラベル…",
     labelNewClassPrompt: "新しいラベル名：", labelBadClass: "ラベル名は空にできず、カンマも使えません。",
-    labelSelectHelp: "複数のラベルを選ぶには、「選択」ツールで囲むようにドラッグします。何もない場所から始めるか、Shift を押しながらどこからでも始められます。Ctrl+クリックで 1 つずつ追加・解除できます。",
+    labelMenuTitle: "ラベルを変更", labelMenuTitleMany: "{count} 件のラベルを変更",
+    labelSelectHelp: "図形や候補を右クリックするとラベル名を変更できます。複数のラベルを選ぶには、「選択」ツールで囲むようにドラッグします。何もない場所から始めるか、Shift を押しながらどこからでも始められます。Ctrl+クリックで 1 つずつ追加・解除できます。",
     labelSelected: "{count} 件を選択中", labelChangeAll: "ラベルを変更…", labelDeleteAll: "選択した図形を削除",
     labelApply: "選択した図形に適用", labelDeleteObject: "ラベル {object} を削除", labelUnsaved: "未保存の変更を破棄しますか？",
     labelEmpty: "ラベルなし画像として保存しますか？", labelNeedImage: "先に画像を開いてください。",
@@ -168,7 +170,7 @@
   Object.assign(text.en, {
     labelSaveNext: "Save & next", labelFolderOptions: "Folder options", labelAssistTab: "Assist",
     labelModelSetup: "Model setup", labelShortcuts: "Help & shortcuts",
-    labelShortcutHelp: "Ctrl+S: save · Ctrl+Enter: save & next · A/D: previous/next · 1–9: change the selected annotations to that label · Drag or Shift+drag: select several · Ctrl+A: select all · Delete: delete selected · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest. Tool shortcuts do not run while typing.",
+    labelShortcutHelp: "Ctrl+S: save · Ctrl+Enter: save & next · A/D: previous/next · 1–9: change the selected annotations to that label · Right-click: label menu · Drag or Shift+drag: select several · Ctrl+A: select all · Delete: delete selected · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest. Tool shortcuts do not run while typing.",
     labelLastSaved: "Saved. This is the last image in this folder.", labelSavedFiles: "with saved labels",
     labelCropExport: "Export crops", cropExportFolder: "Export folder", cropExportLocation: "Export location",
     cropExportHelp: "Each export creates a new subfolder with PNG crops grouped by label.",
@@ -189,7 +191,7 @@
   Object.assign(text.ja, {
     labelSaveNext: "保存して次へ", labelFolderOptions: "フォルダー設定", labelAssistTab: "ラベル補助",
     labelModelSetup: "モデル設定", labelShortcuts: "ヘルプ・ショートカット",
-    labelShortcutHelp: "Ctrl+S：保存 · Ctrl+Enter：保存して次へ · A/D：前へ/次へ · 1～9：選択した図形をその番号のラベルに変更 · ドラッグまたは Shift+ドラッグ：複数選択 · Ctrl+A：すべて選択 · Delete：選択した図形を削除 · V：選択 · B：矩形 · R：SAM 矩形 · P：点 · L：直線 · E：見本の矩形 · F：全体表示 · G：候補生成。文字入力中はツールのキー操作を無効にします。",
+    labelShortcutHelp: "Ctrl+S：保存 · Ctrl+Enter：保存して次へ · A/D：前へ/次へ · 1～9：選択した図形をその番号のラベルに変更 · 右クリック：ラベルのメニュー · ドラッグまたは Shift+ドラッグ：複数選択 · Ctrl+A：すべて選択 · Delete：選択した図形を削除 · V：選択 · B：矩形 · R：SAM 矩形 · P：点 · L：直線 · E：見本の矩形 · F：全体表示 · G：候補生成。文字入力中はツールのキー操作を無効にします。",
     labelLastSaved: "保存しました。このフォルダーの最後の画像です。", labelSavedFiles: "枚に保存済みラベル",
     labelCropExport: "切り出し出力", cropExportFolder: "出力先フォルダー", cropExportLocation: "出力先",
     cropExportHelp: "出力ごとに新しいサブフォルダーを作成し、ラベル別に PNG を保存します。",
@@ -468,11 +470,92 @@
 
   // The label chosen in a picker, asking for a name when it is a new one; "" when that is cancelled or invalid.
   function pickedLabel(picker, suggestion) {
-    if (picker.value !== "\u0000new") return picker.value;
+    return picker.value === "\u0000new" ? newLabelName(suggestion) : picker.value;
+  }
+  function newLabelName(suggestion) {
     const label = (prompt(t("labelNewClassPrompt"), suggestion) || "").trim();
     if (label.includes(",")) { toast(t("labelBadClass")); return ""; }
     return label;
   }
+
+  // Right-click menu on the image: every label with its colour and number key, for all selected annotations.
+  function closeLabelMenu() {
+    const menu = $("labelMenu");
+    if (menu.classList.contains("hidden")) return;
+    if (menu.contains(document.activeElement)) document.activeElement.blur();
+    menu.classList.add("hidden");
+  }
+  function openLabelMenu(event) {
+    event.preventDefault();
+    closeLabelMenu();
+    if (!state.image || state.loading || state.saving || state.gesture || state.draft.length) return;
+    const point = imagePoint(event), pos = screen(event);
+    if (pos[0] < state.x || pos[1] < state.y || pos[0] >= state.x + state.width * state.scale ||
+        pos[1] >= state.y + state.height * state.scale) return;
+    const under = shapes => [...shapes.keys()].filter(index => hitShape(shapes[index], point, 8 / state.scale));
+    // Suggestions waiting for review are drawn on top, so they come first; they change before they are added.
+    const suggested = under(state.suggestions).filter(index => !state.excludedSuggestions.has(index)).pop();
+    if (suggested !== undefined) {
+      const suggestions = state.suggestions;
+      showLabelMenu(event, [suggestions[suggested]], label => { if (state.suggestions === suggestions) relabelSuggestion(suggested, label); });
+      return;
+    }
+    const hits = under(state.shapes);
+    if (!hits.length) return;
+    // On a selected annotation the menu is for the whole selection; otherwise for the topmost one there.
+    if (!hits.some(index => state.selection.has(index))) selectShape(hits[hits.length - 1]);
+    draw();
+    const indices = [...state.selection], path = state.path;
+    showLabelMenu(event, indices.map(index => state.shapes[index]), label => { if (state.path === path) relabel(indices, label); });
+  }
+  function showLabelMenu(event, shapes, change) {
+    const menu = $("labelMenu"), labels = labelChoices(), used = new Set(shapes.map(shape => shape.label));
+    const title = document.createElement("div");
+    title.className = "label-menu-title";
+    title.textContent = shapes.length > 1 ? t("labelMenuTitleMany").replace("{count}", shapes.length) : t("labelMenuTitle");
+    const choose = label => {
+      closeLabelMenu();
+      if (label) change(label);
+    };
+    const item = (text, key, color, action) => {
+      const button = document.createElement("button"), swatch = document.createElement("i"), name = document.createElement("span"), hint = document.createElement("kbd");
+      button.type = "button"; button.setAttribute("role", "menuitem");
+      swatch.style.background = color || "transparent";
+      name.textContent = text; hint.textContent = key;
+      button.append(swatch, name, hint);
+      button.onclick = action;
+      return button;
+    };
+    menu.setAttribute("aria-label", title.textContent);
+    menu.replaceChildren(title, ...labels.map((label, at) => {
+      const button = item(label, at < 9 ? String(at + 1) : "", labelSelection.colorOf(label, labels), () => choose(label));
+      button.classList.toggle("current", used.size === 1 && used.has(label));
+      return button;
+    }), item(t("labelNewClass"), "", "", () => { closeLabelMenu(); choose(newLabelName(shapes[0].label)); }));
+    menu.classList.remove("hidden");
+    // Beside the pointer, but always fully inside the window.
+    menu.style.left = `${Math.max(4, Math.min(event.clientX + 2, innerWidth - menu.offsetWidth - 4))}px`;
+    menu.style.top = `${Math.max(4, Math.min(event.clientY + 2, innerHeight - menu.offsetHeight - 4))}px`;
+    (menu.querySelector(".current") || menu.querySelector("button")).focus({preventScroll: true});
+  }
+  function relabelSuggestion(index, label) {
+    if (state.loading || state.saving || !state.suggestions[index]) return;
+    state.suggestions[index].label = label;
+    renderSuggestions(); draw();
+  }
+  $("labelMenu").onkeydown = event => {
+    event.stopPropagation();  // The editor's own shortcuts wait until the menu is closed.
+    const items = [...$("labelMenu").querySelectorAll("button")], at = items.indexOf(document.activeElement);
+    const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
+    if (step) items[(at + step + items.length) % items.length].focus();
+    else if (/^[1-9]$/.test(event.key) && Number(event.key) < items.length) items[Number(event.key) - 1].click();
+    else if (event.key === "Escape" || event.key === "Tab") closeLabelMenu();
+    else return;
+    event.preventDefault();
+  };
+  $("labelMenu").oncontextmenu = event => event.preventDefault();
+  document.addEventListener("pointerdown", event => { if (!$("labelMenu").contains(event.target)) closeLabelMenu(); }, true);
+  for (const type of ["blur", "resize"]) window.addEventListener(type, closeLabelMenu);
 
   // Actions for several selected annotations, above the list.
   function renderSelection(labels) {
@@ -499,9 +582,21 @@
         if (checkbox.checked) state.excludedSuggestions.delete(index); else state.excludedSuggestions.add(index);
         draw();
       };
-      label.style.setProperty("--label-color", labelSelection.colorOf(shape.label, labels));
-      label.append(checkbox, document.createTextNode(`${index + 1}. ${shape.label} · ${shape.shape_type}`));
-      list.append(label);
+      label.append(checkbox, document.createTextNode(`${index + 1}. ${shape.shape_type}`));
+      const row = document.createElement("div"), picker = document.createElement("select");
+      row.className = "label-suggestion";
+      row.style.setProperty("--label-color", labelSelection.colorOf(shape.label, labels));
+      picker.className = "label-shape-class";
+      picker.title = t("labelChangeClass").replace("{object}", () => `${index + 1}. ${shape.label}`);
+      picker.setAttribute("aria-label", picker.title);
+      fillLabelPicker(picker, labels);
+      picker.value = shape.label;
+      picker.onchange = () => {
+        const chosen = pickedLabel(picker, shape.label);
+        if (chosen) relabelSuggestion(index, chosen); else picker.value = shape.label;
+      };
+      row.append(label, picker);
+      list.append(row);
     });
     renderShapes();  // Suggested labels are offered and numbered like the others.
   }
@@ -1488,7 +1583,8 @@
     state.gesture = null; canvas.classList.remove("panning"); draw(); renderShapes();
   });
   canvas.addEventListener("auxclick", event => { if (event.button === 1) event.preventDefault(); });
-  canvas.addEventListener("wheel", event => { event.preventDefault(); const [x, y] = screen(event); zoom(event.deltaY < 0 ? 1.2 : 1 / 1.2, x, y); }, {passive: false});
+  canvas.addEventListener("contextmenu", openLabelMenu);
+  canvas.addEventListener("wheel", event => { closeLabelMenu(); event.preventDefault(); const [x, y] = screen(event); zoom(event.deltaY < 0 ? 1.2 : 1 / 1.2, x, y); }, {passive: false});
   canvas.addEventListener("dblclick", event => {
     if (!["polygon", "linestrip"].includes(state.tool)) return;
     event.preventDefault();

@@ -434,9 +434,12 @@ With Node.js installed, run the dependency-free navigation tests:
    that it has been reviewed. In a named workflow, browse only within its
    imported images folder; the project-level workspace can also browse external folders.
 2. Select an annotation in the list or on the canvas to drag it or its
-   vertices. To change an annotation's label, for example a box the model
-   labeled CLIPBROWN that is really CLIPWHITE, pick the label in the menu on its
-   row in **Annotations**; **New label…** asks for a name. Or select the
+   vertices. **Right-click** an annotation on the image, with any tool, to
+   change its label: click the label or press its number. With several
+   selected, the menu changes all of them. Model suggestions that are not
+   accepted yet can be changed the same way, or with the menu on their row in
+   **Assist**. You can also pick the label in the menu on an annotation's row
+   in **Annotations**; **New label…** asks for a name. Or select the
    annotation and press **1–9**: the numbers match the menu, which lists the
    labels used in this folder in alphabetical order. The change can be undone
    and is auto-saved like any edit. Change the group ID with **Apply to selected**. Use the
