@@ -202,6 +202,15 @@ The user asked for Assist to work on all images of the project at once, with the
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
 
+## Session 2026-12-22 (later): label colours, box select, changing several annotations
+
+The user asked for detections in different colours, box select, and changing the ID. Read as: one colour per label (class), and changing the label of all selected annotations.
+
+- label-selection.js (new): palette shared with Results, shapes touched by a box, joint move limit, selection after removal.
+- labeling.js: `state.selection` (Set); `state.selected` is its last entry, and assigning it selects one shape. The select gesture starts on empty space or with Shift/Ctrl anywhere. Relabel, delete, move and Apply act on the whole selection as one undo step. Movements up to 3 px count as a click, so selecting no longer nudges a box. Suggestions use their label's colour, dashed. Label names are drawn on coloured tags.
+
+Verification: Python 138 passed; Node 73 passed. Browser check on an isolated server with five labeled clips per image: colours, box select from inside and outside the image, key and menu relabel with auto-save, undo, moving two together, Ctrl+click, Ctrl+A with Apply, delete and undo. Shift+drag was checked with synthetic pointer events because the test tool did not send Shift while dragging. Not seen: coloured model suggestions (no model weights at hand), the desktop window, the user's project.
+
 ## Session 2026-12-22 (later): share of images, end crops in detection
 
 The percentage in the previous request meant the number of images (10% of 300 = 30), not the tile size. The tile-size percentage (`unit`, committed in a75330a) was removed again; image-tiles.json files written with it stay readable.

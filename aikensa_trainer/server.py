@@ -93,6 +93,9 @@ class Handler(BaseHTTPRequestHandler):
         elif self.path == "/run-results.js":
             content = Path(__file__).with_name("run-results.js").read_bytes()
             content_type = "text/javascript; charset=utf-8"
+        elif self.path == "/label-selection.js":
+            content = Path(__file__).with_name("label-selection.js").read_bytes()
+            content_type = "text/javascript; charset=utf-8"
         elif self.path == "/label-autosave.js":
             content = Path(__file__).with_name("label-autosave.js").read_bytes()
             content_type = "text/javascript; charset=utf-8"

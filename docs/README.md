@@ -441,6 +441,17 @@ With Node.js installed, run the dependency-free navigation tests:
    labels used in this folder in alphabetical order. The change can be undone
    and is auto-saved like any edit. Change the group ID with **Apply to selected**. Use the
    trash button beside an annotation to remove that row and **Undo** to restore it.
+   **Colours:** each label has its own colour, on the image and in the list;
+   labels are coloured in alphabetical order, as classes are in Results (after
+   ten labels the colours repeat).
+   **Several annotations at once:** with **Select**, drag a box around them. It
+   takes every annotation it touches. Start on an empty spot, or hold **Shift**
+   to start on top of an annotation or to add to the selection; **Ctrl+click**
+   adds or removes one, and **Ctrl+A** selects all. Then choose a label under
+   **Change label to…** or press **1–9** to change all of them, press **Delete**
+   to remove them, or drag one to move them together. **Apply to selected** sets
+   the label and group ID of all of them (different group IDs are kept when the
+   field is empty). Each of these is one step for **Undo**.
    **Two boxes on one object:** two rectangles that overlap by at least half are
    treated as the same object labeled twice. Their rows show ⚠ and name each
    other; the image shows ⚠ in the explorer, the filter **Two boxes on one

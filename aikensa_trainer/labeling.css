@@ -106,3 +106,10 @@ body.annotating .label-panel .row>div{flex:1;min-width:0}
 .label-filter-row input{flex:1;min-width:0}
 .label-filter-row select{width:auto;max-width:48%}
 .label-shape-row.overlap .label-shape-select{color:var(--warn,#e0b050);font-weight:600}
+
+.label-shape-row{box-shadow:inset 4px 0 0 var(--label-color,transparent);padding-left:5px;margin-bottom:2px}
+.label-selection{position:sticky;top:0;z-index:2;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:center;margin:8px 0;padding:10px;border:1px solid var(--blue);border-radius:8px;background:var(--panel)}
+.label-selection.hidden{display:none}
+.label-selection select{grid-column:1/-1;grid-row:2}
+.label-selection .btn{min-height:30px;padding:4px 10px}
+.label-suggestions label{box-shadow:inset 4px 0 0 var(--label-color,transparent);padding-left:12px}

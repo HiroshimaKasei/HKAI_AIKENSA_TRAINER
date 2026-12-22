@@ -14,6 +14,8 @@
     autoOverlapSkipped: "{count} unchecked: a box is already on that object.",
     labelChangeClass: "Change the label of annotation {object}", labelNewClass: "New label…",
     labelNewClassPrompt: "Name of the new label:", labelBadClass: "Labels cannot be empty or contain commas.",
+    labelSelectHelp: "To select several annotations, drag a box around them with Select. Start on an empty spot, or hold Shift to start anywhere. Ctrl+click adds or removes one.",
+    labelSelected: "{count} selected", labelChangeAll: "Change label to…", labelDeleteAll: "Delete selected",
     labelApply: "Apply to selected", labelDeleteObject: "Delete annotation {object}", labelUnsaved: "Discard unsaved annotation changes?",
     labelEmpty: "Save an empty annotation as a confirmed negative image?",
     labelNeedImage: "Open an image first.", labelNeedClass: "Enter a label first.",
@@ -41,6 +43,8 @@
     autoOverlapSkipped: "{count} 件はチェックを外しました：その対象にはすでに矩形があります。",
     labelChangeClass: "ラベル {object} のラベル名を変更", labelNewClass: "新しいラベル…",
     labelNewClassPrompt: "新しいラベル名：", labelBadClass: "ラベル名は空にできず、カンマも使えません。",
+    labelSelectHelp: "複数のラベルを選ぶには、「選択」ツールで囲むようにドラッグします。何もない場所から始めるか、Shift を押しながらどこからでも始められます。Ctrl+クリックで 1 つずつ追加・解除できます。",
+    labelSelected: "{count} 件を選択中", labelChangeAll: "ラベルを変更…", labelDeleteAll: "選択した図形を削除",
     labelApply: "選択した図形に適用", labelDeleteObject: "ラベル {object} を削除", labelUnsaved: "未保存の変更を破棄しますか？",
     labelEmpty: "ラベルなし画像として保存しますか？", labelNeedImage: "先に画像を開いてください。",
     labelNeedClass: "先にラベル名を入力してください。", labelNeedSelection: "先に図形を選択してください。",
@@ -164,7 +168,7 @@
   Object.assign(text.en, {
     labelSaveNext: "Save & next", labelFolderOptions: "Folder options", labelAssistTab: "Assist",
     labelModelSetup: "Model setup", labelShortcuts: "Help & shortcuts",
-    labelShortcutHelp: "Ctrl+S: save · Ctrl+Enter: save & next · A/D: previous/next · 1–9: change the selected annotation to that label · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest. Tool shortcuts do not run while typing.",
+    labelShortcutHelp: "Ctrl+S: save · Ctrl+Enter: save & next · A/D: previous/next · 1–9: change the selected annotations to that label · Drag or Shift+drag: select several · Ctrl+A: select all · Delete: delete selected · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest. Tool shortcuts do not run while typing.",
     labelLastSaved: "Saved. This is the last image in this folder.", labelSavedFiles: "with saved labels",
     labelCropExport: "Export crops", cropExportFolder: "Export folder", cropExportLocation: "Export location",
     cropExportHelp: "Each export creates a new subfolder with PNG crops grouped by label.",
@@ -185,7 +189,7 @@
   Object.assign(text.ja, {
     labelSaveNext: "保存して次へ", labelFolderOptions: "フォルダー設定", labelAssistTab: "ラベル補助",
     labelModelSetup: "モデル設定", labelShortcuts: "ヘルプ・ショートカット",
-    labelShortcutHelp: "Ctrl+S：保存 · Ctrl+Enter：保存して次へ · A/D：前へ/次へ · 1～9：選択した図形をその番号のラベルに変更 · V：選択 · B：矩形 · R：SAM 矩形 · P：点 · L：直線 · E：見本の矩形 · F：全体表示 · G：候補生成。文字入力中はツールのキー操作を無効にします。",
+    labelShortcutHelp: "Ctrl+S：保存 · Ctrl+Enter：保存して次へ · A/D：前へ/次へ · 1～9：選択した図形をその番号のラベルに変更 · ドラッグまたは Shift+ドラッグ：複数選択 · Ctrl+A：すべて選択 · Delete：選択した図形を削除 · V：選択 · B：矩形 · R：SAM 矩形 · P：点 · L：直線 · E：見本の矩形 · F：全体表示 · G：候補生成。文字入力中はツールのキー操作を無効にします。",
     labelLastSaved: "保存しました。このフォルダーの最後の画像です。", labelSavedFiles: "枚に保存済みラベル",
     labelCropExport: "切り出し出力", cropExportFolder: "出力先フォルダー", cropExportLocation: "出力先",
     cropExportHelp: "出力ごとに新しいサブフォルダーを作成し、ラベル別に PNG を保存します。",
@@ -208,7 +212,10 @@
 
   const state = {
     folder: "", parent: null, entries: [], path: "", image: null, width: 0, height: 0,
-    shapes: [], revision: null, saved: "[]", selected: -1, tool: "select", draft: [],
+    shapes: [], revision: null, saved: "[]", tool: "select", draft: [],
+    selection: new Set(),
+    get selected() { return this.selection.size ? [...this.selection].pop() : -1; },
+    set selected(index) { this.selection = new Set(index < 0 ? [] : [index]); },
     undo: [], redo: [], gesture: null, scale: 1, x: 0, y: 0, loading: false, saving: false, needsFit: false,
     suggestions: [], excludedSuggestions: new Set(), samPoints: [], referenceBox: null,
     roughBox: null, refining: false, recentLabels: new Set(), folderLabels: [],
@@ -387,22 +394,25 @@
       if (!twins.has(b)) twins.set(b, a + 1);
     }
     list.replaceChildren();
+    for (const shape of state.shapes) state.recentLabels.add(shape.label);
+    const labels = labelChoices();
     state.shapes.forEach((shape, i) => {
-      state.recentLabels.add(shape.label);
       const row = document.createElement("li"), selection = document.createElement("button");
       row.className = "label-shape-row";
-      row.classList.toggle("selected", i === state.selected);
+      row.classList.toggle("selected", state.selection.has(i));
+      row.style.setProperty("--label-color", labelSelection.colorOf(shape.label, labels));
       selection.type = "button";
       selection.className = "label-shape-select";
-      selection.setAttribute("aria-pressed", String(i === state.selected));
+      selection.setAttribute("aria-pressed", String(state.selection.has(i)));
       selection.textContent = `${i + 1}. ${shape.shape_type}${shape.group_id == null ? "" : ` · #${shape.group_id}`}`;
       if (twins.has(i)) {
         row.classList.add("overlap");
         selection.textContent += "  ⚠";
         selection.title = t("labelOverlapRow").replace("{other}", twins.get(i));
       }
-      selection.onclick = () => {
-        selectShape(i); draw();
+      selection.onclick = event => {
+        if (event.ctrlKey || event.shiftKey) toggleShape(i); else selectShape(i);
+        draw();
         list.children[i].firstElementChild.focus({preventScroll: true});
       };
 
@@ -427,31 +437,16 @@
       picker.className = "label-shape-class";
       picker.title = t("labelChangeClass").replace("{object}", () => `${i + 1}. ${shape.label}`);
       picker.setAttribute("aria-label", picker.title);
-      labelChoices().forEach((label, at) => {
-        const option = document.createElement("option");
-        option.value = label;
-        option.textContent = at < 9 ? `${at + 1}  ${label}` : label;
-        picker.append(option);
-      });
-      const other = document.createElement("option");
-      other.value = "\u0000new"; other.textContent = t("labelNewClass");
-      picker.append(other);
+      fillLabelPicker(picker, labels);
       picker.value = shape.label;
       picker.onchange = () => {
-        let label = picker.value;
-        if (label === "\u0000new") {
-          label = (prompt(t("labelNewClassPrompt"), shape.label) || "").trim();
-          if (!label || label.includes(",")) {
-            if (label) toast(t("labelBadClass"));
-            picker.value = shape.label;
-            return;
-          }
-        }
-        relabel(i, label);
+        const label = pickedLabel(picker, shape.label);
+        if (label) relabel([i], label); else picker.value = shape.label;
       };
       row.append(selection, picker, remove);
       list.append(row);
     });
+    renderSelection(labels);
     while (state.recentLabels.size > 20) state.recentLabels.delete(state.recentLabels.values().next().value);
     $("labelRecentClasses").replaceChildren(...[...state.recentLabels].map(label => {
       const option = document.createElement("option"); option.value = label; return option;
@@ -459,8 +454,43 @@
     status();
   }
 
+  function fillLabelPicker(picker, labels) {
+    labels.forEach((label, at) => {
+      const option = document.createElement("option");
+      option.value = label;
+      option.textContent = at < 9 ? `${at + 1}  ${label}` : label;
+      picker.append(option);
+    });
+    const other = document.createElement("option");
+    other.value = "\u0000new"; other.textContent = t("labelNewClass");
+    picker.append(other);
+  }
+
+  // The label chosen in a picker, asking for a name when it is a new one; "" when that is cancelled or invalid.
+  function pickedLabel(picker, suggestion) {
+    if (picker.value !== "\u0000new") return picker.value;
+    const label = (prompt(t("labelNewClassPrompt"), suggestion) || "").trim();
+    if (label.includes(",")) { toast(t("labelBadClass")); return ""; }
+    return label;
+  }
+
+  // Actions for several selected annotations, above the list.
+  function renderSelection(labels) {
+    const several = state.selection.size > 1, picker = $("labelSelectionClass");
+    $("labelSelection").classList.toggle("hidden", !several);
+    if (!several) return;
+    $("labelSelectionCount").textContent = t("labelSelected").replace("{count}", state.selection.size);
+    const prompt = document.createElement("option");
+    prompt.value = ""; prompt.textContent = t("labelChangeAll"); prompt.disabled = true;
+    picker.replaceChildren(prompt);
+    fillLabelPicker(picker, labels);
+    const used = new Set([...state.selection].map(index => state.shapes[index].label));
+    picker.value = used.size === 1 ? [...used][0] : "";
+    picker.setAttribute("aria-label", t("labelChangeAll"));
+  }
+
   function renderSuggestions() {
-    const list = $("autoSuggestions");
+    const list = $("autoSuggestions"), labels = labelChoices();
     list.replaceChildren();
     state.suggestions.forEach((shape, index) => {
       const label = document.createElement("label"), checkbox = document.createElement("input");
@@ -469,9 +499,11 @@
         if (checkbox.checked) state.excludedSuggestions.delete(index); else state.excludedSuggestions.add(index);
         draw();
       };
+      label.style.setProperty("--label-color", labelSelection.colorOf(shape.label, labels));
       label.append(checkbox, document.createTextNode(`${index + 1}. ${shape.label} · ${shape.shape_type}`));
       list.append(label);
     });
+    renderShapes();  // Suggested labels are offered and numbered like the others.
   }
 
   // Labels offered for annotations: those saved anywhere in the folder, plus this session's. Sorted, so
@@ -497,15 +529,16 @@
   }
 
   function labelChoices() {
-    const labels = new Set([...state.folderLabels, ...state.recentLabels, ...state.shapes.map(shape => shape.label)]);
+    const labels = new Set([...state.folderLabels, ...state.recentLabels, ...[...state.shapes, ...state.suggestions].map(shape => shape.label)]);
     return [...labels].filter(Boolean).sort((a, b) => a.localeCompare(b));
   }
 
-  function relabel(index, label) {
-    if (state.loading || state.saving || state.gesture || !state.shapes[index] || state.shapes[index].label === label) return false;
+  function relabel(indices, label) {
+    const changed = indices.filter(index => state.shapes[index] && state.shapes[index].label !== label);
+    if (state.loading || state.saving || state.gesture || !changed.length) return false;
     const before = clone(state.shapes);
-    state.shapes[index].label = label;
-    state.selected = index;
+    for (const index of changed) state.shapes[index].label = label;
+    if (!indices.every(index => state.selection.has(index))) state.selection = new Set(indices);
     $("labelClass").value = label;
     record(before);
     return true;
@@ -514,19 +547,27 @@
   async function loadFolderLabels(folder) {
     try {
       const summary = await api("/labels/summary", {folder, project});
-      if (state.folder === folder) { state.folderLabels = summary.classes; renderShapes(); }
+      if (state.folder === folder) { state.folderLabels = summary.classes; renderShapes(); draw(); }
     } catch { /* Labels from this session are still offered. */ }
   }
 
-  function selectShape(index) {
-    state.selected = index;
-    if (index >= 0) {
+  function selectShapes(indices) {
+    state.selection = new Set(indices);
+    if (indices.length) {
       showInspector(false);
-      const shape = state.shapes[index];
+      const shape = state.shapes[state.selected], group = shape.group_id == null ? "" : String(shape.group_id);
       $("labelClass").value = shape.label;
-      $("labelGroup").value = shape.group_id == null ? "" : String(shape.group_id);
+      $("labelGroup").value = sameGroup() ? group : "";
     }
     renderShapes();
+  }
+  const selectShape = index => selectShapes(index < 0 ? [] : [index]);
+  function toggleShape(index) {
+    const indices = [...state.selection].filter(other => other !== index);
+    selectShapes(indices.length === state.selection.size ? [...indices, index] : indices);
+  }
+  function sameGroup() {
+    return new Set([...state.selection].map(index => state.shapes[index].group_id ?? null)).size <= 1;
   }
 
   function record(before) {
@@ -538,12 +579,12 @@
     draw();
   }
 
-  function deleteShape(index) {
-    if (state.loading || state.saving || state.gesture || !state.shapes[index]) return false;
+  const deleteShape = index => deleteShapes([index]);
+  function deleteShapes(indices) {
+    if (state.loading || state.saving || state.gesture || !indices.length || !indices.every(index => state.shapes[index])) return false;
     const before = clone(state.shapes);
-    state.shapes.splice(index, 1);
-    if (index === state.selected) state.selected = -1;
-    else if (index < state.selected) state.selected--;
+    state.shapes = state.shapes.filter((shape, index) => !indices.includes(index));
+    state.selection = new Set(labelSelection.afterRemoval([...state.selection], indices));
     record(before);
     return true;
   }
@@ -729,26 +770,41 @@
     }
   }
 
-  function drawShape(shape, selected, draft = false) {
+  // color: of the label; without one the shape is an unlabeled draft or prompt.
+  function drawShape(shape, selected, draft = false, color = "#ffd070") {
     if (!shape.points.length) return;
-    context.strokeStyle = draft ? "#ffd070" : selected ? "#ffdd72" : "#62d9c2";
-    context.fillStyle = draft ? "#ffd070" : selected ? "#ffdd72" : "#62d9c2";
-    context.lineWidth = 2 / state.scale;
+    const line = (style, width) => { context.strokeStyle = style; context.lineWidth = width / state.scale; context.stroke(); };
+    context.fillStyle = color;
     context.setLineDash(draft ? [5 / state.scale, 4 / state.scale] : []);
     traceShape(shape);
-    if (shape.shape_type === "point") context.fill(); else context.stroke();
+    if (shape.shape_type === "point") {
+      if (selected) line("#ffffff", 5);
+      context.fill();
+    } else {
+      // The outline under the colour keeps every label readable on bright and dark parts.
+      if (!draft) line(selected ? "#ffffff" : "rgba(0,0,0,.6)", selected ? 5 : 4);
+      line(color, selected && !draft ? 3 : 2);
+      if (selected && !draft && !["line", "linestrip"].includes(shape.shape_type)) {
+        context.globalAlpha = .2; context.fill(); context.globalAlpha = 1;
+      }
+    }
     context.setLineDash([]);
-    if (selected || draft) {
+    // Corner handles only where they can be dragged: with one shape selected.
+    if (draft || (selected && state.selection.size === 1)) {
       for (const [x, y] of shape.points) {
         context.beginPath(); context.arc(x, y, 4 / state.scale, 0, Math.PI * 2); context.fill();
       }
     }
-    if (!draft && shape.label) {
-      context.font = `${12 / state.scale}px sans-serif`;
-      context.lineWidth = 3 / state.scale; context.strokeStyle = "#141414";
-      const [x, y] = shape.points[0];
-      context.strokeText(shape.label, x + 5 / state.scale, y - 5 / state.scale);
-      context.fillText(shape.label, x + 5 / state.scale, y - 5 / state.scale);
+    if (shape.label) {
+      // A tag in the label's colour above the shape, as in Results.
+      const size = 11 / state.scale, pad = 3 / state.scale;
+      const [x, y] = labelSelection.bounds(shape), bottom = y - 3 / state.scale;
+      context.font = `600 ${size}px sans-serif`;
+      const width = context.measureText(shape.label).width + 2 * pad;
+      context.fillStyle = color;
+      context.fillRect(x, bottom - size - pad, width, size + pad);
+      context.fillStyle = "#141414";
+      context.fillText(shape.label, x + pad, bottom - pad);
     }
   }
 
@@ -760,8 +816,9 @@
     if (!state.image) return;
     context.setTransform(ratio * state.scale, 0, 0, ratio * state.scale, ratio * state.x, ratio * state.y);
     context.drawImage(state.image, 0, 0);
-    state.shapes.forEach((shape, i) => drawShape(shape, i === state.selected));
-    state.suggestions.forEach((shape, index) => { if (!state.excludedSuggestions.has(index)) drawShape(shape, false, true); });
+    const labels = labelChoices(), color = shape => labelSelection.colorOf(shape.label, labels);
+    state.shapes.forEach((shape, i) => drawShape(shape, state.selection.has(i), false, color(shape)));
+    state.suggestions.forEach((shape, index) => { if (!state.excludedSuggestions.has(index)) drawShape(shape, false, true, color(shape)); });
     const mode = $("autoMode").value;
     const promptBox = mode === "sam-refine" ? state.roughBox : mode === "visual" ? state.referenceBox : null;
     if (promptBox) drawShape({shape_type: "rectangle", points: [promptBox.slice(0, 2), promptBox.slice(2)]}, false, true);
@@ -777,6 +834,13 @@
         context.strokeStyle = label === 1 ? "#56da84" : "#ff7777";
         context.lineWidth = 2 / state.scale; context.stroke();
       }
+    }
+    if (state.gesture && state.gesture.type === "select" && state.gesture.dragged) {
+      const [[x1, y1], [x2, y2]] = [state.gesture.start, state.gesture.current];
+      context.fillStyle = "rgba(142,180,201,.18)"; context.strokeStyle = "#8eb4c9";
+      context.lineWidth = 1 / state.scale; context.setLineDash([4 / state.scale, 3 / state.scale]);
+      context.fillRect(x1, y1, x2 - x1, y2 - y1); context.strokeRect(x1, y1, x2 - x1, y2 - y1);
+      context.setLineDash([]);
     }
     if (state.draft.length) drawShape({shape_type: "linestrip", points: state.draft}, true, true);
     if (state.gesture && state.gesture.type === "draw" && state.gesture.current) {
@@ -846,8 +910,9 @@
       canvas.classList.add("panning"); canvas.setPointerCapture(event.pointerId);
       return;
     }
-    if (state.tool !== "pan" && (pos[0] < state.x || pos[1] < state.y ||
-        pos[0] >= state.x + state.width * state.scale || pos[1] >= state.y + state.height * state.scale)) return;
+    const outside = pos[0] < state.x || pos[1] < state.y ||
+      pos[0] >= state.x + state.width * state.scale || pos[1] >= state.y + state.height * state.scale;
+    if (outside && !["pan", "select"].includes(state.tool)) return;
     if (state.tool === "point") { newShape("point", [p]); return; }
     if (state.tool === "sam") {
       state.samPoints.push({position: p, label: event.ctrlKey ? 0 : 1});
@@ -861,20 +926,26 @@
     if (state.tool === "pan") {
       state.gesture = {type: "pan", start: pos, x: state.x, y: state.y};
     } else if (state.tool === "select") {
-      const tolerance = 8 / state.scale;
+      const tolerance = 8 / state.scale, several = state.selection.size > 1, add = event.shiftKey || event.ctrlKey || event.metaKey;
       let found = -1, vertex = -1;
-      if (state.selected >= 0) {
+      if (!add && !several && !outside && state.selected >= 0) {
         vertex = state.shapes[state.selected].points.findIndex(point => pointDistance(p, point) <= tolerance);
         if (vertex >= 0) found = state.selected;
       }
-      if (found < 0) {
+      if (found < 0 && !outside) {
         for (let i = state.shapes.length - 1; i >= 0; i--) {
           if (hitShape(state.shapes[i], p, tolerance)) { found = i; break; }
         }
       }
-      selectShape(found);
-      if (found < 0) { draw(); return; }
-      state.gesture = {type: "move", start: p, vertex, before: clone(state.shapes)};
+      if (add || found < 0) {
+        // Dragging selects every shape the box touches; Shift or Ctrl adds to the selection and may start on a shape.
+        state.gesture = {type: "select", start: p, current: p, from: pos, found, add, base: add ? [...state.selection] : [],
+          previous: [...state.selection]};
+      } else {
+        // Dragging one of several selected shapes moves them all.
+        if (!several || !state.selection.has(found)) selectShape(found);
+        state.gesture = {type: "move", start: p, from: pos, found, vertex, indices: [...state.selection], before: clone(state.shapes)};
+      }
     } else {
       if (!$("labelClass").value.trim()) throw Error(t("labelNeedClass"));
       if (state.tool === "sam-refine" && state.suggestions.length) throw Error(t("autoReview"));
@@ -893,18 +964,25 @@
       state.y = gesture.y + pos[1] - gesture.start[1];
     } else if (gesture.type === "draw") {
       gesture.current = imagePoint(event);
-    } else if (gesture.type === "move") {
-      const point = imagePoint(event), original = gesture.before[state.selected].points;
-      const dx = point[0] - gesture.start[0], dy = point[1] - gesture.start[1];
-      if (gesture.vertex >= 0) {
-        state.shapes[state.selected].points = clone(original);
-        state.shapes[state.selected].points[gesture.vertex] = point;
+    } else {
+      // A few pixels of movement are still a click, so selecting never nudges a shape.
+      gesture.dragged ||= pointDistance(screen(event), gesture.from) > 3;
+      if (!gesture.dragged) return;
+      const point = imagePoint(event);
+      if (gesture.type === "select") {
+        gesture.current = point;
+        state.selection = new Set([...gesture.base, ...labelSelection.inBox(state.shapes, gesture.start, point)]);
+      } else if (gesture.vertex >= 0) {
+        const [index] = gesture.indices;
+        state.shapes[index].points = clone(gesture.before[index].points);
+        state.shapes[index].points[gesture.vertex] = point;
       } else {
-        const minX = Math.min(...original.map(p => p[0])), maxX = Math.max(...original.map(p => p[0]));
-        const minY = Math.min(...original.map(p => p[1])), maxY = Math.max(...original.map(p => p[1]));
-        const x = Math.max(-minX, Math.min(state.width - 1 - maxX, dx));
-        const y = Math.max(-minY, Math.min(state.height - 1 - maxY, dy));
-        state.shapes[state.selected].points = original.map(p => [Math.round((p[0] + x) * 100) / 100, Math.round((p[1] + y) * 100) / 100]);
+        const [x, y] = labelSelection.limitMove(gesture.indices.map(index => gesture.before[index]),
+          point[0] - gesture.start[0], point[1] - gesture.start[1], state.width, state.height);
+        for (const index of gesture.indices) {
+          state.shapes[index].points = gesture.before[index].points
+            .map(p => [Math.round((p[0] + x) * 100) / 100, Math.round((p[1] + y) * 100) / 100]);
+        }
       }
     }
     draw(); status();
@@ -926,8 +1004,13 @@
           perform(predictLabels);
         } else state.referenceBox = box;
       } else if (valid) newShape(state.tool, [start, end]);
+    } else if (gesture.type === "select") {
+      if (gesture.dragged) selectShapes([...state.selection]);
+      else if (!gesture.add) selectShape(-1);
+      else if (gesture.found >= 0) toggleShape(gesture.found);
     } else if (gesture.type === "move") {
-      record(gesture.before);
+      if (gesture.dragged) record(gesture.before);
+      else if (gesture.indices.length > 1) selectShape(gesture.found);
     }
     draw(); status();
   }
@@ -1383,15 +1466,25 @@
     const before = clone(state.shapes), groupText = $("labelGroup").value.trim();
     let group = groupText || null;
     if (/^-?\d+$/.test(groupText) && Number.isSafeInteger(Number(groupText))) group = Number(groupText);
-    state.shapes[state.selected].label = label;
-    state.shapes[state.selected].group_id = group;
+    // Several shapes with different group IDs keep them unless a new one is entered.
+    const setGroup = !!groupText || sameGroup();
+    for (const index of state.selection) {
+      state.shapes[index].label = label;
+      if (setGroup) state.shapes[index].group_id = group;
+    }
     record(before);
   });
+  $("labelSelectionClass").onchange = () => {
+    const picker = $("labelSelectionClass"), label = pickedLabel(picker, state.shapes[state.selected].label);
+    if (!label || !relabel([...state.selection], label)) renderShapes();
+  };
+  $("labelSelectionDelete").onclick = () => { deleteShapes([...state.selection]); $("labelObjectsTab").focus({preventScroll: true}); };
   canvas.addEventListener("pointerdown", event => { try { pointerDown(event); } catch (error) { toast(`${t("error")}: ${error.message}`); } });
   canvas.addEventListener("pointermove", pointerMove);
   canvas.addEventListener("pointerup", event => { try { pointerUp(event); } catch (error) { toast(`${t("error")}: ${error.message}`); } });
   canvas.addEventListener("pointercancel", () => {
     if (state.gesture && state.gesture.type === "move") state.shapes = state.gesture.before;
+    if (state.gesture && state.gesture.type === "select") state.selection = new Set(state.gesture.previous);
     state.gesture = null; canvas.classList.remove("panning"); draw(); renderShapes();
   });
   canvas.addEventListener("auxclick", event => { if (event.button === 1) event.preventDefault(); });
@@ -1413,9 +1506,10 @@
     if (state.loading || state.saving || event.isComposing || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable) return;
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); undo(event.shiftKey); }
     else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); undo(true); }
-    else if (event.key === "Escape") { state.draft = []; draw(); status(); }
+    else if (modified && key === "a") { event.preventDefault(); if (state.shapes.length) { selectShapes([...state.shapes.keys()]); draw(); } }
+    else if (event.key === "Escape") { if (!state.draft.length && !state.gesture) selectShape(-1); state.draft = []; draw(); status(); }
     else if (event.key === "Enter" && event.target.tagName !== "BUTTON") { event.preventDefault(); try { finishDraft(); } catch (error) { toast(`${t("error")}: ${error.message}`); } }
-    else if ((event.key === "Delete" || event.key === "Backspace") && state.selected >= 0) { event.preventDefault(); deleteShape(state.selected); }
+    else if ((event.key === "Delete" || event.key === "Backspace") && state.selected >= 0) { event.preventDefault(); deleteShapes([...state.selection]); }
     else if (!modified && !event.altKey && !event.repeat) {
       const tools = {v: "select", b: "rectangle", p: "point", l: "line", e: "reference", r: "sam-refine"};
       if (tools[key]) {
@@ -1423,7 +1517,7 @@
         if (!button.classList.contains("hidden")) { event.preventDefault(); button.click(); }
       } else if (/^[1-9]$/.test(key) && state.selected >= 0) {
         const label = labelChoices()[Number(key) - 1];
-        if (label) { event.preventDefault(); relabel(state.selected, label); }
+        if (label) { event.preventDefault(); relabel([...state.selection], label); }
       } else if (["a", "d", "f", "g"].includes(key)) {
         event.preventDefault();
         $({a: "labelPrevious", d: "labelNext", f: "labelFit", g: "autoPredict"}[key]).click();
