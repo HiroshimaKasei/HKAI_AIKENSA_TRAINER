@@ -211,7 +211,8 @@ The user asked for an Ubuntu version, and to label on one machine, export the da
 - projects.py: a project or task name that differs only in case is refused on every system.
 
 Verification on Windows: Python 146 passed; Node 75 passed; window_check.py opened and closed the real window. Browser check: a labeled detection task exported, imported into another project, listed with its labels, and trained for one CPU epoch.
-**Not verified: anything on real Ubuntu.** This PC has neither WSL nor Docker. The Linux branches were only simulated in tests, and of the script only its syntax, `--shortcut` and the unknown-option path were run, in Git Bash. The GitHub check first runs when this is pushed; read its result before relying on Ubuntu. It has no GPU, so CUDA training and the NVIDIA driver with the window need a real machine.
+Verification on Ubuntu: this PC has neither WSL nor Docker, so GitHub Actions is the only Ubuntu run so far. The first run (40c6a20) failed because a test expected python.exe; run 51000030403 (2788257) passed on 22.04 and 24.04: both suites, `--shortcut`, and window_check.py, which opened the WebKitGTK window under a virtual display, loaded the app and closed it. `.github/report.py` repeats failures as annotations, readable without signing in.
+**Not verified on Ubuntu:** `./aikensa-trainer.sh` installing from scratch (the check installs the same packages itself, with PyTorch for CPU), CUDA training, the window with an NVIDIA driver, the zenity dialogs, how the pages look, and a dataset moved between the two systems.
 
 ## Session 2026-12-22 (later): right-click label menu
 
