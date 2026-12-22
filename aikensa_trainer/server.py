@@ -17,7 +17,8 @@ from PIL import Image
 from filelock import FileLock, Timeout
 
 from aikensa_trainer.dataset import export_labelme, label_summary
-from aikensa_trainer import (augmentation, autolabel, autolabel_models, classification, crops, instance, label_crops, labeling,
+from aikensa_trainer import (augmentation, autolabel, autolabel_models, classification, crops, import_progress, instance,
+                             label_crops, labeling,
                              processes, projects, run_results, settings, training)
 
 TOKEN = secrets.token_urlsafe(32)
@@ -214,7 +215,11 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/projects/image-size":
                 body = projects.source_image_size(data["source"])
             elif self.path == "/projects/import":
-                body = projects.import_images(data["project"], data["source"], data.get("tiling"))
+                with import_progress.track(data["project"]):
+                    body = projects.import_images(data["project"], data["source"], data.get("tiling"))
+            elif self.path == "/projects/import-progress":
+                # Not a project write: it is read while the import holds that lock.
+                body = import_progress.read(data["project"])
             elif self.path == "/settings/load":
                 body = settings.load_settings()
             elif self.path == "/settings/save":
@@ -265,7 +270,8 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/crops/export":
                 body = crops.export_classification(data["project"], data["batch"], data["destination"])
             elif self.path == "/classification/import":
-                body = classification.import_images(data["project"], data["source"], data.get("tiling"))
+                with import_progress.track(data["project"]):
+                    body = classification.import_images(data["project"], data["source"], data.get("tiling"))
             elif self.path == "/classification/assign":
                 if "changes" in data:
                     body = classification.assign_many(data["project"], data["changes"])
@@ -275,7 +281,8 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/classification/scan":
                 body = classification.scan_class_folders(data["folder"], data.get("parent") is True)
             elif self.path == "/classification/import-folders":
-                body = classification.import_class_folders(data["project"], data["folders"])
+                with import_progress.track(data["project"]):
+                    body = classification.import_class_folders(data["project"], data["folders"])
             elif self.path == "/classification/summary":
                 body = classification.class_summary(data["project"])
             elif self.path == "/classification/prepare-assigned":

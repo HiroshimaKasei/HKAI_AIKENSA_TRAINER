@@ -10,14 +10,14 @@ const PREP = {full: "importPrepFull", grid: "importTileModeGrid", ends: "importT
 function setup({workflow = null, task = "detect", workflows = []} = {}) {
   const elements = {}, storage = new Map(), calls = {api: [], navigation: [], scopes: [], batches: [], toasts: []};
   const element = id => elements[id] ||= {
-    id, value: "", textContent: "", disabled: false, checked: false, attributes: {}, focused: false, children: [],
+    id, value: "", textContent: "", disabled: false, checked: false, attributes: {}, dataset: {}, focused: false, children: [],
     classList: {values: new Set(), contains(name) {return this.values.has(name);},
       toggle(name, on) {if (on) this.values.add(name); else this.values.delete(name);}},
-    setAttribute(name, value) {this.attributes[name] = value;},
+    setAttribute(name, value) {this.attributes[name] = value;}, removeAttribute(name) {delete this[name];},
     replaceChildren(...items) {this.children = items;}, append(...items) {this.children.push(...items);},
     focus() {this.focused = true;}, click() {if (this.onclick) return this.onclick();}
   };
-  const state = {canLeave: true, switchResult: true, failure: null, sizes: {}, counts: {}, recipe: "detect"};
+  const state = {canLeave: true, switchResult: true, failure: null, sizes: {}, counts: {}, recipe: "detect", timers: [], progress: {stage: null, done: 0, total: 0}};
   element("trainTask").value = task;
   element("workflowName").value = "  Inspection  ";
   element("importTileWidth").valueAsNumber = 1024;
@@ -35,7 +35,7 @@ function setup({workflow = null, task = "detect", workflows = []} = {}) {
     project: workflow ? workflow.path : "C:\\project", preferences: {project_parent: "C:\\projects"},
     localStorage: {getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value)},
     requireProject() {if (!context.scopeReady) throw Error("needProject");},
-    translate() {}, perform: async action => action(), toast: message => calls.toasts.push(message),
+    setTimeout: action => {state.timers.push(action);}, translate() {}, perform: async action => action(), toast: message => calls.toasts.push(message),
     document: {
       createElement: tag => ({tag, className: "", textContent: "", title: "", innerHTML: "", children: [],
         append(...items) {this.children.push(...items);}}),
@@ -52,6 +52,8 @@ function setup({workflow = null, task = "detect", workflows = []} = {}) {
         if (state.sizes[data.source] instanceof Error) throw state.sizes[data.source];
         return state.sizes[data.source];
       }
+      if (path === "/projects/import-progress") return state.progress;
+      if (state.importing && path.endsWith("/import")) await state.importing;
       if (path === "/labels/images") return state.counts[data.folder] || {total: 0, labeled: 0};
       if (state.failure) throw state.failure;
       if (path === "/projects/import") return {count: 12};
@@ -313,7 +315,7 @@ test("grid tiles send their settings with the import", async () => {
   s.element("importTileOverlap").valueAsNumber = 0;
   await s.element("importImages").onclick();
   const call = s.calls.api.find(item => item.path === "/projects/import");
-  assert.deepEqual(JSON.parse(JSON.stringify(call.data.tiling)), {width: 2048, height: 1024, overlap_percent: 0});
+  assert.deepEqual(JSON.parse(JSON.stringify(call.data.tiling)), {width: 2048, height: 1024, overlap_percent: 0, unit: "pixels"});
   assert.equal(s.element("imageImportStatus").textContent, "12 importedImages");
 });
 
@@ -377,5 +379,56 @@ test("end crops are not offered in detection tasks and invalid ranges do not imp
     await assert.rejects(p.element("importImages").onclick(), /invalidImportEnds/);
     assert.equal(p.calls.api.filter(item => item.path === "/projects/import").length, 0);
     assert.equal(p.context.scopeBusy, false);
+  }
+});
+
+test("tile size can be a percentage of each image and keeps its own values", async () => {
+  const s = setup({workflow: TASK});
+  s.state.sizes = {"C:\\project\\images": {count: 6, width: 5742, height: 932}};
+  await s.prep("grid");
+  const unit = name => {
+    s.element("importTileUnitPercent").checked = name === "percent";
+    s.element("importTileUnitPixels").checked = name === "pixels";
+    s.element("importTileUnitPercent").onchange();
+  };
+  const width = s.element("importTileWidth"), height = s.element("importTileHeight");
+  unit("percent");
+  assert.deepEqual([width.valueAsNumber, height.valueAsNumber, width.max, width.step], [25, 100, "100", "any"]);
+  assert.equal(s.element("importTileWidthLabel").textContent, "tileWidthPercent");
+  assert.equal(s.element("importTileLimit").textContent, "tilePercentHint");
+  width.valueAsNumber = 40; width.onchange();
+  unit("pixels");
+  assert.deepEqual([width.valueAsNumber, height.valueAsNumber, width.max], [1024, 932, "5742"]);
+  assert.equal(s.element("importTileWidthLabel").textContent, "tileWidth");
+  unit("percent");
+  assert.equal(width.valueAsNumber, 40);
+  await s.element("importImages").onclick();
+  const call = s.calls.api.find(item => item.path === "/projects/import");
+  assert.deepEqual(JSON.parse(JSON.stringify(call.data.tiling)), {width: 40, height: 100, overlap_percent: 20, unit: "percent"});
+  for (const value of [0, -5, 101, NaN]) {
+    width.valueAsNumber = value;
+    await assert.rejects(s.element("importImages").onclick(), /invalidImportPercent/);
+  }
+});
+
+test("a running import shows processed images and hides the bar when it ends or fails", async () => {
+  for (const fail of [false, true]) {
+    const s = setup({workflow: TASK});
+    let finish;
+    s.state.importing = new Promise((resolve, reject) => { finish = () => fail ? reject(Error("Disk full")) : resolve(); });
+    s.state.progress = {stage: "cutting", done: 3, total: 12};
+    const box = s.element("importProgress");
+    const running = s.element("importImages").onclick();
+    await settle();
+    assert.equal(box.classList.contains("hidden"), false);
+    assert.deepEqual([s.element("importProgressBar").value, s.element("importProgressBar").max], [3, 12]);
+    assert.equal(s.element("importProgressText").textContent, "progressCutting (25%)");
+    assert.equal(s.state.timers.length, 1);
+    finish();
+    if (fail) await assert.rejects(running, /Disk full/); else await running;
+    assert.equal(box.classList.contains("hidden"), true);
+    const before = s.calls.api.length;
+    await s.state.timers[0]();  // A poll that was still waiting does nothing.
+    assert.equal(s.calls.api.length, before);
   }
 });

@@ -291,6 +291,48 @@ class ProjectTests(unittest.TestCase):
         counts = export_labelme(copied["images"], self.root / "split", "detect", ["part"])
         self.assertEqual((counts["train"], counts["val"]), (4, 4))
 
+    def test_percent_tiles_follow_each_image_and_validate(self):
+        source = self.root / "mixed"
+        source.mkdir()
+        Image.new("RGB", (400, 100)).save(source / "long.png")
+        Image.new("RGB", (200, 50)).save(source / "short.png")
+        project = create_project(str(self.root), "percent")["project"]
+        result = import_images(project, str(source), {"unit": "percent", "width": 25, "height": 100, "overlap_percent": 0})
+        self.assertEqual((result["source_count"], result["tile_count"]), (2, 8))
+        sizes = {}
+        for path in Path(result["images"]).iterdir():
+            with Image.open(path) as tile:
+                sizes.setdefault(path.name.split("_")[0], set()).add(tile.size)
+        self.assertEqual(sizes, {"long": {(100, 100)}, "short": {(50, 50)}})
+        for width, height in ((0, 50), (101, 50), (50, True), ("25", 50), (float("nan"), 50)):
+            with self.assertRaisesRegex(ValueError, "at most 100%"):
+                import_images(project, str(source), {"unit": "percent", "width": width, "height": height, "overlap_percent": 0})
+        with self.assertRaisesRegex(ValueError, "pixels or percent"):
+            import_images(project, str(source), {"unit": "cm", "width": 10, "height": 10, "overlap_percent": 0})
+        self.assertEqual(len(list(Path(result["images"]).iterdir())), 8)
+
+    def test_import_reports_processed_images_only_while_it_runs(self):
+        from unittest.mock import patch
+        from aikensa_trainer import import_progress
+        project = create_project(str(self.root), "progress")["project"]
+        idle = {"stage": None, "done": 0, "total": 0}
+        self.assertEqual(import_progress.read(project), idle)
+        seen, original = [], import_progress.report
+
+        def report(*args):
+            original(*args)
+            seen.append(import_progress.read(project))
+
+        with patch.object(import_progress, "report", report), import_progress.track(project):
+            self.assertEqual(import_progress.read(project)["stage"], "reading")
+            import_images(project, str(self.source), {"width": 10, "height": 10, "overlap_percent": 0})
+        self.assertEqual([(s["done"], s["total"]) for s in seen if s["stage"] == "cutting"], [(0, 2), (1, 2)])
+        self.assertEqual([(s["done"], s["total"]) for s in seen if s["stage"] == "copying"], [(i, 8) for i in range(8)])
+        self.assertEqual(import_progress.read(project), idle)
+        with self.assertRaises(ValueError), import_progress.track(project):
+            import_images(project, str(self.root / "missing"))
+        self.assertEqual(import_progress.read(project), idle)
+
     def test_import_tiling_validation_and_failure_preserve_existing_images(self):
         project = create_project(str(self.root), "project")["project"]
         import_images(project, str(self.source))

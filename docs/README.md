@@ -83,7 +83,10 @@ Each task's **Images** page has one **Add images** card with two choices:
     page shows that size and lowers any larger value to it (for example, a
     1024 px height becomes 512 px for 3072 × 512 images). Each field
     remembers the value you entered (1024 px by default), so it goes back up
-    for larger images.
+    for larger images. With **Tile size in: % of each image**, width and height
+    are a percentage of every image's own size (25% × 100% by default), so
+    images of different sizes get the same number of tiles; the page shows the
+    pixel size on the largest image.
   - **Left and right ends** (keypoint tasks, and the project's source images)
     keeps a From x / To x range for left images and one for right images. A
     range keeps the columns from From x up to, but not including, To x (like
@@ -93,6 +96,10 @@ Each task's **Images** page has one **Add images** card with two choices:
     an image it applies to, stops the import and nothing is imported. The
     ranges start at 0–512 and the last 512 px of the widest image until you
     edit them, and the last ranges used are remembered.
+
+While images are added, a progress bar shows how many have been processed:
+first **Cutting images** (source images, for tiles and end crops), then **Saving
+images** (the resulting files). Importing class folders shows the same bar.
 
 A new detection or keypoint task opens on its Images page with **Project source
 images** and **Full images** selected: choose the preparation, then **Add

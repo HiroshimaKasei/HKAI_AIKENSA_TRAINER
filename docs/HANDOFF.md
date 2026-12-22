@@ -1,6 +1,6 @@
 # Future-agent handoff
 
-Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-21.
+Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-22.
 
 ## User intent and current status
 
@@ -201,6 +201,16 @@ The user asked for Assist to work on all images of the project at once, with the
 - labeling.js / index.html: the Label all images section in Assist, progress and Stop, ◐ and the explorer filter. dataset.label_summary counts unchecked images for the Train page.
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
+
+## Session 2026-12-22: percent tiles and import progress
+
+The user asked for tile size as a percentage of the image and for a display of how many images have been processed.
+
+- projects.py: tiling accepts `unit` ("pixels" by default, or "percent" of each image's own width/height); the unit is stored in image-tiles.json.
+- import_progress.py: per-thread record, filled by the tiling, copy, classification and class-folder loops; read through `/projects/import-progress`.
+- training-plan.js: **Tile size in** choice with separate remembered values per unit, pixel size on the largest image, `window.followImport` (polls every 0.4 s) used by both import cards. ui.css: the tile box had lost its side padding to an older rule.
+
+Verification: Python 136 passed; Node 68 passed. Browser check on an isolated server with 30 images of 5742×932 and one of 2000×400 at 25% × 100%, 20% overlap: bar counted 31 images cut, then 155 saved; tiles were 1436×932 and 500×400; EN and JA. The class-folder import finished before its first count there, so its counting is covered by a unit test only. End crops still take pixels only. Not tried in the desktop window or on the user's project.
 
 ## Session 2026-12-21: layout rework (no sidebar, Projects and project pages, tiling per task)
 

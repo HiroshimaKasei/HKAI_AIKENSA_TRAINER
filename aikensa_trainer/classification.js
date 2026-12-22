@@ -570,6 +570,7 @@ if (typeof document !== "undefined" && typeof IntersectionObserver !== "undefine
     if (problem) { status.textContent = t(problem); throw Error(t(problem)); }
     let result;
     scopeBusy = importing = true; renderImportState(); status.textContent = t("classImportWorking");
+    const finished = window.followImport ? window.followImport(project, "classImportProgress") : () => {};
     try {
       result = await api("/classification/import-folders", {project,
         folders: chosen.map(row => ({label: row.label.trim(), folder: row.folder}))});
@@ -581,7 +582,7 @@ if (typeof document !== "undefined" && typeof IntersectionObserver !== "undefine
     } catch (error) {
       status.textContent = `${t("error")}: ${error.message}`;
       throw error;
-    } finally { scopeBusy = importing = false; renderRows(); }
+    } finally { finished(); scopeBusy = importing = false; renderRows(); }
     if (scope !== project) enter(project);
     look(result.conflicts ? "none" : "all");
     await navigateTo("review");

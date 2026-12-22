@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from aikensa_trainer import crops
+from aikensa_trainer import crops, import_progress
 from aikensa_trainer.dataset import IMAGE_SUFFIXES, original_image
 from aikensa_trainer.projects import RESERVED_NAMES, tiled_import_source
 from aikensa_trainer.training import project_root
@@ -117,7 +117,8 @@ def import_class_folders(project, rows):
     directory.mkdir(parents=True)
     try:
         result, seen, digests = [], {}, {}
-        for item in items:
+        for position, item in enumerate(items):
+            import_progress.report("checking", position, len(items))
             file = item["file"]
             digest = _digest(file)
             entry = seen.get(digest)
@@ -213,6 +214,7 @@ def import_images(project, source, tiling=None, *, _source_label=None):
     try:
         items, manifests = [], {}
         for i, image in enumerate(images):
+            import_progress.report("copying", i, len(images))
             with Image.open(image) as opened:
                 opened.verify()
             name = f"image_{i:08d}{image.suffix.lower()}"

@@ -10,7 +10,7 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
-from aikensa_trainer import processes
+from aikensa_trainer import import_progress, processes
 from aikensa_trainer.dataset import IMAGE_SUFFIXES, original_image, tile_starts
 from aikensa_trainer.training import project_root
 
@@ -221,8 +221,15 @@ def source_image_size(source):
     return _largest_image_size(inputs)
 
 
-def create_tiled_workflow(project, source, name, task, width, height, overlap_percent):
-    if type(width) is not int or type(height) is not int or min(width, height) < 1:
+def create_tiled_workflow(project, source, name, task, width, height, overlap_percent, unit="pixels"):
+    """Cut each image into overlapping tiles of a fixed pixel size, or of a percentage of its own size."""
+    if unit not in {"pixels", "percent"}:
+        raise ValueError("Tile size must be in pixels or percent")
+    percent = unit == "percent"
+    if percent:
+        if any(type(value) not in {int, float} or not 0 < value <= 100 for value in (width, height)):
+            raise ValueError("Tile width and height must be more than 0% and at most 100% of the image")
+    elif type(width) is not int or type(height) is not int or min(width, height) < 1:
         raise ValueError("Tile width and height must be positive whole numbers")
     if (type(overlap_percent) not in {int, float} or not 0 <= overlap_percent < 100):
         raise ValueError("Overlap must be at least 0% and less than 100%")
@@ -236,12 +243,18 @@ def create_tiled_workflow(project, source, name, task, width, height, overlap_pe
             width, height = min(width, largest["width"]), min(height, largest["height"])
 
     def crops(path, image, index):
-        for y in tile_starts(image.height, height, overlap):
-            for x in tile_starts(image.width, width, overlap):
-                yield f"{path.stem[:60]}_{index:06d}_y{y:06d}_x{x:06d}.png", (x, y, x + width, y + height)
+        tile_width, tile_height = width, height
+        if percent:
+            tile_width = max(1, round(image.width * width / 100))
+            tile_height = max(1, round(image.height * height / 100))
+        for y in tile_starts(image.height, tile_height, overlap):
+            for x in tile_starts(image.width, tile_width, overlap):
+                yield (f"{path.stem[:60]}_{index:06d}_y{y:06d}_x{x:06d}.png",
+                       (x, y, x + tile_width, y + tile_height))
 
-    result = _create_cropped_workflow(project, source, name, task, crops, fit,
-                                      lambda: {"width": width, "height": height, "overlap_percent": overlap_percent})
+    result = _create_cropped_workflow(project, source, name, task, crops, None if percent else fit,
+                                      lambda: {"width": width, "height": height, "unit": unit,
+                                               "overlap_percent": overlap_percent})
     result.update(width=width, height=height)
     return result
 
@@ -309,6 +322,7 @@ def _create_cropped_workflow(project, source, name, task, crops, fit, settings):
             raise ValueError("A workspace with this name already exists")
         tiles, manifests = {}, {}
         for index, path in enumerate(inputs, start=1):
+            import_progress.report("cutting", index - 1, len(inputs))
             source_name = path.relative_to(source_folder).as_posix()
             original = str(original_image(path, manifests))
             try:
@@ -333,7 +347,7 @@ def _create_cropped_workflow(project, source, name, task, crops, fit, settings):
 @contextmanager
 def tiled_import_source(source, tiling):
     """Prepare tiles or end crops off-workspace; callers publish only a completed import."""
-    grid = isinstance(tiling, dict) and set(tiling) == {"width", "height", "overlap_percent"}
+    grid = isinstance(tiling, dict) and set(tiling) - {"unit"} == {"width", "height", "overlap_percent"}
     ends = isinstance(tiling, dict) and set(tiling) == {"mode", "left", "right"} and tiling["mode"] == "ends"
     if not grid and not ends:
         raise ValueError("Specify tile width, height and overlap percentage, or left and right crop ranges")
@@ -416,7 +430,8 @@ def import_images(project, source, tiling=None):
             raise ValueError("Invalid image tile manifest")
         copied, staged_manifest = [], None
         try:
-            for path, target in inputs:
+            for index, (path, target) in enumerate(inputs):
+                import_progress.report("copying", index, len(inputs))
                 target.parent.mkdir(parents=True, exist_ok=True)
                 with path.open("rb") as src, target.open("xb") as dst:
                     copied.append(target)

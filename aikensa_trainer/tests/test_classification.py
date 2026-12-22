@@ -103,6 +103,14 @@ class ClassificationTests(unittest.TestCase):
         return sorted((Path(item["source"]).parts[-1], item["label"]) for batch in crops.list_batches(str(self.root))
                       for item in batch["items"])
 
+    def test_class_folder_import_reports_every_image(self):
+        from unittest.mock import patch
+        from aikensa_trainer import import_progress
+        ok = self.folder("OK", [(0, i, 0) for i in range(3)])
+        with patch.object(import_progress, "report") as report:
+            classification.import_class_folders(str(self.root), [{"label": "OK", "folder": ok}])
+        self.assertEqual([call.args for call in report.call_args_list], [("checking", i, 3) for i in range(3)])
+
     def test_class_folders_are_imported_with_their_class_and_train_at_once(self):
         ok = self.folder("OK", [(0, i, 0) for i in range(8)])
         ng = self.folder("NG", [(0, 0, i + 1) for i in range(4)])
