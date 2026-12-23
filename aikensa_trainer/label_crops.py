@@ -8,7 +8,7 @@ from pathlib import Path, PureWindowsPath
 
 from PIL import Image
 
-from aikensa_trainer.dataset import original_image
+from aikensa_trainer.dataset import orientation, original_image
 from aikensa_trainer.labeling import _image_path, _validate_shapes
 
 
@@ -35,7 +35,7 @@ def export_size(value):
 
 def open_source(path):
     with Image.open(path) as source:
-        if source.getexif().get(274, 1) != 1:
+        if orientation(source) != 1:
             raise ValueError("Normalize the image EXIF orientation before labeling")
         return source.convert("RGB")
 

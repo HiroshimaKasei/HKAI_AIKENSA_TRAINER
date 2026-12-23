@@ -47,3 +47,6 @@ jobs:
       - name: Open the window and close it again
         if: ${{ !cancelled() }}
         run: python3 .github/report.py xvfb-run -a .aikensa-venv-cpython/bin/python aikensa_trainer/tests/window_check.py
+      - name: Export a model in the window into ~/ダウンロード, and check that the page stays still
+        if: ${{ !cancelled() }}
+        run: python3 .github/report.py xvfb-run -a .aikensa-venv-cpython/bin/python aikensa_trainer/tests/page_check.py

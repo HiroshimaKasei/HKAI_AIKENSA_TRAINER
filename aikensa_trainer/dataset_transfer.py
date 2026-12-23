@@ -32,8 +32,10 @@ def _task(root):
     marker = root / ".aikensa" / "workflow.json"
     if not marker.is_file():
         raise ValueError("Open the task whose dataset you want to export")
-    data = json.loads(marker.read_text(encoding="utf-8"))
-    return data["name"], data["task"]
+    # The folder may have been renamed since the task was created.
+    # On Ubuntu that name may hold characters no folder can have on Windows, and the import refuses them.
+    name = re.sub(r'[<>:"/\\|?*]', "-", root.name)
+    return name, json.loads(marker.read_text(encoding="utf-8"))["task"]
 
 
 def _collect(root):
@@ -76,6 +78,7 @@ def _check_space(folder, needed):
 def export_dataset(project, destination):
     root = project_root(project)
     name, task = _task(root)
+    owner = root.parent.parent.name  # <project>/workflows/<task>
     if not isinstance(destination, str) or not destination.strip():
         raise ValueError("Choose a folder for the exported dataset")
     folder = Path(destination).expanduser().resolve()
@@ -87,7 +90,7 @@ def export_dataset(project, destination):
     if not counts["images"]:
         raise ValueError("This task has no images to export")
     _check_space(folder, sum(path.stat().st_size for path, _ in files))
-    manifest = {"format": FORMAT, "version": VERSION, "name": name, "task": task,
+    manifest = {"format": FORMAT, "version": VERSION, "project": owner, "name": name, "task": task,
                 "created": datetime.now().isoformat(timespec="seconds"), **counts}
     # A cancelled or failed export must not leave something that looks like a complete dataset.
     handle, partial = tempfile.mkstemp(prefix=".aikensa-export-", suffix=".part", dir=folder)
@@ -101,7 +104,9 @@ def export_dataset(project, destination):
                 import_progress.report("exporting", index, len(files))
                 # Images are compressed already; only the text files get smaller.
                 archive.write(path, inside, zipfile.ZIP_DEFLATED if path.suffix == ".json" else zipfile.ZIP_STORED)
-        target = folder / _free_name(folder, f"{name}_{datetime.now():%Y%m%d}", EXTENSION)
+        # Long Japanese names could exceed the 255 bytes Linux allows for a file name.
+        stem = f"{owner}_{name}".encode("utf-8")[:200].decode("utf-8", errors="ignore")
+        target = folder / _free_name(folder, f"{stem}_{datetime.now():%Y%m%d}", EXTENSION)
         os.replace(partial, target)
     finally:
         partial.unlink(missing_ok=True)
@@ -137,6 +142,8 @@ def _read_manifest(archive):
         raise ValueError("This dataset was exported by a newer AIKENSA Trainer. Update this machine first")
     if data.get("task") not in {"detect", "pose", "classify"} or not isinstance(data.get("name"), str):
         raise ValueError("The dataset file has invalid task information")
+    # Files exported before the project was recorded do not say where they come from.
+    data["project"] = data.get("project") if isinstance(data.get("project"), str) else None
     return data
 
 
@@ -208,4 +215,4 @@ def import_dataset(project, file):
                     created.rename(destination)
     except (zipfile.BadZipFile, zlib.error, EOFError, NotImplementedError, RuntimeError) as exc:
         raise ValueError(f"The dataset file is damaged or not a dataset. Copy it again: {exc}") from exc
-    return {"name": name, "task": manifest["task"], "path": str(destination), **counts}
+    return {"name": name, "task": manifest["task"], "path": str(destination), "project": manifest["project"], **counts}

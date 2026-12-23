@@ -111,7 +111,7 @@ class LiveProgress:
 
     def __init__(self, path, interval=1.0):
         self.path, self.interval = path, interval
-        self.data, self.written, self.epoch_started = {"epoch": 0}, 0.0, None
+        self.data, self.written, self.epoch_started, self.batch_size = {"epoch": 0}, 0.0, None, None
 
     def attach(self, model):
         for event in self.EVENTS:
@@ -131,11 +131,16 @@ class LiveProgress:
     def on_train_start(self, trainer):
         self.data = {"phase": "training", "epoch": trainer.start_epoch + 1, "epochs": trainer.epochs,
                      "batch": 0, "batches": len(trainer.train_loader)}
+        self.batch_size = getattr(trainer, "batch_size", None)
 
     def on_train_epoch_start(self, trainer):
         self.epoch_started = time.monotonic()
         self.data.update(phase="training", epoch=trainer.epoch + 1, epochs=trainer.epochs, batch=0,
                          batches=len(trainer.train_loader))
+        # Without enough GPU memory Ultralytics halves the batch in the first epoch and starts that epoch again.
+        batch_size = getattr(trainer, "batch_size", None)
+        if batch_size != self.batch_size:
+            self.data["batch_used"] = batch_size
 
     def on_train_batch_end(self, trainer):
         if self.data["batch"] == 0 and "epoch_seconds" not in self.data:
@@ -160,10 +165,35 @@ class LiveProgress:
         self.data.update(phase="finishing", batch=0, batches=0)
 
 
+GPU_MEMORY = re.compile(r"out of memory|CUBLAS_STATUS_ALLOC_FAILED", re.IGNORECASE)
+PC_MEMORY = re.compile(r"DataLoader worker \(pid|paging file|shared memory|\bshm\b|WinError 1455|error code: <1455>|\bMemoryError|"
+                       r"bad.alloc|Unable to allocate|Cannot allocate memory|not enough memory|Insufficient memory", re.IGNORECASE)
+
+
+def failure(exc, job, batch_used=None):
+    """What job.json says about a failed training: advice when the memory was full, else the error itself."""
+    text = f"{type(exc).__name__}: {exc}"
+    if job.get("device") == "0" and GPU_MEMORY.search(text):
+        batch = f"batch {job.get('batch')}" + (f" (reduced to {batch_used})" if batch_used else "")
+        return {"error_code": "gpu_oom",
+                "error": f"GPU out of memory with image size {job.get('imgsz')} and {batch}. Use a smaller image size or model, "
+                         "a smaller batch, or stop other GPU work. See worker.log."}
+    if PC_MEMORY.search(text):
+        workers = (f"The {job['workers']} data loading workers need memory too: lower their number in Settings, or use 0. "
+                   if job.get("workers") else "")
+        return {"error_code": "ram_oom",
+                "error": f"The PC may have run out of memory (RAM). {workers}A smaller batch or image size, or closing other "
+                         f"programs, also helps. {text}"}
+    return {"error": text}
+
+
 def main(run_dir):
     directory = Path(run_dir)
     path = directory / "job.json"
     job = json.loads(path.read_text(encoding="utf-8"))
+    live = LiveProgress(directory / "progress.json")
+    built_in = job.get("augmentation") or {}  # what is missing there has the default of Ultralytics
+    flips = {"horizontal": built_in.get("fliplr", 0.5) > 0, "vertical": built_in.get("flipud", 0.0) > 0}
     try:
         if job.get("retrain"):
             # Before the dataset is written: its class order is only right for the model it was planned with.
@@ -186,7 +216,8 @@ def main(run_dir):
                 validation_fraction=settings["validation_fraction"], test_fraction=settings["test_fraction"],
                 tile_size=settings["tile_size"], overlap=settings["overlap"], excluded_dir=settings["excluded_dir"],
                 box_padding=settings.get("box_padding", DEFAULT_BOX_PADDING),
-                rename=settings.get("rename"))
+                rename=settings.get("rename"),
+                horizontal_flip=flips["horizontal"], vertical_flip=flips["vertical"])
             write_job(path, job)
         elif "class_folders" in job:
             from aikensa_trainer.classification import prepare_folder_dataset
@@ -196,6 +227,10 @@ def main(run_dir):
             result = prepare_folder_dataset(job["class_folders"], Path(job["dataset"]))
             job["dataset_counts"] = result["counts"]
             write_job(path, job)
+        elif job["task"] == "pose":
+            from aikensa_trainer.dataset import check_flips
+
+            check_flips(job["dataset"], **flips)
         local_yolo_settings(directory)
         from ultralytics import YOLO
 
@@ -212,7 +247,7 @@ def main(run_dir):
 
             extra["trainer"] = classification_trainer(augmentation.build_transforms(job.get("effects") or []), True)
             extra["scale"] = 0.0  # no random crop: it could cut a defect out of an image labeled NG
-        LiveProgress(directory / "progress.json").attach(model)
+        live.attach(model)
         model.train(data=job["dataset"], epochs=job["epochs"], imgsz=job["imgsz"],
                     batch=job["batch"], device=job["device"], project=str(directory),
                     name="output", exist_ok=False, workers=job.get("workers", 0), plots=True, **extra)
@@ -220,12 +255,10 @@ def main(run_dir):
             check_classes(job["retrain"], directory / "output" / "weights" / "best.pt")
         job["status"] = "completed"
     except Exception as exc:
-        job["status"] = "failed"
-        job["error"] = f"{type(exc).__name__}: {exc}"
-        if job.get("workers") and re.search(r"DataLoader worker|paging file|shared memory|\bshm\b|WinError 1455", str(exc)):
-            job["error"] += (f" The {job['workers']} data loading workers may have run out of memory: "
-                             "lower their number in Settings, or use 0.")
+        job.update(failure(exc, job, live.data.get("batch_used")), status="failed")
         traceback.print_exc()
+    if live.data.get("batch_used"):
+        job["batch_used"] = live.data["batch_used"]
     write_job(path, job)
 
 

@@ -32,7 +32,7 @@ function workspace(task = "detect") {
     const button = element(id); button.dataset.page = id; return button;
   });
   const tools = Object.fromEntries(["select", "rectangle", "point", "line", "linestrip"].map(id => [id, element(id)]));
-  const calls = {refresh: 0, scan: 0, folder: "", runs: 0, resize: 0, flush: 0};
+  const calls = {refresh: 0, scan: 0, folder: "", runs: 0, resize: 0, flush: 0, scrolls: []};
   let dirty = false, canLeave = true, autoSaves = false;
   const context = {
     text: {en: {}, ja: {}}, $: id => elements[id], t: key => key,
@@ -56,9 +56,10 @@ function workspace(task = "detect") {
       }
     },
     window: {
-      scrollTo() {},
+      scrollY: 0,
+      scrollTo(x, y) { calls.scrolls.push(y); context.window.scrollY = y; },
       labelEditor: {
-        hasUnsaved: () => dirty, canLeave: () => canLeave,
+        hasUnsaved: () => dirty, canLeave: () => canLeave, mayLeave: async () => canLeave,
         async flushAutoSave() { calls.flush++; if (autoSaves) dirty = false; return autoSaves; },
         async openFolder(folder) { calls.folder = folder; elements.labelFolder.value = folder; return true; },
         resize() { calls.resize++; },
@@ -154,6 +155,51 @@ test("confirmed discard clears unsaved labels before leaving review", async () =
   assert.equal(state.context.window.labelEditor.hasUnsaved(), false);
   await state.ui.navigate("training");
   assert.equal(state.calls.scan, 1);
+});
+
+test("another step can be opened while a page still loads its data, and the newest choice stays", async () => {
+  const state = workspace();
+  let counted;
+  state.context.scanLabels = () => new Promise((resolve, reject) => { state.calls.scan++; counted = {resolve, reject}; });
+  const training = state.ui.navigate("training");
+  await new Promise(resolve => setTimeout(resolve));
+  assert.equal(state.ui.page, "training");
+  assert.equal(await state.ui.navigate("results"), true);
+  assert.deepEqual([state.ui.page, state.calls.runs], ["results", 1]);
+  counted.reject(Error("Unreadable label file"));  // The page it belongs to is closed.
+  assert.equal(await training, false);
+  assert.equal(state.ui.page, "results");
+  // Two clicks while an auto-save is still running: the second one counts.
+  await state.ui.navigate("review");
+  let saved;
+  state.context.window.labelEditor.flushAutoSave = () => new Promise(resolve => { saved = [...saved || [], resolve]; });
+  const clicks = [state.ui.navigate("images"), state.ui.navigate("results")];
+  saved.forEach(resolve => resolve(true));
+  assert.deepEqual(await Promise.all(clicks), [false, true]);
+  assert.equal(state.ui.page, "results");
+});
+
+test("a page opens again where it was left, and another task starts at the top", async () => {
+  const state = workspace();
+  await state.ui.navigate("training");
+  state.context.window.scrollY = 1400;
+  await state.ui.navigate("results");
+  state.context.window.scrollY = 300;
+  await state.ui.navigate("training");
+  assert.deepEqual(state.calls.scrolls, [0, 0, 1400]);
+  state.context.project = "C:\\project\\workflows\\other";
+  await state.ui.navigate("training");
+  await state.ui.navigate("results");
+  assert.deepEqual(state.calls.scrolls.slice(3), [0, 0]);
+});
+
+test("every page belongs to a step that another task can be opened at", async () => {
+  const state = workspace("classify"), steps = {};
+  for (const page of ["home", "images", "review", "training", "results"]) { await state.ui.navigate(page); steps[page] = state.ui.step; }
+  assert.deepEqual(steps, {home: "images", images: "images", review: "review", training: "training", results: "results"});
+  const detect = workspace();
+  await detect.ui.navigate("review");
+  assert.deepEqual([detect.ui.page, detect.ui.step], ["labeling", "review"]);
 });
 
 test("an unreadable initial image leaves the explorer accessible for recovery", async () => {

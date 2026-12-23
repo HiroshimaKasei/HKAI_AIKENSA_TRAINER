@@ -19,6 +19,18 @@ var retrainLogic = (() => {
       (simple(label).length >= 4 && names.find(name => oneEdit(simple(name), simple(label)))) || null;
   }
 
+  /** Labels of one dataset that are probably the same class, most used first. A question that cannot be answered away must
+      be rare, so swapped words need four letters, and CLIP12 / CLIP21 or L_R / R_L are different names. */
+  function twins(labels) {
+    const groups = new Map();
+    for (const name of Object.keys(labels)) {
+      const digits = simple(name).replace(/\D/g, ""), words = simple(name).replace(/\d/g, "");
+      const key = [...words].length >= 4 ? `${digits} ${letters(words)}` : simple(name);
+      groups.set(key, [...groups.get(key) || [], name]);
+    }
+    return [...groups.values()].filter(names => names.length > 1).map(names => names.sort((a, b) => labels[b] - labels[a]));
+  }
+
   // names: classes of the old model in id order. labels: {label: annotations} of the dataset.
   // choices: {label: "=" + old class, or "+" for a new class}, only for labels the old model does not know.
   function plan(names, labels, choices) {
@@ -43,13 +55,13 @@ var retrainLogic = (() => {
     return expected.length === retrain.result.length && expected.every((name, id) => retrain.result[id] === name);
   }
 
-  return {similar, plan, check};
+  return {similar, twins, plan, check};
 })();
 
 if (typeof document !== "undefined") (() => {
   Object.assign(text.en, {
     startFrom: "Start from", startNew: "New model", startRetrain: "Retrain an existing model",
-    retrainHelp: "Continues training a model you already use. Its classes keep their names and ids, so the new model can replace it.",
+    retrainHelp: "Continues training a model you already use. Its classes keep their names and ids, so the new model can replace it. The scores can be too high if the old model has already seen some of the validation images.",
     retrainModel: "Existing model (.pt)", retrainReading: "Reading the model…",
     retrainRead: "{task} · {count} classes · image size {size}",
     retrainWrongTask: "This model is for {model}, but this task is {task}.",
@@ -68,7 +80,7 @@ if (typeof document !== "undefined") (() => {
   });
   Object.assign(text.ja, {
     startFrom: "学習の開始点", startNew: "新しいモデル", startRetrain: "既存のモデルを再学習",
-    retrainHelp: "使用中のモデルの学習を続けます。クラスの名前と ID はそのまま保たれるため、新しいモデルに置き換えられます。",
+    retrainHelp: "使用中のモデルの学習を続けます。クラスの名前と ID はそのまま保たれるため、新しいモデルに置き換えられます。元のモデルが検証画像の一部をすでに学習している場合、スコアが実際より高くなることがあります。",
     retrainModel: "既存のモデル（.pt）", retrainReading: "モデルを読み込み中…",
     retrainRead: "{task} · {count} クラス · 画像サイズ {size}",
     retrainWrongTask: "このモデルは「{model}」用ですが、このタスクは「{task}」です。",
@@ -90,6 +102,8 @@ if (typeof document !== "undefined") (() => {
   const base = path => String(path || "").split(/[\\/]/).pop();
   const listed = names => names.map((name, id) => `${id} ${name}`).join(", ");
   let on = false, info = null, problem = "", reading = false, request = 0, choices = {};
+  let chosenFor = "";   // Task type the model was chosen for.
+  let waiting = null;   // Matches of an earlier training whose model is read when Train opens.
 
   const active = () => on && $("trainTask").value !== "classify";
   const labels = () => window.trainingForm.scanned();
@@ -155,9 +169,11 @@ if (typeof document !== "undefined") (() => {
     else $("retrainUnknownRows").querySelectorAll("label").forEach(row => row.classList.toggle("pending", !row.querySelector("select").value));
   }
 
-  async function read() {
+  // again: matches of an earlier training with this model; its image size is already in the form then.
+  async function read(again = null) {
     const path = $("retrainModel").value.trim(), id = ++request;
-    info = null; problem = ""; choices = {};
+    info = null; problem = ""; choices = again || {}; waiting = null;
+    chosenFor = $("trainTask").value;
     reading = !!path;
     window.trainingForm.render();
     if (!path) return;
@@ -171,27 +187,59 @@ if (typeof document !== "undefined") (() => {
     if (failure) problem = failure;
     else {
       info = result;
-      if (info.imgsz) $("imgsz").value = info.imgsz;
+      if (info.imgsz && !again) $("imgsz").value = info.imgsz;
       if (info.keypoints) $("trainKeypoints").value = info.keypoints;
     }
     window.trainingForm.render();
   }
 
   function set(value) { on = value; window.trainingForm.render(); }
+  function clear() {
+    on = reading = false; info = waiting = null; problem = chosenFor = ""; choices = {};
+    request++;  // A model that is still being read does not come back.
+    $("retrainModel").value = "";
+  }
+  const samePath = (a, b) => [a, b].map(path => String(path || "").trim().replace(/\\/g, "/").toLocaleLowerCase()).every((path, _, all) => path && path === all[0]);
   $("trainStartNew").onchange = () => set(false);
   $("trainStartRetrain").onchange = () => set(true);
   $("retrainModel").onchange = () => perform(read);
 
   window.retrainForm = {
-    render, active,
+    render, active, clear,
     off() { set(false); },
     // A task of another type cannot retrain the same model.
-    taskChanged() { if (info && info.task !== $("trainTask").value) { on = false; info = null; problem = ""; $("retrainModel").value = ""; } },
+    taskChanged() { if (chosenFor && chosenFor !== $("trainTask").value) clear(); },
+    /** Retrain this model: its labels must come from a labeled image folder. Resolves when the model has been read. */
+    async use(path) {
+      if ($("trainTask").value === "classify") return;
+      if ($("trainSourceMode").value !== "labeled") { $("trainSourceMode").value = "labeled"; updateSourceMode(); }
+      on = true; $("retrainModel").value = path;
+      await read();
+    },
+    /** Do not leave a deleted model selected. */
+    forget(path) { if (samePath($("retrainModel").value, path)) { clear(); window.trainingForm.render(); } },
+    /** Go on like an earlier retraining. Its model is only read when Train opens. */
+    again(run) {
+      on = true; chosenFor = $("trainTask").value; $("retrainModel").value = run.model;
+      waiting = Object.fromEntries([...run.retrain.added.map(label => [label, "+"]),
+        ...Object.entries(run.retrain.rename).map(([label, name]) => [label, "=" + name])]);
+    },
+    /** The model and the matches chosen now, in the form that again() takes. */
+    state() {
+      const picked = Object.entries(waiting || choices);
+      return {model: $("retrainModel").value.trim(), retrain: {
+        added: picked.filter(([, choice]) => choice === "+").map(([label]) => label),
+        rename: Object.fromEntries(picked.filter(([, choice]) => choice[0] === "=").map(([label, choice]) => [label, choice.slice(1)]))}};
+    },
+    opened() {
+      const matches = waiting;
+      if (matches) perform(() => read(matches));
+    },
     model: () => active() ? $("retrainModel").value.trim() : "",
     blockers() {
       if (!active()) return [];
       if ($("trainSourceMode").value !== "labeled") return ["blockRetrainSource"];
-      if (!info) return reading ? ["retrainReading"] : ["blockRetrainModel"];
+      if (!info) return reading || waiting ? ["retrainReading"] : ["blockRetrainModel"];
       const plan = current();
       return !plan ? ["blockRetrainScan"] : plan.pending.length ? ["blockRetrainNames"] : [];
     },
@@ -200,7 +248,12 @@ if (typeof document !== "undefined") (() => {
       return {names: info.names, added: plan.added, rename: plan.rename};
     },
     confirmText() {
-      const plan = active() ? current() : null;
+      if (!active()) {
+        // The order of the list decides the class ids of a new model too.
+        return $("trainSourceMode").value !== "labeled" ? ""
+          : "\n" + fill(t("retrainConfirm"), {classes: listed($("trainClasses").value.split(",").map(name => name.trim()))});
+      }
+      const plan = current();
       if (!plan) return "";
       return "\n" + fill(t("retrainConfirm"), {classes: listed(plan.rows.map(row => row.name))}) +
         (plan.missing.length ? "\n\n" + fill(t("retrainMissing"), {names: plan.missing.join(", ")}) : "");

@@ -23,6 +23,7 @@ from aikensa_trainer.worker import write_job
 
 RUN_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,80}")
 JOB_ID = re.compile(r"[a-f0-9]{32}")
+TERMINAL_CODE = re.compile(r"\x1b\[[0-9;?]*[A-Za-z]")
 PLOT_ORDER = ["results.png", "confusion_matrix_normalized.png", "confusion_matrix.png",
               "BoxPR_curve.png", "PosePR_curve.png", "PR_curve.png", "BoxF1_curve.png", "PoseF1_curve.png",
               "F1_curve.png", "BoxP_curve.png", "BoxR_curve.png", "val_batch0_pred.jpg", "val_batch0_labels.jpg",
@@ -176,13 +177,26 @@ def _inference_jobs(directory):
     if folder.is_dir():
         for path in folder.glob("*/job.json"):
             try:
-                job = json.loads(path.read_text(encoding="utf-8"))
+                job = processes.close_lost_job(path, json.loads(path.read_text(encoding="utf-8")))
             except (OSError, ValueError):
                 continue
-            jobs.append({key: job.get(key) for key in
-                         ("id", "source", "source_path", "total", "processed", "status", "created", "device")})
+            jobs.append({**{key: job.get(key) for key in
+                            ("id", "source", "source_path", "total", "processed", "status", "created", "device")},
+                         "weights": re.split(r"[\\/]", str(job.get("model") or ""))[-1]})
     jobs.sort(key=lambda job: job.get("created") or "", reverse=True)
     return jobs[:10]
+
+
+def _image_size(items, sample=20):
+    """Largest width and height among some images of a split, or None."""
+    sizes = []
+    for item in items[::max(1, len(items) // sample)][:sample]:
+        try:
+            with Image.open(item["path"]) as image:
+                sizes.append(image.size)
+        except (OSError, ValueError, Image.DecompressionBombError):
+            continue
+    return [max(size[0] for size in sizes), max(size[1] for size in sizes)] if sizes else None
 
 
 def run_detail(project, run_id):
@@ -190,6 +204,7 @@ def run_detail(project, run_id):
     splits, _ = _dataset_splits(job)
     return {"run": job, "history": _history(output), "plots": _plots(output),
             "sources": {split: len(items) for split, items in splits.items()},
+            "train_size": _image_size(splits.get("train", [])),
             "inference": _inference_jobs(directory)}
 
 
@@ -209,6 +224,18 @@ def run_histories(project, run_ids):
                   else root / ".aikensa" / "runs" / run_id / "output")
         histories[run_id] = _history(output)
     return {"histories": histories}
+
+
+def run_log(project, run_id, lines=300, size=1 << 18):
+    """The end of a run's log as a terminal shows it: the last state of each progress bar, without colour codes."""
+    path = _run_folder(project, run_id) / "worker.log"
+    if not path.is_file():
+        return {"log": ""}
+    with path.open("rb") as stream:
+        stream.seek(max(0, path.stat().st_size - size))
+        text = stream.read().decode("utf-8", errors="replace").replace("\r\n", "\n")
+    shown = [TERMINAL_CODE.sub("", line.rstrip("\r").rsplit("\r", 1)[-1]).rstrip() for line in text.split("\n")]
+    return {"log": "\n".join(shown[-lines:]).strip("\n")}
 
 
 def stop_run(project, run_id):
@@ -271,8 +298,10 @@ def start_inference(data):
     directory, _, run = _run(data["project"], data["run"])
     if run.get("task") not in {"detect", "pose", "classify"}:
         raise ValueError("This run's task is not supported for inference")
-    if not run.get("best"):
-        raise ValueError("This run has no trained weights (weights/best.pt) yet")
+    # The model that is exported is the one to try. While training, last.pt is written again after every epoch.
+    weights = run.get("best") or run.get("last") if run.get("status") in ACTIVE_STATUSES else run.get("last") or run.get("best")
+    if not weights:
+        raise ValueError("This run has no trained weights yet")
     limit = data.get("limit", 200)
     if type(limit) is not int or not 1 <= limit <= MAX_IMAGES:
         raise ValueError(f"Image limit must be a whole number from 1 to {MAX_IMAGES}")
@@ -300,7 +329,7 @@ def start_inference(data):
     folder.mkdir(parents=True)
     selected = items[:limit]
     (folder / "images.json").write_text(json.dumps(selected), encoding="utf-8")
-    job = {"id": job_id, "run": run["id"], "task": run["task"], "model": run["best"], "device": device,
+    job = {"id": job_id, "run": run["id"], "task": run["task"], "model": weights, "device": device,
            "imgsz": run.get("imgsz") or 640, "source": source, "source_path": source_path,
            "available": len(items), "total": len(selected), "processed": 0, "failed": 0,
            "confidence_floor": CONFIDENCE_FLOOR, "truth_classes": meta["names"],
@@ -334,7 +363,8 @@ def _inference_folder(project, run_id, job_id):
 
 def read_inference(project, run_id, job_id, start=0):
     folder = _inference_folder(project, run_id, job_id)
-    job = json.loads((folder / "job.json").read_text(encoding="utf-8"))
+    path = folder / "job.json"
+    job = processes.close_lost_job(path, json.loads(path.read_text(encoding="utf-8")))
     results = folder / "results.json"
     items = json.loads(results.read_text(encoding="utf-8")) if results.is_file() else []
     if type(start) is not int or start < 0:
@@ -352,65 +382,3 @@ def inference_image(project, run_id, job_id, index):
     width, height = image.size
     image.thumbnail((ZOOM_VIEW_SIZE, ZOOM_VIEW_SIZE))
     return {"image": _data_url(image), "width": width, "height": height}
-
-
-def export_run(project, run_id, destination, include_last=False, include_plots=True):
-    """Copy a run's weights and related files into a new folder; nothing existing is overwritten."""
-    import shutil
-
-    _, output, run = _run(project, run_id)
-    if not run.get("best"):
-        raise ValueError("This run has no trained weights (weights/best.pt) yet")
-    if not isinstance(destination, str) or not destination.strip():
-        raise ValueError("Choose a folder to export into")
-    parent = Path(destination).expanduser().resolve()
-    if not parent.is_dir():
-        raise ValueError("Choose an existing folder to export into")
-    root = project_root(project).resolve()
-    if parent == root / ".aikensa" or root / ".aikensa" in parent.parents:
-        raise ValueError("Choose a folder outside the project's .aikensa folder")
-    for suffix in [""] + [f"-{number}" for number in range(2, 100)]:
-        target = parent / f"{run['id']}-export{suffix}"
-        try:
-            target.mkdir()
-            break
-        except FileExistsError:
-            continue
-    else:
-        raise ValueError("Too many exports of this run in that folder")
-    files = []
-
-    def copy(source, name=None):
-        if source.is_file():
-            shutil.copy2(source, target / (name or source.name))
-            files.append(name or source.name)
-
-    copy(Path(run["best"]))
-    if include_last:
-        copy(output / "weights" / "last.pt")
-    copy(output / "args.yaml")
-    if include_plots:
-        copy(output / "results.csv")
-        for name in _plots(output):
-            copy(output / name)
-    _, meta = _dataset_splits(run)
-    dataset = Path(run["dataset"]) if isinstance(run.get("dataset"), str) else None
-    if dataset is not None and dataset.is_file() and run.get("task") in {"detect", "pose"}:
-        copy(dataset, "dataset.yaml")
-    info = {"run": run["id"], "task": run.get("task"), "base_model": run.get("model"), "classes": meta["names"],
-            "imgsz": run.get("imgsz"), "epochs": run.get("epochs"), "batch": run.get("batch"),
-            "device": run.get("device"), "created": run.get("created"), "dataset": run.get("dataset"),
-            "dataset_counts": run.get("dataset_counts"), "final_metrics": run.get("metrics"),
-            "augmentation_preset": run.get("augmentation_preset"), "augmentation": run.get("augmentation"),
-            "robustness_effects": run.get("effects"),
-            "exported": datetime.now(timezone.utc).isoformat(), "files": sorted(files)}
-    (target / "model-info.json").write_text(json.dumps(info, ensure_ascii=False, indent=2), encoding="utf-8")
-    (target / "README.txt").write_text(
-        f"AIKENSA Trainer export of run {run['id']} ({run.get('task')}).\n\n"
-        "best.pt is the epoch with the best validation score. Load it with Ultralytics:\n\n"
-        "    from ultralytics import YOLO\n"
-        "    model = YOLO(\"best.pt\")\n"
-        f"    results = model.predict(\"image.png\", imgsz={run.get('imgsz') or 640}, conf=0.25)\n\n"
-        "model-info.json lists the classes, training settings and final validation metrics.\n",
-        encoding="utf-8")
-    return {"destination": str(target), "files": sorted(files + ["model-info.json", "README.txt"])}

@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import secrets
+import signal
 import subprocess
 import sys
 import tempfile
@@ -18,7 +19,7 @@ from filelock import FileLock, Timeout
 
 from aikensa_trainer.dataset import export_labelme, label_summary
 from aikensa_trainer import (augmentation, autolabel, autolabel_models, classification, crops, dataset_transfer,
-                             import_progress, instance, label_crops, labeling,
+                             import_progress, instance, label_crops, labeling, model_export,
                              processes, projects, run_results, settings, training)
 
 TOKEN = secrets.token_urlsafe(32)
@@ -31,7 +32,7 @@ PROJECT_WRITES = {
     "/classification/import", "/classification/assign", "/classification/export", "/classification/prepare",
     "/classification/import-folders", "/classification/prepare-assigned",
     "/datasets/export", "/datasets/import",
-    "/runs/export", "/experiments/create", "/runs/experiment", "/runs/delete",
+    "/experiments/create", "/runs/experiment", "/runs/delete",
 }
 PAGE = Path(__file__).with_name("index.html").read_bytes()
 FAVICON = Path(__file__).with_name("favicon.svg").read_bytes()
@@ -44,6 +45,9 @@ WORKFLOW_JS = Path(__file__).with_name("workflow.js").read_bytes()
 class TrainerServer(ThreadingHTTPServer):
     # On Windows, address reuse would let two servers share one port.
     allow_reuse_address = os.name != "nt"
+    # The page asks for all its files at once. With Python's default of 5 waiting connections, Windows refuses
+    # the rest on a busy PC, and the app opens with half of its scripts.
+    request_queue_size = 128
 
     def __init__(self, address, browser=True):
         super().__init__(address, Handler)
@@ -53,6 +57,7 @@ class TrainerServer(ThreadingHTTPServer):
         self.view_count = 0
         self.open_after = 0
         self.project_writes = threading.Lock()
+        self.last_folder = ""  # where the next file dialog opens on Ubuntu
 
     def open_view(self):
         if not self.browser:
@@ -168,12 +173,15 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/browse":
                 if data["kind"] not in {"folder", "file"}:
                     raise ValueError("Invalid browser type")
-                with processes.start_process([sys.executable, "-m", "aikensa_trainer.dialog", data["kind"]],
+                with processes.start_process([sys.executable, "-m", "aikensa_trainer.dialog", data["kind"], self.server.last_folder],
                                              stdout=subprocess.PIPE, text=True) as picker:
                     output, _ = picker.communicate()
                     if picker.returncode:
                         raise subprocess.CalledProcessError(picker.returncode, picker.args)
                     body = {"path": json.loads(output)}
+                    if body["path"]:
+                        self.server.last_folder = (body["path"] if data["kind"] == "folder"
+                                                   else os.path.dirname(body["path"]))
             elif self.path == "/gpu":
                 body = training.gpu_status()
             elif self.path == "/runs":
@@ -199,11 +207,17 @@ class Handler(BaseHTTPRequestHandler):
                 body = training.move_run(data["project"], data["run"], data["experiment"])
             elif self.path == "/runs/detail":
                 body = run_results.run_detail(data["project"], data["run"])
+            elif self.path == "/runs/log":
+                body = run_results.run_log(data["project"], data["run"])
             elif self.path == "/runs/plot":
                 body = run_results.run_plot(data["project"], data["run"], data["name"])
             elif self.path == "/runs/export":
-                body = run_results.export_run(data["project"], data["run"], data["destination"],
-                                              data.get("include_last") is True, data.get("include_plots", True) is not False)
+                # Not a project write: an export must not wait behind a long import.
+                body = model_export.export_model(data["project"], data["run"])
+            elif self.path == "/runs/show-export":
+                body = model_export.show_in_folder(data["path"])
+            elif self.path == "/runs/export-files":
+                body = model_export.export_files(data["project"], data["run"], data["destination"])
             elif self.path == "/runs/predict":
                 body = run_results.start_inference(data)
             elif self.path == "/runs/prediction":
@@ -371,6 +385,22 @@ def create_server(browser):
         return TrainerServer(("127.0.0.1", 0), browser)
 
 
+def _end_like_close():
+    """On Ubuntu a logout or `kill` ends the server the way Close does, so no training is left running without it."""
+    if os.name == "nt" or threading.current_thread() is not threading.main_thread():
+        return
+
+    def stop(*_):
+        # A closing terminal can signal twice; the second one must not interrupt the clean-up.
+        for name in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(name, signal.SIG_IGN)
+        raise KeyboardInterrupt
+
+    signal.signal(signal.SIGTERM, stop)
+    if signal.getsignal(signal.SIGHUP) is not signal.SIG_IGN:
+        signal.signal(signal.SIGHUP, stop)
+
+
 def main(browser=True):
     path = settings.SETTINGS_PATH.with_name("instance.json")
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -388,6 +418,7 @@ def main(browser=True):
     temporary = None
     try:
         processes.initialize()
+        _end_like_close()
         with create_server(browser) as server:
             with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as stream:
                 temporary = Path(stream.name)

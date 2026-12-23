@@ -152,7 +152,8 @@ class ServerTests(unittest.TestCase):
                 with patch.object(settings, "SETTINGS_PATH", Path(temp) / "settings.json"):
                     settings.SETTINGS_PATH.unlink()
                 status, body = post("/labels/summary", {"project": temp, "folder": temp}, headers)
-                self.assertEqual(json.loads(body), {"images": 1, "classes": ["item"], "labels": {"item": 1}, "unchecked": 0, "overlapping": 0})
+                self.assertEqual(json.loads(body), {"images": 1, "classes": ["item"], "labels": {"item": 1}, "unchecked": 0, "overlapping": 0, "keypoints": {},
+                                                    "examples": {"item": ["image"]}})
                 model = Path(temp) / "model.pt"
                 model.write_bytes(b"test")
                 with patch("aikensa_trainer.processes.watch_job"), patch("aikensa_trainer.autolabel.subprocess.Popen", return_value=Mock(pid=1)):

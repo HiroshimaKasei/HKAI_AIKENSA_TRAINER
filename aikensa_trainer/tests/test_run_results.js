@@ -98,3 +98,21 @@ test("zoom keeps the point under the cursor and the image covering the view", ()
   assert.deepEqual(L.clampPan(2, 50, -500, 400, 200), {zoom: 2, x: 0, y: -200});
   assert.deepEqual(L.clampPan(1, -30, 20, 400, 200), {zoom: 1, x: 0, y: 0});
 });
+
+test("misses are listed per class, the weakest first", () => {
+  const box = (cls, x, conf) => ({cls, conf, box: [x, 0, x + 10, 10]});
+  const items = [{boxes: [box(0, 0, 0.9), box(0, 50, 0.1)], truth: {boxes: [box(0, 0), box(0, 50), box(1, 100)]}}, {error: "x"}, {boxes: []}];
+  assert.deepEqual(L.perClass(items, "detect", 0.25, ["CLIP", "HOLE"]), [{label: "HOLE", right: 0, total: 1}, {label: "CLIP", right: 1, total: 2}]);
+  const photo = (label, cls) => ({truth: {label}, top: [{cls, conf: 0.9}]});
+  assert.deepEqual(L.perClass([photo("OK", 0), photo("NG", 0), photo("OK", 0)], "classify", 0.25, ["OK", "NG"]),
+    [{label: "NG", right: 0, total: 1}, {label: "OK", right: 2, total: 2}]);
+});
+
+test("keypoints report their distance from the labels, and two swapped ends", () => {
+  const object = keypoints => ({cls: 0, conf: 0.9, box: [0, 0, 100, 10], keypoints});
+  const status = (found, wanted) => L.itemStatus({boxes: [object(found)], truth: {boxes: [object(wanted)]}}, "pose", 0.25, ["PART"]).points;
+  assert.deepEqual(status([[5, 5], [98, 5]], [[2, 1, 2], [98, 5, 2]]), {worst: 5, swapped: false});
+  assert.equal(status([[98, 5], [2, 5]], [[2, 5, 2], [98, 5, 2]]).swapped, true);
+  assert.equal(status([[5, 5], [60, 5]], [[5, 5, 2], [98, 5, 0]]).worst, 0);  // A hidden point is not judged.
+  assert.equal(status([], [[2, 5, 2]]), null);
+});

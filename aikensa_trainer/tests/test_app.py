@@ -4,6 +4,7 @@ import sys
 import tempfile
 import threading
 import time
+import types
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -190,6 +191,34 @@ class AppTests(unittest.TestCase):
         self.assertEqual(self.window.destroyed, 0)
         self.assertIn("sahi", self.window.scripts[-1])
 
+    def test_questions_in_the_windows_window_can_take_typed_text(self):
+        box = Mock(return_value="HOLE")
+        forms = Mock(DialogResult=types.SimpleNamespace(OK=1))
+        forms.MessageBox.Show.return_value = 1
+        modules = {"clr": Mock(), "System": types.SimpleNamespace(Action=lambda action: action), "System.Windows": Mock(),
+                   "System.Windows.Forms": forms, "Microsoft": Mock(),
+                   "Microsoft.VisualBasic": types.SimpleNamespace(Interaction=types.SimpleNamespace(InputBox=box))}
+        modules["System"].Windows = types.SimpleNamespace(Forms=forms)
+        handlers = []
+
+        class Opening:
+            def __iadd__(self, handler):
+                handlers.append(handler)
+                return self
+
+        core = types.SimpleNamespace(Settings=types.SimpleNamespace(), ScriptDialogOpening=Opening())
+        form = types.SimpleNamespace(browser=types.SimpleNamespace(webview=types.SimpleNamespace(CoreWebView2=core)),
+                                     Invoke=lambda action: action(), BeginInvoke=lambda action: action(), Activate=Mock())
+        box.side_effect = lambda *_: self.assertTrue(form.Activate.called) or box.return_value  # else it can open behind
+        with patch.dict(sys.modules, modules):
+            app.use_native_dialogs(types.SimpleNamespace(native=form))
+            for kind, typed, accepted in (("Prompt", "HOLE", True), ("Prompt", "", False), ("Confirm", None, True)):
+                box.return_value = typed
+                args = Mock(Kind=kind, Message="New label", DefaultText="item", ResultText=None)
+                handlers[0](None, args)
+                self.assertEqual((args.Accept.called, args.ResultText), (accepted, typed or None))
+                args.GetDeferral.return_value.Complete.assert_called_once_with()
+
     def test_folder_picker_uses_the_linux_desktop_dialog(self):
         from aikensa_trainer import dialog
 
@@ -198,6 +227,10 @@ class AppTests(unittest.TestCase):
                 patch.object(dialog.subprocess, "run", return_value=answer) as run:
             self.assertEqual(dialog.pick("folder"), "/home/me/images")
             self.assertIn("--directory", run.call_args.args[0])
+            dialog.pick("folder", str(self.folder))
+            self.assertIn(f"--filename={self.folder}/", run.call_args.args[0])
+            dialog.pick("folder", str(self.folder / "gone"))
+            self.assertFalse(any("--filename" in part for part in run.call_args.args[0]))
             answer.returncode, answer.stdout = 1, ""
             self.assertEqual(dialog.pick("file"), "")
             self.assertNotIn("--directory", run.call_args.args[0])

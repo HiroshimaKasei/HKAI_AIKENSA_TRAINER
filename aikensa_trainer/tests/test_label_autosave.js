@@ -92,3 +92,33 @@ test("failures are reported and do not throw", async () => {
   await s.timers.advance(2000);
   assert.equal(s.saves.length, 1);
 });
+
+test("one save runs at a time, and what changes meanwhile is saved by the next one", async () => {
+  const timers = fakeTimers(), saved = [], changes = [];
+  let content = "a", stored = "", release;
+  const controller = labelAutoSaver.create({
+    timers, delay: 1000, ready: () => content !== stored, onChange: () => changes.push(!!controller.running),
+    async save() {
+      const copy = content;
+      saved.push(copy);
+      await new Promise(resolve => { release = resolve; });
+      stored = copy;
+      return true;
+    }
+  });
+  const first = controller.flush();
+  await timers.advance(0);
+  content = "b";
+  const second = controller.flush();
+  await timers.advance(0);
+  assert.deepEqual(saved, ["a"], "the second save waits");
+  release();
+  assert.equal(await first, true);
+  await timers.advance(0);
+  assert.deepEqual(saved, ["a", "b"]);
+  release();
+  assert.equal(await second, true);
+  assert.equal(controller.running, null);
+  assert.deepEqual(changes, [true, false, true, false]);
+  assert.equal(await controller.flush(), false);
+});

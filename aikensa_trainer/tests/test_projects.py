@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -430,6 +431,87 @@ class ProjectTests(unittest.TestCase):
             with Image.open(crops.batch_path(project, result["id"]) / item["file"]) as tile:
                 self.assertEqual(tile.size, (10, 10))
         self.assertEqual(list_workflows(project), [])
+
+    def test_a_folder_the_user_may_not_open_does_not_hide_the_projects(self):
+        create_project(str(self.root), "Project 1")
+        (self.root / "lost+found").mkdir()
+        # Linux answers "Permission denied" for anything inside such a folder; os.path.isdir takes it as no.
+        real = Path.is_dir
+
+        def is_dir(path):
+            if path.parent.name == "lost+found":
+                raise PermissionError(13, "Permission denied", str(path))
+            return real(path)
+
+        with patch.object(Path, "is_dir", is_dir):
+            self.assertEqual([item["name"] for item in list_projects(str(self.root))], ["Project 1"])
+
+    def test_renamed_and_copied_task_folders_are_listed_by_folder_name(self):
+        project = create_project(str(self.root), "project")["project"]
+        import_images(create_workflow(project, "Detecton", "detect")["path"], str(self.source))
+        folder = Path(project) / "workflows"
+        (folder / "Detecton").rename(folder / "Detection")
+        shutil.copytree(folder / "Detection", folder / "Detection - Copy")
+        tasks = list_workflows(project)
+        self.assertEqual([(task["name"], task["task"]) for task in tasks], [("Detection", "detect"), ("Detection - Copy", "detect")])
+        self.assertTrue((Path(tasks[1]["path"]) / "images" / "one.png").is_file())
+        with self.assertRaisesRegex(ValueError, "A task with this name already exists"):
+            create_workflow(project, "detection", "pose")
+
+    def test_messages_name_what_was_created(self):
+        project = create_project(str(self.root), "project")["project"]
+        for create, kind in ((lambda name: create_project(str(self.root), name), "project"),
+                             (lambda name: create_workflow(project, name, "detect"), "task")):
+            with self.assertRaisesRegex(ValueError, f"valid folder name for the {kind} "):
+                create("CLIP/HOLE")
+        create_workflow(project, "HOLE", "detect")
+        with self.assertRaisesRegex(ValueError, "^A task with this name already exists"):
+            create_workflow(project, "hole", "detect")
+        with self.assertRaisesRegex(ValueError, "^A project with this name already exists"):
+            create_project(str(self.root), "Project")
+
+    def test_internal_folders_of_a_project_are_not_imported(self):
+        project = create_project(str(self.root), "project")["project"]
+        other = Path(create_project(str(self.root), "other")["project"])
+        Image.new("RGB", (20, 20), (1, 1, 1)).save(other / "images" / "photo.png")
+        for hidden in (other / ".aikensa" / "runs" / "one", other / "workflows" / "Clips" / ".aikensa" / "crops",
+                       other / "workflows" / ".aikensa-tiles-x"):
+            hidden.mkdir(parents=True)
+            Image.new("RGB", (20, 20), (2, 2, 2)).save(hidden / "plot.png")
+        self.assertEqual(import_images(project, str(other))["count"], 1)
+        self.assertEqual([path.name for path in (Path(project) / "images").rglob("*.png")], ["photo.png"])
+
+    def test_a_picture_is_added_once_also_from_another_folder(self):
+        source = self.root / "photos"
+        (source / "day1").mkdir(parents=True)
+        for index in range(4):
+            Image.new("RGB", (40, 10), (index, 0, 0)).save(source / ("day1" if index < 2 else ".") / f"img_{index}.png")
+        # Two pictures that are the same in one folder are both taken: only what the task already has is left out.
+        shutil.copyfile(source / "img_3.png", source / "img_4.png")
+        for name, folders, counts in (("up", ("day1", "."), (2, 3)), ("down", (".", "day1"), (5, None))):
+            project = create_project(str(self.root), name)["project"]
+            for folder, count in zip(folders, counts):
+                if count is None:
+                    with self.assertRaisesRegex(ValueError, "already been added"):
+                        import_images(project, str(source / folder))
+                else:
+                    self.assertEqual(import_images(project, str(source / folder))["count"], count)
+            self.assertEqual(len(list((Path(project) / "images").rglob("*.png"))), 5)
+
+    def test_tiles_that_look_alike_are_all_imported(self):
+        source = self.root / "plain"
+        source.mkdir()
+        project = create_project(str(self.root), "project")["project"]
+        for name in ("a", "b"):
+            Image.new("RGB", (40, 10)).save(source / f"{name}.png")
+            result = import_images(project, str(source), {"width": 20, "height": 10, "overlap_percent": 0})
+            self.assertEqual((result["count"], result["source_count"]), (2, 1))
+
+    def test_size_of_a_rotated_png(self):
+        exif = Image.Exif()
+        exif[0x0112] = 6
+        Image.new("RGB", (16, 30)).save(self.source / "rotated.png", exif=exif)
+        self.assertEqual(source_image_size(str(self.source)), {"count": 3, "width": 30, "height": 20})
 
 
 if __name__ == "__main__":

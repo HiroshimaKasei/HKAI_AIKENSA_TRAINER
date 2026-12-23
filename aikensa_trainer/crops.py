@@ -3,7 +3,6 @@
 import base64
 import io
 import json
-import random
 import re
 import shutil
 import subprocess
@@ -16,8 +15,9 @@ from aikensa_trainer import processes
 
 from PIL import Image, ImageOps
 
+from aikensa_trainer.dataset import split_order
 from aikensa_trainer.training import gpu_status, project_root
-from aikensa_trainer.worker import replace_file
+from aikensa_trainer.worker import write_job
 
 ASSIGN_LOCK = threading.Lock()
 
@@ -97,8 +97,9 @@ def list_batches(project):
     root = project_root(project) / ".aikensa" / "crops"
     if not root.is_dir():
         return []
+    # An import that is still copying, or was cut off by a power loss, has no batch.json.
     return [load_batch(project, path.name) for path in sorted(root.iterdir(), reverse=True)
-            if path.is_dir() and re.fullmatch(r"[a-f0-9]{32}", path.name)]
+            if re.fullmatch(r"[a-f0-9]{32}", path.name) and (path / "batch.json").is_file()]
 
 
 def item_image(project, batch, item):
@@ -149,9 +150,7 @@ def assign_items(project, batch, labels):
             raise ValueError("Crop not found")
         for item, label in labels.items():
             data["items"][item]["label"] = label
-        temporary = path / "batch.tmp"
-        temporary.write_text(json.dumps(data, indent=2), encoding="utf-8")
-        replace_file(temporary, path / "batch.json")
+        write_job(path / "batch.json", data)
 
 
 def export_classification(project, batch, destination):
@@ -167,14 +166,12 @@ def export_classification(project, batch, destination):
     labels = sorted({item["label"] for item in items})
     if len(labels) < 2:
         raise ValueError("Classification requires at least two classes")
-    sources = sorted({item["source"] for item in items})
+    sources = {item["source"] for item in items}
     for label in labels:
         if len({item["source"] for item in items if item["label"] == label}) < 2:
             raise ValueError(f"Class {label} needs crops from at least two source images")
-    rng = random.Random(42)
-    for _ in range(1000):
-        order = sources[:]
-        rng.shuffle(order)
+    for seed in range(42, 1042):
+        order = split_order(sources, seed)
         val = set(order[:max(1, round(len(order) * 0.2))])
         if all(any(item["label"] == label and item["source"] in val for item in items)
                and any(item["label"] == label and item["source"] not in val for item in items)

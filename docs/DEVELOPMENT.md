@@ -23,14 +23,14 @@ The launcher installs torch/torchvision from the CUDA 12.8 wheel index when requ
 
 ## Automated checks
 
-`.github/workflows/ubuntu.yml` runs both suites on Ubuntu 22.04 and 24.04 for every push to main, and opens the window once under a virtual display with `aikensa_trainer/tests/window_check.py`. That script also runs on Windows; it shows the real window for a few seconds, with temporary settings.
+`.github/workflows/ubuntu.yml` runs both suites on Ubuntu 22.04 and 24.04 for every push to main, and opens the window once under a virtual display with `aikensa_trainer/tests/window_check.py`. `aikensa_trainer/tests/page_check.py` then uses the Results page in the real window: it exports a model (on Ubuntu into `~/ダウンロード` of a temporary home) and compares positions to prove that nothing moves. That script also runs on Windows; it shows the real window for a few seconds, with temporary settings.
 
 ~~~bat
 .aikensa-venv-cpython\Scripts\python.exe -m unittest discover -s aikensa_trainer\tests -v
-node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js aikensa_trainer/tests/test_run_results.js aikensa_trainer/tests/test_augmentation_form.js aikensa_trainer/tests/test_run_groups.js aikensa_trainer/tests/test_classification_page.js
+node --test aikensa_trainer/tests/test_*.js
 ~~~
 
-The Python suite covers project/storage behavior, annotation and crop export, dataset preparation, training configuration, model assistance, settings, and HTTP boundaries. Some error-path tests deliberately print tracebacks and HTTP failures; use the suite summary and exit code to assess success. Node tests use the built-in test runner and require no npm installation. Latest baseline: 153 Python and 82 JavaScript tests passed on 2026-12-22 (Windows) after retraining with fixed classes; see HANDOFF.md for scope.
+The Python suite covers project/storage behavior, annotation and crop export, dataset preparation, training configuration, model assistance, settings, and HTTP boundaries. Some error-path tests deliberately print tracebacks and HTTP failures; use the suite summary and exit code to assess success. Node tests use the built-in test runner and require no npm installation; `test_label_editor.js` runs labeling.js in a small made-up page. Latest baseline: 200 Python and 135 JavaScript tests passed on 2026-12-23 (Windows); see HANDOFF.md for scope.
 
 ## Manual checks for future changes
 

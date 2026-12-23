@@ -40,29 +40,75 @@ var trainingProgressLogic = (() => {
     return null;
   }
 
-  return {ACTIVE, bars, remaining, duration, phase, score};
+  /** Text for a failure whose cause is known; null leaves the error as the worker wrote it. */
+  function failure(run) {
+    const used = run.batch_used || run.progress && run.progress.batch_used;
+    const key = {gpu_oom: used ? "failGpuMemoryReduced" : "failGpuMemory", ram_oom: "failPcMemory", interrupted: "failInterrupted"}[run.error_code];
+    return key ? {key, imgsz: run.imgsz, batch: run.batch, used} : null;
+  }
+
+  return {ACTIVE, bars, remaining, duration, phase, score, failure};
 })();
 
 if (typeof document !== "undefined") (() => {
   Object.assign(text.en, {
+    liveValMissing: "Not in the validation images: {names}. The scores say nothing about these classes.",
+    liveLinesAgainst: "{n} lines were drawn in the opposite direction to the others, so their first and last points are swapped. Redraw them in the same direction.",
     liveTitle: "Training now", liveDone: "Training finished", liveStopped: "Training stopped", liveFailed: "Training failed",
     livePhase_starting: "Starting…", livePhase_preparing: "Preparing the dataset…", livePhase_loading: "Loading the model and images…",
     livePhase_training: "Training: batch {batch} of {batches}", livePhase_validating: "Checking validation images: {batch} of {batches}",
     livePhase_finishing: "Saving the results…", liveEpoch: "Epoch {epoch} of {epochs} · {percent}%",
     liveLeft: "About {time} left", liveEpochTime: "{seconds} s per epoch", liveSeconds: "{n} s", liveMinutes: "{n} min", liveHours: "{h} h {n} min",
-    liveLoss: "Loss", liveOpen: "Open results", liveStop: "Stop training"
+    liveLoss: "Loss", liveOpen: "Open results", liveStop: "Stop training",
+    liveBatchReduced: "Batch size reduced from {batch} to {used}: the GPU memory was full.",
+    failGpuMemory: "The GPU ran out of memory (image size {imgsz}, batch size {batch}). Use a smaller image size or model, a smaller batch size, or stop other GPU work.",
+    failGpuMemoryReduced: "The GPU ran out of memory (image size {imgsz}, batch size {batch}, already reduced to {used}). Use a smaller image size or model, or stop other GPU work.",
+    failPcMemory: "The PC probably ran out of memory (RAM). Lower Data loading workers in Settings, use a smaller batch or image size, or close other programs.",
+    failInterrupted: "The PC or AIKENSA Trainer stopped before this training finished. If at least one epoch was finished, its weights can still be used.",
+    otherTraining: "Also training now: {list}", otherItem: "{name}, epoch {epoch} of {epochs}", otherItemStart: "{name}, starting",
+    startSecond: "Another training is still running: {list}.\n\nBoth will be slower, and the GPU memory may not be enough for both. Start this one too?",
+    closeAsk: "Close AIKENSA Trainer?", closeTraining: "A training is still running and cannot be resumed after closing: {list}.",
+    closeJobs: "Running jobs will stop.", closeUnsaved: "Unsaved edits will be discarded."
   });
   Object.assign(text.ja, {
+    liveValMissing: "検証画像に含まれないクラス：{names}。スコアにはこれらのクラスの結果が含まれません。",
+    liveLinesAgainst: "{n} 本の線がほかの線と逆向きに描かれているため、始点と終点が入れ替わっています。同じ向きに描き直してください。",
     liveTitle: "学習中", liveDone: "学習が完了しました", liveStopped: "学習を停止しました", liveFailed: "学習に失敗しました",
     livePhase_starting: "開始しています…", livePhase_preparing: "データセットを準備中…", livePhase_loading: "モデルと画像を読み込み中…",
     livePhase_training: "学習：バッチ {batch} / {batches}", livePhase_validating: "検証画像を確認中：{batch} / {batches}",
     livePhase_finishing: "結果を保存中…", liveEpoch: "エポック {epoch} / {epochs} · {percent}%",
     liveLeft: "残り約 {time}", liveEpochTime: "1 エポック {seconds} 秒", liveSeconds: "{n} 秒", liveMinutes: "{n} 分", liveHours: "{h} 時間 {n} 分",
-    liveLoss: "損失", liveOpen: "結果を開く", liveStop: "学習を停止"
+    liveLoss: "損失", liveOpen: "結果を開く", liveStop: "学習を停止",
+    liveBatchReduced: "GPU メモリが不足したため、バッチ数を {batch} から {used} に下げました。",
+    failGpuMemory: "GPU メモリが不足しました（画像サイズ {imgsz}、バッチ数 {batch}）。画像サイズ・モデル・バッチ数を小さくするか、GPU を使う他の処理を止めてください。",
+    failGpuMemoryReduced: "GPU メモリが不足しました（画像サイズ {imgsz}、バッチ数 {batch} を自動で {used} まで下げた後）。画像サイズかモデルを小さくするか、GPU を使う他の処理を止めてください。",
+    failPcMemory: "PC のメモリ（RAM）が不足した可能性があります。設定の「データ読み込みのワーカー数」・バッチ数・画像サイズを小さくするか、他のプログラムを閉じてください。",
+    failInterrupted: "学習の途中で PC または AIKENSA Trainer が終了しました。1 エポック以上完了していれば、その重みは使用できます。",
+    otherTraining: "他に実行中の学習：{list}", otherItem: "{name}（エポック {epoch} / {epochs}）", otherItemStart: "{name}（開始中）",
+    startSecond: "別の学習が実行中です：{list}。\n\n同時に実行すると両方とも遅くなり、GPU メモリが足りなくなる可能性があります。この学習も開始しますか？",
+    closeAsk: "AIKENSA Trainer を終了しますか？", closeTraining: "学習が実行中です。終了すると停止し、再開できません：{list}。",
+    closeJobs: "実行中の処理は停止します。", closeUnsaved: "未保存の変更は破棄されます。"
   });
   const L = trainingProgressLogic;
   const fill = (template, values) => String(template).replace(/\{(\w+)\}/g, (match, key) => key in values ? values[key] : match);
   let shown = null, shownProject = "", timer = null, asking = false;
+  let running = [], gpuState = "";
+  const followed = new Map();  // The last run seen per task: how it ended is still shown after a visit to another task.
+
+  /** What to know about the dataset a model was trained on, as sentences. */
+  const datasetNotes = counts => {
+    const missing = counts && counts.val_missing || [], against = counts && counts.lines_against || 0;
+    return [missing.length ? fill(t("liveValMissing"), {names: missing.join(", ")}) : "", against ? fill(t("liveLinesAgainst"), {n: against}) : ""].filter(Boolean);
+  };
+  const failureText = run => {
+    const known = L.failure(run);
+    return known ? fill(t(known.key), known) : run.error;
+  };
+  const listed = trainings => trainings.map(item => {
+    const label = item.project === project && window.runGroups ? window.runGroups.label(item.id) : "";
+    const name = trainingFormLogic.taskName(item.project) + (label ? ` · ${label}` : "");
+    return fill(t(item.epoch ? "otherItem" : "otherItemStart"), {...item, name});
+  }).join(" · ");
 
   function setBar(bar, value) {
     if (value === null) bar.removeAttribute("value"); else { bar.max = 1; bar.value = value; }
@@ -70,6 +116,9 @@ if (typeof document !== "undefined") (() => {
 
   function render() {
     const run = shownProject === project ? shown : null, box = $("trainLive");
+    const others = running.filter(item => !run || item.id !== run.id);
+    $("trainOthers").classList.toggle("hidden", !others.length);
+    $("trainOthers").textContent = others.length ? fill(t("otherTraining"), {list: listed(others)}) : "";
     box.classList.toggle("hidden", !run);
     if (!run) return;
     const active = L.ACTIVE.includes(run.status), p = run.progress || {}, values = L.bars(run);
@@ -90,10 +139,14 @@ if (typeof document !== "undefined") (() => {
     const losses = Object.entries(p.losses || {}).map(([name, value]) => `${name.replace(/_loss$/, "")} ${Number(value).toFixed(3)}`);
     if (losses.length) lines.push(`${t("liveLoss")}: ${losses.join(" · ")}`);
     if (score) lines.push(`${score.name}: ${score.value.toFixed(3)}`);
-    if (!active && run.error) lines.push(run.error);
+    const used = run.batch_used || p.batch_used;
+    if (used && !run.error) lines.push(fill(t("liveBatchReduced"), {batch: run.batch, used}));
+    lines.push(...datasetNotes(run.dataset_counts));
+    if (!active && run.error) lines.push(failureText(run));
     if (outcome) lines.push(outcome.text);
     $("trainLiveDetail").textContent = lines.join("\n");
     $("trainLiveStop").classList.toggle("hidden", !active);
+    $("trainLiveExport").classList.toggle("hidden", run.status !== "completed");
   }
 
   // Asks while the Train page is open: often during a run, now and then otherwise.
@@ -103,8 +156,12 @@ if (typeof document !== "undefined") (() => {
       const requested = project;
       asking = true;
       try {
-        const result = await api("/runs/progress", {project: requested, run: shownProject === requested && shown ? shown.id : null});
-        if (requested === project) { shown = result.run; shownProject = requested; render(); }
+        const result = await api("/runs/progress", {project: requested, run: followed.get(requested) || null});
+        if (result.run) followed.set(requested, result.run.id);
+        if (requested === project) {
+          shown = result.run; shownProject = requested; running = result.running ? result.running.trainings : [];
+          render(); followGpu();
+        }
       } catch { /* The next request tries again; other parts of the page report a lost server. */ } finally { asking = false; }
     }
     const active = shown && shownProject === project && L.ACTIVE.includes(shown.status);
@@ -112,7 +169,28 @@ if (typeof document !== "undefined") (() => {
     timer = setTimeout(poll, active ? 1000 : 4000);
   }
 
-  $("trainLiveOpen").onclick = () => perform(() => navigateTo("results"));
+  // The free GPU memory changes when a training starts, reaches its first epoch or ends.
+  function followGpu(force = false) {
+    const state = running.map(item => `${item.id} ${item.epoch ? 1 : 0}`).join();
+    if (state === gpuState && !force) return;
+    gpuState = state;
+    refreshGpu().catch(() => { /* The last state stays; the refresh button reports problems. */ });
+  }
+
+  /** What the app runs in every task, asked now because polling stops outside the Train page; null without a quick answer. */
+  async function ask() {
+    const late = new Promise(resolve => setTimeout(() => resolve(null), 2000));
+    try {
+      const answer = await Promise.race([api("/runs/progress", {project: scopeReady ? project : ""}), late]);
+      return answer && answer.running || null;
+    } catch { return null; }
+  }
+
+  $("trainLiveOpen").onclick = () => perform(async () => {
+    const run = shown;
+    if (run && await navigateTo("results")) await window.runResults.open(run.id);
+  });
+  $("trainLiveExport").onclick = event => shown && window.runResults.exportModel(shown.id, event.currentTarget);
   $("trainLiveStop").onclick = () => perform(async () => {
     const run = shown, target = project;
     if (!run || !confirm(fill(t("runStopConfirm"), {run: $("trainLiveRun").textContent}))) return;
@@ -121,13 +199,31 @@ if (typeof document !== "undefined") (() => {
   });
   const originalNavigate = window.workflowUI.navigate;
   window.workflowUI.navigate = async target => {
-    try { return await originalNavigate(target); } finally { render(); if (window.workflowUI.page === "training") poll(); }
+    try { return await originalNavigate(target); } finally {
+      render();
+      if (window.workflowUI.page === "training") { poll(); followGpu(true); }
+    }
   };
   const originalRender = window.workflowUI.render;
   window.workflowUI.render = () => { originalRender(); render(); };
   window.trainingProgress = {
     // Shows a run that was just started, without waiting for the next question to the server.
-    follow(id) { shown = {id, status: "starting", model: $("trainModel").value}; shownProject = project; render(); return poll(); }
+    follow(id, model = $("trainModel").value) {
+      shown = {id, status: "starting", model}; shownProject = project; followed.set(project, id);
+      render(); return poll();
+    },
+    failureText, datasetNotes,
+    /** The question before a start: another training on the same GPU is allowed, but not by accident. */
+    async startQuestion() {
+      const now = await ask();
+      return now && now.trainings.length ? fill(t("startSecond"), {list: listed(now.trainings)}) : t("confirmTrain");
+    },
+    async closeQuestion() {
+      const now = await ask();
+      if (!now) return t("appCloseConfirm");
+      return [t("closeAsk"), now.trainings.length ? fill(t("closeTraining"), {list: listed(now.trainings)}) : "", now.jobs ? t("closeJobs") : "",
+        window.labelEditor && window.labelEditor.hasUnsaved() ? t("closeUnsaved") : ""].filter(Boolean).join("\n\n");
+    }
   };
   translate();
   poll();

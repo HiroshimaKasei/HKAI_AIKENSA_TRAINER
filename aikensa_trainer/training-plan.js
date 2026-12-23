@@ -13,6 +13,7 @@ Object.assign(text.en, {
   datasetExporting: "Exporting…", datasetImporting: "Importing…",
   datasetExported: "Exported {images} images ({labeled} labeled, {size} MB) to {path}. On the other machine, open a project and choose Import dataset.",
   datasetImported: "Imported task “{name}”: {images} images, {labeled} labeled.",
+  datasetImportedFrom: "Imported task “{name}” from project {project}: {images} images, {labeled} labeled.",
   progressExporting: "Exporting files: {done} / {total}", progressImporting: "Importing files: {done} / {total}",
   projectLabel: "Project", allProjects: "All projects", tasksTitle: "Tasks", newTask: "New task",
   tasksHelp: "Each task trains one model. Its images, labels and training runs stay separate.",
@@ -70,6 +71,7 @@ Object.assign(text.ja, {
   datasetExporting: "書き出し中…", datasetImporting: "読み込み中…",
   datasetExported: "画像 {images} 枚（ラベル付き {labeled} 枚、{size} MB）を {path} に書き出しました。別の PC でプロジェクトを開き、「データセットを読み込む」を選んでください。",
   datasetImported: "タスク「{name}」を読み込みました：画像 {images} 枚、ラベル付き {labeled} 枚。",
+  datasetImportedFrom: "プロジェクト「{project}」のタスク「{name}」を読み込みました：画像 {images} 枚、ラベル付き {labeled} 枚。",
   progressExporting: "ファイルを書き出し中：{done} / {total}", progressImporting: "ファイルを読み込み中：{done} / {total}",
   projectLabel: "プロジェクト", allProjects: "プロジェクト一覧", tasksTitle: "タスク", newTask: "新しいタスク",
   tasksHelp: "タスクごとに 1 つのモデルを学習します。画像・ラベル・学習履歴はタスクごとに分かれます。",
@@ -238,19 +240,8 @@ Object.assign(text.ja, {
     $("openProjectImages").classList.toggle("hidden", !result.total);
   }
 
-  // Crop ranges are remembered per browser; until edited, the right range follows the widest image.
-  const endKey = "aikensa-end-crop";
+  // Until a crop range is edited or used, the ranges follow the widest image.
   let endEdited = false;
-  try {
-    const saved = JSON.parse(localStorage.getItem(endKey) || "null");
-    if (saved && Array.isArray(saved.left) && Array.isArray(saved.right)) {
-      for (const [side, name] of [["left", "Left"], ["right", "Right"]]) {
-        $(`importEnd${name}From`).valueAsNumber = saved[side][0];
-        $(`importEnd${name}To`).valueAsNumber = saved[side][1];
-      }
-      endEdited = true;
-    }
-  } catch { /* Ignore unreadable saved ranges. */ }
   function endRanges() {
     const read = id => $(id).valueAsNumber;
     return {left: [read("importEndLeftFrom"), read("importEndLeftTo")],
@@ -310,6 +301,33 @@ Object.assign(text.ja, {
   for (const [field] of tileFields) $("importTile" + field).onchange = () => {
     tileRequested[field] = $("importTile" + field).valueAsNumber; applyTileLimit();
   };
+  // Each task keeps the source and tile settings of its last import; another task starts with the defaults.
+  const importKey = () => `aikensa-import:${project}`;
+  let importScope = null;
+  function restoreImport() {
+    if (importScope === project) return;
+    importScope = project;
+    let saved = null;
+    try { saved = JSON.parse(localStorage.getItem(importKey()) || "null"); } catch { /* Unreadable: use the defaults. */ }
+    const card = {folder: "", prep: "full", width: 1024, height: 1024, overlap: 20, ends: null, ...saved};
+    $("importFromSource").checked = !card.folder; $("importFromFolder").checked = !!card.folder;
+    $("importSource").value = card.folder || preferences.import_folder || "";
+    for (const [id, value] of [["importPrepFull", "full"], ["importTileModeGrid", "grid"], ["importTileModeEnds", "ends"]]) $(id).checked = card.prep === value;
+    tileRequested.Width = card.width || 1024; tileRequested.Height = card.height || 1024;
+    $("importTileOverlap").valueAsNumber = card.overlap === null ? 20 : card.overlap;
+    endEdited = !!card.ends;
+    const {left, right} = card.ends || {left: [0, 512], right: [328, 840]};
+    $("importEndLeftFrom").valueAsNumber = left[0]; $("importEndLeftTo").valueAsNumber = left[1];
+    $("importEndRightFrom").valueAsNumber = right[0]; $("importEndRightTo").valueAsNumber = right[1];
+    $("importShare").valueAsNumber = 100;  // A share is chosen for one import and never carried along.
+    $("imageImportStatus").textContent = "";
+    tileLimit = null; applyTileLimit();
+  }
+  /** A new project in the place of a deleted one does not inherit its import settings. */
+  window.forgetImport = contains => {
+    importScope = null;
+    for (const key of Object.keys(localStorage)) if (key.startsWith("aikensa-import:") && contains(key.slice(15))) localStorage.removeItem(key);
+  };
   $("importShare").oninput = renderShare;
   $("importSource").onchange = refreshTileLimit;
   for (const input of document.querySelectorAll('input[name="importPrep"], input[name="importFrom"]')) {
@@ -365,13 +383,16 @@ Object.assign(text.ja, {
       }
       data.tiling = {width, height, overlap_percent: overlap};
     }
+    const card = {folder: fromSource() ? "" : source, prep: mode, width: tileRequested.Width, height: tileRequested.Height,
+      overlap: $("importTileOverlap").valueAsNumber, ends: ends ? {left: data.tiling.left, right: data.tiling.right} : null};
     scopeBusy = true; renderImport();
     $("imageImportStatus").textContent = t(ends ? "endWorking" : tiled ? "tileWorking" : "importingImages");
     let result;
     const finished = window.followImport(project, "importProgress");
     try {
       result = await api(classify ? "/classification/import" : "/projects/import", data);
-      if (ends) { localStorage.setItem(endKey, JSON.stringify({left: data.tiling.left, right: data.tiling.right})); endEdited = true; }
+      localStorage.setItem(importKey(), JSON.stringify(card));
+      if (ends) endEdited = true;
       $("imageImportStatus").textContent = `${result.count} ${t("importedImages")}`;
       toast($("imageImportStatus").textContent);
     } catch (error) {
@@ -458,7 +479,7 @@ Object.assign(text.ja, {
     workflows = (await api("/workflows/list", {project: parent})).workflows;
     renderWorkflows();
     await refreshCounts();
-    $("datasetImportStatus").textContent = fill(t("datasetImported"), result);
+    $("datasetImportStatus").textContent = fill(t(result.project ? "datasetImportedFrom" : "datasetImported"), result);
     toast($("datasetImportStatus").textContent);
   });
 
@@ -473,8 +494,9 @@ Object.assign(text.ja, {
   window.workflowUI.navigate = async target => {
     $("datasetExportStatus").textContent = $("datasetImportStatus").textContent = "";
     try { return await originalNavigate(target); } finally {
+      const page = window.workflowUI.page === target ? target : "";  // Another page may have been opened meanwhile.
+      if (page === "images") restoreImport();
       render();
-      const page = window.workflowUI.page;
       if (page === "dashboard") perform(refreshCounts);
       if (page === "images") { perform(refreshCounts); perform(refreshImageCount); perform(refreshTileLimit); }
     }

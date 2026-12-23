@@ -1,6 +1,7 @@
 import base64
 import io
 import json
+import shutil
 import tempfile
 import unittest
 from pathlib import Path
@@ -213,6 +214,59 @@ class ClassificationTests(unittest.TestCase):
         index = next(i for i, item in enumerate(data["items"]) if item["source"].endswith("photo.jpg"))
         with Image.open(io.BytesIO(base64.b64decode(crops.item_image(str(self.root), batch, index)))) as image:
             self.assertEqual(image.format, "PNG")
+
+    def split(self, items, percentages):
+        assignment = classification._folder_assignment(items, sorted({item["label"] for item in items}), percentages)
+        return {source for source, split in assignment.items() if split == "val"}, assignment
+
+    def test_images_keep_their_side_when_others_are_added(self):
+        images = [{"source": f"/photos/IMG_{i:04d}.png", "label": "NG" if i % 10 == 0 else "OK"} for i in range(220)]
+        # Crops of one photo can belong to both classes.
+        shared = images + [{**item, "label": "NG"} for i, item in enumerate(images) if i % 7 == 1]
+        for items in (images, shared):
+            first = {item["source"] for item in images[:200]}
+            before, _ = self.split([item for item in items if item["source"] in first], {"train": 80, "val": 20})
+            after, assignment = self.split(items, {"train": 80, "val": 20})
+            self.assertEqual((len(before), len(after)), (40, 44))
+            self.assertLessEqual(len(before - after), 2)  # only at the border, which moves with the number of images
+            self.assertLessEqual(len(after & first - before), 2)
+            self.assertEqual({assignment[item["source"]] for item in items if item["label"] == "NG"}, {"train", "val"})
+
+    def test_every_class_is_in_every_split_when_photos_are_shared(self):
+        items = [{"source": f"p{i}", "label": label} for i in range(12) for label in ("A", *("B" if i < 3 else "C",))]
+        _, assignment = self.split(items, {"train": 70, "val": 20, "test": 10})
+        for label in "ABC":
+            self.assertEqual({assignment[item["source"]] for item in items if item["label"] == label}, {"train", "val", "test"})
+
+    def test_a_picture_is_added_once_also_from_another_folder(self):
+        project = str(self.root)
+        classification.import_images(project, str(self.source))
+        copy = self.root / "archive" / "day1"
+        shutil.copytree(self.source, copy)
+        with self.assertRaisesRegex(ValueError, "already been added"):
+            classification.import_images(project, str(copy.parent))
+        Image.new("RGB", (20, 20), (9, 9, 9)).save(copy / "new.png")
+        self.assertEqual(classification.import_images(project, str(copy.parent))["count"], 1)
+        # Full images do not stand in the way of tiles, and tiles not in the way of full images.
+        whole = {"width": 20, "height": 20, "overlap_percent": 0}
+        self.assertEqual(classification.import_images(project, str(copy), whole)["count"], 6)
+        tiles = self.root / "tiles-first"
+        tiles.mkdir()
+        classification.import_images(str(tiles), str(copy), whole)
+        self.assertEqual(classification.import_images(str(tiles), str(copy))["count"], 6)
+
+    def test_internal_folders_of_a_project_are_not_imported(self):
+        hidden = self.source / "Clips" / ".aikensa" / "runs"
+        hidden.mkdir(parents=True)
+        Image.new("RGB", (20, 20), (7, 7, 7)).save(hidden / "results.png")
+        self.assertEqual(classification.import_images(str(self.root), str(self.source))["count"], 5)
+
+    def test_an_import_that_was_cut_off_does_not_block_the_task(self):
+        classification.import_class_folders(str(self.root), [{"label": "OK", "folder": str(self.source)}])
+        (self.root / ".aikensa" / "crops" / ("b" * 32)).mkdir()
+        self.assertEqual(classification.class_summary(str(self.root))["classes"], [{"label": "OK", "images": 5, "sources": 5}])
+        with self.assertRaisesRegex(ValueError, "already been added"):
+            classification.import_images(str(self.root), str(self.source))
 
 
 if __name__ == "__main__":

@@ -156,7 +156,7 @@ class AutoLabelTests(unittest.TestCase):
             done = {"version": "6.3.0", "flags": {}, "shapes": [shape("item", "rectangle", [[1, 1], [5, 5]])],
                     "imagePath": "b.png", "imageData": None, "imageHeight": 30, "imageWidth": 40}
             (folder / "b.json").write_text(json.dumps(done))
-            self.assertEqual(image_count(str(folder)), {"folder": str(folder.resolve()), "total": 3, "labeled": 1, "unchecked": 0})
+            self.assertEqual(image_count(str(folder)), {"folder": str(folder.resolve()), "total": 3, "labeled": 1})
             job, detector = self.label_all(root, folder, True, [[[2, 3, 20, 15]], []])
             self.assertEqual(job["status"], "completed")
             self.assertEqual({key: job[key] for key in ("total", "processed", "saved", "labeled", "empty", "failed")},
@@ -167,7 +167,7 @@ class AutoLabelTests(unittest.TestCase):
             self.assertEqual(saved[MODEL_KEY], {"model": "detector.pt", "added": 1})
             self.assertEqual(json.loads((folder / "b.json").read_text()), done)
             self.assertFalse((folder / "left" / "c.json").exists())  # Nothing found: not saved as an empty image.
-            self.assertEqual(image_count(str(folder))["unchecked"], 1)
+            self.assertEqual(image_count(str(folder))["labeled"], 2)
             self.assertEqual([entry["unchecked"] for entry in browse_folder(str(folder))["entries"] if not entry["directory"]],
                              [True, False])
             opened = open_image(str(folder / "a.png"))

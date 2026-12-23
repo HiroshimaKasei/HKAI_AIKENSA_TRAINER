@@ -3,19 +3,19 @@
    threshold slider and ground-truth comparison update in the browser without rerunning the model. */
 var runResultsText = {
   en: {
-    runDetails: "View results", runDetailTitle: "Run {id}", closeDetail: "Close",
+    runDetails: "View results", runDetailTitle: "Run {id}", backToRuns: "All runs",
     runDetailMeta: "{task} · {model} · {epochs} epochs · {device}",
     metricPrecision: "Precision", metricRecall: "Recall", metricMap50: "Box mAP50", metricMap5095: "Box mAP50-95",
     metricPoseMap50: "Pose mAP50", metricPoseMap5095: "Pose mAP50-95",
     metricTop1: "Top-1 accuracy", metricTop5: "Top-5 accuracy",
     metricFinal: "Final epoch", metricBest: "Best {value} at epoch {epoch}",
     metricsMissing: "No validation metrics recorded for this run yet.",
-    metricsHelp: "Validation metrics from the last epoch. The saved best.pt is the epoch with the best overall score.",
+    metricsHelp: "Values of the last epoch: this is the model you export (last.pt). best.pt is the epoch with the best overall score.",
     datasetCounts: "Dataset images: {counts}",
     chartTitle: "Training curves", chartEmpty: "No per-epoch results yet.", chartEpoch: "Epoch",
-    plotsTitle: "Training plots", plotsEmpty: "No plots were saved for this run.", plotLoading: "Loading plot…",
+    plotsTitle: "Training plots (best.pt)", plotEnlarge: "Enlarge", plotsEmpty: "No plots were saved for this run.", plotLoading: "Loading plot…",
     tryTitle: "Try the model",
-    tryHelp: "Run the trained weights (best.pt) on dataset images or on new images. Predictions down to 5% confidence are kept, so the slider updates instantly without running the model again. Images and labels are not changed.",
+    tryHelp: "Runs the model you export (last.pt; best.pt while training) on dataset images or on new images. Predictions down to 5% confidence are kept, so the slider updates instantly without running the model again. Images and labels are not changed.",
     trySource: "Images", trySource_val: "Validation ({count})", trySource_test: "Test ({count})",
     trySource_train: "Training ({count})", trySource_folder: "Other images…",
     tryPath: "Image or folder", tryBrowseImage: "Browse image…", tryBrowseFolder: "Browse folder…",
@@ -33,35 +33,38 @@ var runResultsText = {
     tryImageDetect: "{count} detections · {ms} ms", tryImageClassify: "{label} {conf} · {ms} ms",
     tryTruthLabel: "Ground truth: {label}", tryCorrect: "Correct", tryWrong: "Wrong",
     tryImageError: "Could not read this image: {error}", tryPrev: "Previous", tryNext: "Next",
+    tryPerClass: "Found per class:", tryClassShare: "{label} {right} of {total}", tryFound: "Found", tryPointError: "keypoints up to {px} px off",
+    tryPointsSwapped: "the two keypoints are swapped ({px} px)",
+    tryLargeImages: "These images are much larger than the ones this model was trained on ({width} × {height} px). If it was trained on tiles or end crops, test images that were cut the same way.",
     tryKeys: "Use ← and → (or ↑ and ↓ in the list) to move between images.", tryEmptyList: "No images match this filter.",
     tryZoomIn: "Zoom in", tryZoomOut: "Zoom out", tryZoomFit: "Fit",
     tryZoomHelp: "Scroll or use + / − to zoom, drag to move, double-click to zoom in or back to fit, 0 to fit.",
     tryLegendPred: "Prediction", tryLegendTruth: "Ground truth", tryExtraMissed: "{fp} extra · {fn} missed",
-    runFinishedToast: "Training finished: {id}{metric}. Open Results to see the metrics and try the model.",
+    runFinishedToast: "Training finished: {run}{metric}", runFailedToast: "Training failed: {run}\n{error}",
     deviceGpu: "GPU 0", deviceCpu: "CPU",
-    exportOpen: "Export…", exportTitle: "Export weights and files",
-    exportHelp: "Copies best.pt with args.yaml, model-info.json (classes, settings, final metrics) and a README into a new folder. Nothing in the destination is overwritten.",
-    exportFolder: "Export to folder", exportLast: "Include last.pt", exportPlots: "Include results.csv and plots",
-    exportRun: "Export", exportDone: "Exported {count} files to {path}", exportNeedFolder: "Choose a folder to export into.",
-    useWeightsDetail: "Use weights",
+    exportModel: "Export model", exportModelHelp: "Save last.pt in your download folder, named after the project, task and sub-project",
+    exportDone: "Saved {name}\nin {folder}", exportExisted: "{name} is already in\n{folder}",
+    exportBest: "This run has no usable last.pt, so its best.pt was saved.", exportShow: "Show in folder",
+    exportFiles: "All files…", exportFilesHelp: "Save last.pt, best.pt, curves, plots and settings of this run in a folder you choose",
+    exportFilesDone: "Saved {count} files\nin {path}",
     liveStatus: "Live · {status}{progress} · updates every {seconds} s · last update {time}",
     liveProgress: " · epoch {epoch} of {epochs}", liveRefreshNow: "Refresh now",
     liveFinished: "Training finished · final results shown"
   },
   ja: {
-    runDetails: "結果を見る", runDetailTitle: "実行 {id}", closeDetail: "閉じる",
+    runDetails: "結果を見る", runDetailTitle: "学習 {id}", backToRuns: "学習の一覧",
     runDetailMeta: "{task} · {model} · {epochs} エポック · {device}",
     metricPrecision: "適合率", metricRecall: "再現率", metricMap50: "Box mAP50", metricMap5095: "Box mAP50-95",
     metricPoseMap50: "Pose mAP50", metricPoseMap5095: "Pose mAP50-95",
     metricTop1: "Top-1 正解率", metricTop5: "Top-5 正解率",
     metricFinal: "最終エポック", metricBest: "最高 {value}（エポック {epoch}）",
     metricsMissing: "この実行の検証指標はまだ記録されていません。",
-    metricsHelp: "最終エポックの検証指標です。保存された best.pt は総合スコアが最も高いエポックです。",
+    metricsHelp: "最終エポックの値です。書き出すモデル (last.pt) がこれにあたります。best.pt は総合スコアが最も高いエポックです。",
     datasetCounts: "データセットの画像: {counts}",
     chartTitle: "学習曲線", chartEmpty: "エポックごとの結果はまだありません。", chartEpoch: "エポック",
-    plotsTitle: "学習結果の図", plotsEmpty: "この実行で保存された図はありません。", plotLoading: "図を読み込み中…",
+    plotsTitle: "学習結果の図 (best.pt)", plotEnlarge: "拡大表示", plotsEmpty: "この実行で保存された図はありません。", plotLoading: "図を読み込み中…",
     tryTitle: "モデルを試す",
-    tryHelp: "学習済みの重み (best.pt) で、データセットの画像や新しい画像を推論します。信頼度 5% までの予測を保持するため、スライダーを動かしても再推論せずにすぐ反映されます。画像とラベルは変更しません。",
+    tryHelp: "書き出すモデル (last.pt、学習中は best.pt) で、データセットの画像や新しい画像を推論します。信頼度 5% までの予測を保持するため、スライダーを動かしても再推論せずにすぐ反映されます。画像とラベルは変更しません。",
     trySource: "画像", trySource_val: "検証用 ({count})", trySource_test: "テスト用 ({count})",
     trySource_train: "学習用 ({count})", trySource_folder: "他の画像…",
     tryPath: "画像またはフォルダー", tryBrowseImage: "画像を参照…", tryBrowseFolder: "フォルダーを参照…",
@@ -79,17 +82,20 @@ var runResultsText = {
     tryImageDetect: "検出 {count} 件 · {ms} ms", tryImageClassify: "{label} {conf} · {ms} ms",
     tryTruthLabel: "正解: {label}", tryCorrect: "正解", tryWrong: "不正解",
     tryImageError: "この画像を読み込めません: {error}", tryPrev: "前へ", tryNext: "次へ",
+    tryPerClass: "クラスごとの検出数：", tryClassShare: "{label} {total} 件中 {right} 件", tryFound: "検出", tryPointError: "キーポイントのずれ 最大 {px} px",
+    tryPointsSwapped: "2 つのキーポイントが入れ替わっています ({px} px)",
+    tryLargeImages: "学習に使った画像 ({width} × {height} px) よりかなり大きい画像です。タイルや端の切り出しで学習したモデルは、同じ方法で切り出した画像で試してください。",
     tryKeys: "← → キー（一覧では ↑ ↓ キー）で画像を移動できます。", tryEmptyList: "条件に合う画像はありません。",
     tryZoomIn: "拡大", tryZoomOut: "縮小", tryZoomFit: "全体表示",
     tryZoomHelp: "ホイールまたは + / − で拡大・縮小、ドラッグで移動、ダブルクリックで拡大／全体表示、0 で全体表示。",
     tryLegendPred: "予測", tryLegendTruth: "正解", tryExtraMissed: "過検出 {fp} 件 · 見逃し {fn} 件",
-    runFinishedToast: "学習が完了しました: {id}{metric}。「結果」で指標を確認し、モデルを試せます。",
+    runFinishedToast: "学習が完了しました: {run}{metric}", runFailedToast: "学習に失敗しました: {run}\n{error}",
     deviceGpu: "GPU 0", deviceCpu: "CPU",
-    exportOpen: "エクスポート…", exportTitle: "重みと関連ファイルをエクスポート",
-    exportHelp: "best.pt と args.yaml、model-info.json（クラス・設定・最終指標）、README を新しいフォルダーにコピーします。出力先の既存ファイルは上書きしません。",
-    exportFolder: "出力先フォルダー", exportLast: "last.pt も含める", exportPlots: "results.csv と図を含める",
-    exportRun: "エクスポート", exportDone: "{count} 個のファイルを {path} に出力しました", exportNeedFolder: "出力先フォルダーを選択してください。",
-    useWeightsDetail: "この重みを使う",
+    exportModel: "モデルを書き出す", exportModelHelp: "last.pt を、プロジェクト・タスク・サブプロジェクトの名前を付けてダウンロードフォルダーに保存します",
+    exportDone: "{name} を保存しました\n{folder}", exportExisted: "{name} はすでに保存されています\n{folder}",
+    exportBest: "この学習には使用できる last.pt がないため、best.pt を保存しました。", exportShow: "フォルダーで表示",
+    exportFiles: "すべてのファイル…", exportFilesHelp: "last.pt、best.pt、学習曲線、図、設定を、選んだフォルダーに保存します",
+    exportFilesDone: "{count} 個のファイルを保存しました\n{path}",
     liveStatus: "ライブ · {status}{progress} · {seconds} 秒ごとに更新 · 最終更新 {time}",
     liveProgress: " · エポック {epoch} / {epochs}", liveRefreshNow: "今すぐ更新",
     liveFinished: "学習が完了しました · 最終結果を表示しています"
@@ -152,7 +158,7 @@ var runResultsLogic = (() => {
 
   // Greedy same-class matching in descending confidence, as in a standard detection evaluation.
   function match(predicted, truth, minimum = 0.5) {
-    const used = new Set(), matched = new Set();
+    const used = new Set(), matched = new Set(), pairs = [];
     [...predicted.keys()].sort((a, b) => predicted[b].conf - predicted[a].conf).forEach(index => {
       let best = -1, bestIou = minimum;
       truth.forEach((target, t) => {
@@ -160,9 +166,41 @@ var runResultsLogic = (() => {
         const overlap = iou(predicted[index].box, target.box);
         if (overlap >= bestIou) { best = t; bestIou = overlap; }
       });
-      if (best >= 0) { used.add(best); matched.add(index); }
+      if (best >= 0) { used.add(best); matched.add(index); pairs.push([index, best]); }
     });
-    return {tp: matched.size, fp: predicted.length - matched.size, fn: truth.length - used.size, matched, used};
+    return {tp: matched.size, fp: predicted.length - matched.size, fn: truth.length - used.size, matched, used, pairs};
+  }
+
+  /** Largest distance in pixels between predicted and labeled keypoints of the matched objects, or null.
+      swapped: two points are found, but each at the other one's place. */
+  function pointError(predicted, truth, pairs) {
+    let worst = null, swapped = false;
+    const largest = (a, b) => Math.max(0, ...b.map((point, i) => a[i] && point[2] !== 0 ? Math.hypot(a[i][0] - point[0], a[i][1] - point[1]) : 0));
+    for (const [p, q] of pairs) {
+      const found = predicted[p].keypoints, wanted = truth[q].keypoints;
+      if (!found || !wanted || !found.length || !wanted.length) continue;
+      const straight = largest(found, wanted), crossed = wanted.length === 2 ? largest([...found].reverse(), wanted) : Infinity;
+      if (straight > 4 && crossed < straight / 3) swapped = true;
+      worst = Math.max(worst ?? 0, straight);
+    }
+    return worst === null ? null : {worst, swapped};
+  }
+
+  /** Per class: how many labeled objects (or images) were found. The classes with the most misses come first. */
+  function perClass(items, task, threshold, classes) {
+    const counts = new Map();
+    const count = (label, right) => {
+      const entry = counts.get(label) || {label, right: 0, total: 0};
+      entry.total++; if (right) entry.right++;
+      counts.set(label, entry);
+    };
+    for (const item of items) {
+      if (item.error || !hasTruth(item)) continue;
+      if (task === "classify") { count(item.truth.label, topLabel(item, classes) === item.truth.label); continue; }
+      const {used} = match(visibleBoxes(item, threshold), item.truth.boxes);
+      item.truth.boxes.forEach((box, index) => count(classes[box.cls] ?? String(box.cls), used.has(index)));
+    }
+    return [...counts.values()].sort((a, b) => a.right / a.total - b.right / b.total || a.label.localeCompare(b.label));
   }
 
   const hasTruth = item => !!item.truth && (Array.isArray(item.truth.boxes) || typeof item.truth.label === "string");
@@ -179,7 +217,7 @@ var runResultsLogic = (() => {
     const boxes = visibleBoxes(item, threshold);
     if (!hasTruth(item)) return {count: boxes.length, mismatch: null};
     const result = match(boxes, item.truth.boxes);
-    return {count: boxes.length, mismatch: result.fp > 0 || result.fn > 0, ...result};
+    return {count: boxes.length, mismatch: result.fp > 0 || result.fn > 0, points: task === "pose" ? pointError(boxes, item.truth.boxes, result.pairs) : null, ...result};
   }
 
   function summarize(items, task, threshold, classes) {
@@ -240,7 +278,7 @@ var runResultsLogic = (() => {
     return {epoch, epochs: Number.isFinite(total) && total > 0 ? total : null};
   }
 
-  return {fill, headline, chartColumns, series, visibleBoxes, iou, match, itemStatus, summarize, filterItems, HEADLINE,
+  return {fill, headline, chartColumns, series, visibleBoxes, iou, match, pointError, perClass, itemStatus, summarize, filterItems, HEADLINE,
     isLive, progress, LIVE_SECONDS: 30, zoomAt, clampPan, ZOOM_MIN: 1, ZOOM_MAX: 16};
 })();
 
@@ -253,8 +291,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
   const view = {detail: null, project: null, plot: null, plotCache: new Map(), chart: null,
     source: "val", path: "", job: null, items: [], classes: [], index: 0, threshold: 0.25, truth: true,
     filter: "all", poll: null, images: new Map(), statuses: new Map(), message: "", messageError: false,
-    exportOpen: false, exportPath: "", exportLast: false, exportPlots: true, exportMessage: "",
-    live: null, liveUpdated: null, liveBusy: false, liveFinished: false,
+    live: null, liveUpdated: null, liveBusy: false, liveFinished: false, listScroll: 0, plotImage: null,
     zoom: {zoom: 1, x: 0, y: 0}, canvas: null};
 
   function el(tag, props = {}, ...children) {
@@ -273,26 +310,41 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
   const percent = value => value === null || value === undefined ? "—" : `${(value * 100).toFixed(1)}%`;
   const number = value => Number(value).toFixed(3);
   const panel = () => $("runDetail");
+  const icon = name => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg"), use = document.createElementNS(svg.namespaceURI, "use");
+    svg.setAttribute("class", "app-icon"); svg.setAttribute("aria-hidden", "true"); use.setAttribute("href", `#app-icon-${name}`);
+    svg.append(use);
+    return svg;
+  };
   const classes = () => view.classes.length ? view.classes : (view.job && view.job.classes) || [];
   const className = index => classes()[index] ?? String(index);
 
   // ---- Run detail ----
+  // A run opens in place of the list, at the top of the page: nothing above it can push it around.
+  function showDetail(on) {
+    if (on && window.runGroups) window.runGroups.closeMenu();
+    $("runsView").classList.toggle("hidden", on);
+    panel().classList.toggle("hidden", !on);
+  }
+
   async function openRun(id) {
     requireProject();
     const requested = project;
     const detail = await api("/runs/detail", {project: requested, run: id});
     if (project !== requested) return;
     stopPolling();
-    Object.assign(view, {detail, project: requested, plot: null, chart: null, job: null, items: [], classes: [],
-      index: 0, filter: "all", message: "", messageError: false, exportOpen: false, exportMessage: ""});
+    if (!view.detail) view.listScroll = window.scrollY;
+    Object.assign(view, {detail, project: requested, plot: null, plotImage: null, chart: null, job: null, items: [], classes: [],
+      index: 0, filter: "all", message: "", messageError: false});
     view.plotCache.clear(); view.images.clear();
     const sources = detail.sources || {};
     view.source = ["val", "test", "train"].find(key => sources[key]) || "folder";
     view.device = typeof gpu !== "undefined" && gpu && gpu.available ? "0" : "cpu";
     view.liveUpdated = new Date(); view.liveFinished = false;
     render();
-    panel().scrollIntoView({behavior: "smooth", block: "start"});
-    if (detail.plots.length) showPlot(detail.plots[0]);
+    showDetail(true);
+    window.scrollTo(0, 0);
+    $("runTitle").focus({preventScroll: true});
     updateLive();
   }
 
@@ -303,7 +355,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     if (!live && view.live) { clearInterval(view.live); view.live = null; }
   }
 
-  /** Reload the open run in place, keeping the chart, plot, export and Try-the-model state. */
+  /** Reload the open run in place: only the parts that changed are replaced, and "Try the model" is left alone. */
   async function refreshDetail(force = false) {
     const detail = view.detail;
     if (!detail || view.liveBusy) return;
@@ -314,25 +366,53 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
       const next = await api("/runs/detail", {project: view.project, run: detail.run.id});
       if (view.detail !== detail) return;
       const finished = L.isLive(detail.run.status) && !L.isLive(next.run.status);
-      const keepTry = Boolean(detail.run.best) === Boolean(next.run.best) ? panel().querySelector(".try-model") : null;
-      const oldPlot = $("runPlot") ? [...$("runPlot").childNodes] : [];
-      const focused = document.activeElement && panel().contains(document.activeElement) ? document.activeElement.id : null;
       // Keep the inference list from the open job; the rest comes from the new detail.
       view.detail = {...next, inference: next.inference || detail.inference};
       view.liveUpdated = new Date();
       view.liveFinished = view.liveFinished || finished;
+      swap("runHead", headBlock());
+      swap("runCards", cardsBlock());
+      if (L.chartColumns(next.history).join() !== L.chartColumns(detail.history).join()) swap("runChartBlock", chartBlock());
+      drawChart();
+      if (next.plots.join() !== detail.plots.join()) swap("runPlotBlock", plotsBlock());
+      // The plots are drawn again during training; the old one stays until the new one is loaded.
       view.plotCache.clear();
-      render();
-      const newTry = panel().querySelector(".try-model");
-      if (keepTry && newTry) newTry.replaceWith(keepTry);
-      if (oldPlot.length && $("runPlot")) $("runPlot").replaceChildren(...oldPlot);
-      const plots = view.detail.plots;
-      if (plots.length) showPlot(plots.includes(view.plot) ? view.plot : plots[0]);
-      if (focused && $(focused)) $(focused).focus();
+      showPlot();
+      if (Boolean(detail.run.best || detail.run.last) !== Boolean(next.run.best || next.run.last)) swap("tryModel", tryBlock());
       updateLive();
     } catch (error) {
       if ($("runLive")) $("runLive").textContent = `${t("error")}: ${error.message}`;
     } finally { view.liveBusy = false; }
+  }
+
+  /** Replace one part of the page if it looks different, keeping the keyboard focus. */
+  function swap(id, next) {
+    const old = $(id);
+    if (!old || old.isEqualNode(next)) return;
+    const focused = old.contains(document.activeElement) ? document.activeElement.id : "";
+    old.replaceWith(next);
+    if (focused && $(focused)) $(focused).focus({preventScroll: true});
+  }
+
+  function closeRun() {
+    const id = view.detail && view.detail.run.id;
+    stopPolling();
+    if (view.live) { clearInterval(view.live); view.live = null; }
+    view.liveFinished = false;
+    view.detail = null;
+    showDetail(false);
+    panel().replaceChildren();
+    if ($("results").classList.contains("hidden")) return;
+    window.scrollTo(0, view.listScroll);
+    const button = id && document.querySelector(`#runsBody [data-run="${CSS.escape(id)}"] [data-action="view"]`);
+    if (button) button.focus({preventScroll: true});
+  }
+
+  function render() {
+    panel().replaceChildren(headBlock(), cardsBlock(), el("div", {class: "run-detail-grid"}, chartBlock(), plotsBlock()), tryBlock());
+    drawChart();
+    showPlot();
+    renderViewer();
   }
 
   // A retrained model: whether it has the classes of the model it is meant to replace.
@@ -350,7 +430,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
         el("span", {class: "run-live-dot", "aria-hidden": "true"}),
         el("span", {text: fill(t("liveStatus"), {status, seconds: L.LIVE_SECONDS, time,
           progress: step.epoch && step.epochs ? fill(t("liveProgress"), step) : ""})}),
-        el("button", {class: "btn link", type: "button", text: t("liveRefreshNow"), onclick: () => perform(() => refreshDetail(true))}));
+        el("button", {class: "btn link", id: "runLiveRefresh", type: "button", text: t("liveRefreshNow"), onclick: () => perform(() => refreshDetail(true))}));
     }
     if (!view.liveFinished) return null;
     // A stopped or failed run also leaves the live state; only a completed one has finished training.
@@ -359,45 +439,31 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     return el("p", {class: "small run-live" + (done ? " done" : ""), id: "runLive", role: "status", text: ended});
   }
 
-  function closeRun() {
-    stopPolling();
-    if (view.live) { clearInterval(view.live); view.live = null; }
-    view.liveFinished = false;
-    view.detail = null;
-    panel().classList.add("hidden");
-    panel().replaceChildren();
+  function headBlock() {
+    const {run, history} = view.detail, live = L.isLive(run.status), groups = window.runGroups;
+    const exportable = !live && Boolean(run.last || run.best), augmentation = window.augmentationForm && window.augmentationForm.describeRun(run);
+    return el("div", {class: "run-detail-head", id: "runHead"},
+      el("button", {class: "btn", id: "runBack", type: "button", onclick: closeRun}, icon("back"), el("span", {text: t("backToRuns")})),
+      el("div", {class: "run-detail-title"},
+        el("h2", {id: "runTitle", tabindex: "-1", title: run.id, text: (groups && groups.label(run.id)) || fill(t("runDetailTitle"), {id: run.id})}),
+        el("p", {class: "small", text: fill(t("runDetailMeta"), {task: t(run.task || "—"), model: String(run.model || "—").split(/[\\/]/).pop(),
+          epochs: run.epochs ?? "—", device: run.device === "0" ? t("deviceGpu") : run.device === "cpu" ? t("deviceCpu") : (run.device || "—")})}),
+        augmentation ? el("p", {class: "small run-augmentation", text: t("augRunLabel").replace("{value}", augmentation)}) : null,
+        classLine(run), liveLine(run, history)),
+      el("div", {class: "run-detail-actions"},
+        exportable ? el("button", {class: "btn primary", id: "runExport", type: "button", title: t("exportModelHelp"),
+          onclick: event => exportModel(run.id, event.currentTarget)}, icon("download"), el("span", {text: t("exportModel")})) : null,
+        exportable ? el("button", {class: "btn", id: "runExportFiles", type: "button", text: t("exportFiles"), title: t("exportFilesHelp"),
+          onclick: event => exportFiles(run.id, event.currentTarget)}) : null,
+        exportable && groups ? el("button", {class: "btn", id: "runUse", type: "button", text: t("runRetrain"), onclick: () => perform(() => groups.retrain(run))}) : null,
+        live && groups ? el("button", {class: "btn danger", id: "runStopNow", type: "button", text: t("runStop"), title: t("runStopHelp"), onclick: () => groups.stop(run.id)}) : null));
   }
 
-  function render() {
-    const root = panel();
-    if (!view.detail) { root.classList.add("hidden"); return; }
-    const {run, history, plots, sources} = view.detail;
-    root.classList.remove("hidden");
-    const cards = L.headline(run.task, history, run.metrics);
+  function cardsBlock() {
+    const {run, history} = view.detail, cards = L.headline(run.task, history, run.metrics);
     const counts = run.dataset_counts && typeof run.dataset_counts === "object"
-      ? Object.entries(run.dataset_counts).filter(([, value]) => typeof value === "number").map(([key, value]) => `${key} ${value}`).join(" · ") : "";
-    // replaceChildren would print a null as text, so absent blocks are left out first.
-    root.replaceChildren(...[
-      el("div", {class: "run-detail-head"},
-        el("div", {},
-          el("h2", {class: "app-card-heading", title: run.id, text: (window.runGroups && window.runGroups.label && window.runGroups.label(run.id)) || fill(t("runDetailTitle"), {id: run.id})}),
-          el("p", {class: "small", text: fill(t("runDetailMeta"), {task: t(run.task || "—"), model: String(run.model || "—").split(/[\\/]/).pop(),
-            epochs: run.epochs ?? "—", device: run.device === "0" ? t("deviceGpu") : run.device === "cpu" ? t("deviceCpu") : (run.device || "—")})}),
-          window.augmentationForm && window.augmentationForm.describeRun(run)
-            ? el("p", {class: "small run-augmentation", text: t("augRunLabel").replace("{value}", window.augmentationForm.describeRun(run))}) : null,
-          classLine(run), liveLine(run, history)),
-        el("div", {class: "run-detail-actions"},
-          run.best ? el("button", {class: "btn", type: "button", text: t("useWeightsDetail"), title: run.best, onclick: () => {
-            for (const id of ["trainModel", "cropModel", "autoModel"]) $(id).value = run.best;
-            if (window.retrainForm) window.retrainForm.off();
-            toast(`${t("useWeightsDone")}\n${run.best}`);
-          }}) : null,
-          run.best ? el("button", {class: "btn", type: "button", text: t("exportOpen"), "aria-expanded": String(view.exportOpen),
-            onclick: () => { view.exportOpen = !view.exportOpen; render(); }}) : null,
-          L.isLive(run.status) && window.runGroups && window.runGroups.stop
-            ? el("button", {class: "btn danger", type: "button", text: t("runStop"), title: t("runStopHelp"), onclick: () => window.runGroups.stop(run.id)}) : null,
-          el("button", {class: "btn", type: "button", text: t("closeDetail"), onclick: closeRun}))),
-      view.exportOpen && run.best ? exportBlock() : null,
+      ? Object.entries(run.dataset_counts).filter(([key, value]) => typeof value === "number" && key !== "lines_against").map(([key, value]) => `${key} ${value}`).join(" · ") : "";
+    return el("div", {id: "runCards"},
       cards.length ? el("div", {class: "metric-cards"}, cards.map(card => el("div", {class: "metric-card"},
         el("small", {text: t(card.label)}),
         el("strong", {text: card.name.includes("accuracy") ? percent(card.value) : number(card.value)}),
@@ -405,52 +471,46 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
           value: card.name.includes("accuracy") ? percent(card.best) : number(card.best), epoch: card.bestEpoch})}) : null)))
         : el("p", {class: "small", text: t("metricsMissing")}),
       el("p", {class: "small muted", text: cards.length ? t("metricsHelp") + (counts ? " " + fill(t("datasetCounts"), {counts}) : "") : ""}),
-      el("div", {class: "run-detail-grid"}, chartBlock(history), plotsBlock(plots)),
-      tryBlock(run, sources || {})].filter(Boolean));
-    drawChart();
-    renderViewer();
+      (window.trainingProgress ? window.trainingProgress.datasetNotes(run.dataset_counts) : []).map(note => el("p", {class: "small warning", text: note})));
   }
 
-  // ---- Export weights and related files ----
-  function exportBlock() {
-    return el("section", {class: "run-block run-export"},
-      el("h3", {text: t("exportTitle")}), el("p", {class: "small", text: t("exportHelp")}),
-      el("div", {class: "row"},
-        el("div", {}, el("label", {for: "exportPath", text: t("exportFolder")}),
-          el("input", {id: "exportPath", value: view.exportPath, oninput: event => { view.exportPath = event.target.value; }})),
-        el("button", {class: "btn", type: "button", text: t("browse"), onclick: () => perform(async () => {
-          const out = await api("/browse", {kind: "folder"});
-          if (out.path) { view.exportPath = out.path; $("exportPath").value = out.path; }
-        })})),
-      el("div", {class: "run-export-options"},
-        el("label", {class: "try-check", for: "exportLast"},
-          el("input", {id: "exportLast", type: "checkbox", checked: view.exportLast, onchange: event => { view.exportLast = event.target.checked; }}),
-          el("span", {text: t("exportLast")})),
-        el("label", {class: "try-check", for: "exportPlots"},
-          el("input", {id: "exportPlots", type: "checkbox", checked: view.exportPlots, onchange: event => { view.exportPlots = event.target.checked; }}),
-          el("span", {text: t("exportPlots")})),
-        el("button", {class: "btn primary", type: "button", text: t("exportRun"), onclick: () => perform(exportRun)})),
-      el("p", {class: "small", id: "exportMessage", role: "status", text: view.exportMessage}));
+  // ---- Export: one click, no form, nothing on the page moves ----
+  function showSaved(message, result) {
+    toast(message, {label: t("exportShow"), run: () => perform(() => api("/runs/show-export", {path: result.path}))});
   }
 
-  async function exportRun() {
-    if (!view.exportPath.trim()) throw Error(t("exportNeedFolder"));
-    const detail = view.detail;
-    const result = await api("/runs/export", {project: view.project, run: detail.run.id, destination: view.exportPath,
-      include_last: view.exportLast, include_plots: view.exportPlots});
-    if (view.detail !== detail) return;
-    view.exportMessage = fill(t("exportDone"), {count: result.files.length, path: result.destination});
-    $("exportMessage").textContent = view.exportMessage;
-    toast(view.exportMessage);
+  /** Run an export with its button switched off, so a second click cannot start another one. */
+  async function exporting(button, action) {
+    if (button) button.disabled = true;
+    try { await perform(action); } finally { if (button) button.disabled = false; }
+  }
+
+  function exportModel(id, button = null) {
+    const requested = project;
+    return exporting(button, async () => {
+      const result = await api("/runs/export", {project: requested, run: id});
+      const saved = fill(t(result.existed ? "exportExisted" : "exportDone"), result);
+      showSaved(result.weights === "last.pt" ? saved : `${saved}\n${t("exportBest")}`, result);
+    });
+  }
+
+  function exportFiles(id, button = null) {
+    const requested = project;
+    return exporting(button, async () => {
+      const chosen = await api("/browse", {kind: "folder"});
+      if (!chosen.path) return;
+      const result = await api("/runs/export-files", {project: requested, run: id, destination: chosen.path});
+      showSaved(fill(t("exportFilesDone"), {count: result.files.length, path: result.path}), result);
+    });
   }
 
   // ---- Training curve (inline SVG, hover shows values) ----
-  function chartBlock(history) {
-    const columns = L.chartColumns(history);
-    if (!columns.length) return el("section", {class: "run-block"}, el("h3", {text: t("chartTitle")}), el("p", {class: "small", text: t("chartEmpty")}));
+  function chartBlock() {
+    const columns = L.chartColumns(view.detail.history);
+    if (!columns.length) return el("section", {class: "run-block", id: "runChartBlock"}, el("h3", {text: t("chartTitle")}), el("p", {class: "small", text: t("chartEmpty")}));
     const preferred = L.HEADLINE[view.detail.run.task];
     if (!view.chart || !columns.includes(view.chart)) view.chart = columns.includes(preferred) ? preferred : columns[0];
-    return el("section", {class: "run-block"},
+    return el("section", {class: "run-block", id: "runChartBlock"},
       el("div", {class: "run-block-head"}, el("h3", {text: t("chartTitle")}),
         el("select", {id: "runChartSeries", "aria-label": t("chartTitle"), onchange: event => { view.chart = event.target.value; drawChart(); }},
           columns.map(name => el("option", {value: name, text: name, selected: name === view.chart})))),
@@ -493,42 +553,71 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
   }
 
   // ---- Ultralytics plots ----
-  function plotsBlock(plots) {
-    if (!plots.length) return el("section", {class: "run-block"}, el("h3", {text: t("plotsTitle")}), el("p", {class: "small", text: t("plotsEmpty")}));
-    return el("section", {class: "run-block"},
+  function plotsBlock() {
+    const {plots} = view.detail;
+    if (!plots.length) return el("section", {class: "run-block", id: "runPlotBlock"}, el("h3", {text: t("plotsTitle")}), el("p", {class: "small", text: t("plotsEmpty")}));
+    if (!plots.includes(view.plot)) view.plot = plots[0];
+    return el("section", {class: "run-block", id: "runPlotBlock"},
       el("div", {class: "run-block-head"}, el("h3", {text: t("plotsTitle")}),
-        el("select", {id: "runPlotSelect", "aria-label": t("plotsTitle"), onchange: event => showPlot(event.target.value)},
+        el("select", {id: "runPlotSelect", "aria-label": t("plotsTitle"), onchange: event => { view.plot = event.target.value; showPlot(); }},
           plots.map(name => el("option", {value: name, text: name.replace(/\.(png|jpe?g)$/i, ""), selected: name === view.plot})))),
-      el("figure", {class: "run-plot", id: "runPlot"}, el("p", {class: "small", text: t("plotLoading")})));
+      el("figure", {class: "run-plot", id: "runPlot"}, plotImage() || el("p", {class: "small", text: t("plotLoading")})));
   }
 
-  async function showPlot(name) {
-    view.plot = name;
-    const detail = view.detail;
+  const plotImage = () => view.plotImage && view.plotImage.name === view.plot
+    ? el("button", {type: "button", id: "runPlotOpen", title: t("plotEnlarge"), "aria-label": `${t("plotEnlarge")}: ${view.plot}`, onclick: enlargePlot},
+      el("img", {src: view.plotImage.src, alt: view.plot})) : null;
+
+  function enlargePlot() {
+    $("plotDialogImage").src = view.plotImage.src;
+    $("plotDialogImage").alt = view.plotImage.name;
+    $("plotDialog").showModal();
+  }
+  $("plotDialogClose").onclick = () => $("plotDialog").close();
+  $("plotDialog").onclick = event => { if (event.target === $("plotDialog")) $("plotDialog").close(); };
+
+  /** Load the chosen plot; what is on screen stays until it is there. */
+  async function showPlot() {
+    const detail = view.detail, name = view.plot;
+    if (!name || !$("runPlot")) return;
     if (!view.plotCache.has(name)) view.plotCache.set(name, api("/runs/plot", {project: view.project, run: detail.run.id, name}));
+    const request = view.plotCache.get(name);
     try {
-      const result = await view.plotCache.get(name);
-      if (view.detail !== detail || view.plot !== name || !$("runPlot")) return;
-      $("runPlot").replaceChildren(el("a", {href: result.image, target: "_blank", rel: "noopener", title: name},
-        el("img", {src: result.image, alt: name})));
+      const result = await request;
+      if (!view.detail || view.detail.run.id !== detail.run.id || view.plot !== name || !$("runPlot")) return;
+      if (view.plotImage && view.plotImage.name === name && view.plotImage.src === result.image && $("runPlot").querySelector("img")) return;
+      view.plotImage = {name, src: result.image};
+      $("runPlot").replaceChildren(plotImage());
     } catch (error) {
-      view.plotCache.delete(name);
-      if ($("runPlot")) $("runPlot").replaceChildren(el("p", {class: "small warning", text: `${t("error")}: ${error.message}`}));
+      if (view.plotCache.get(name) === request) view.plotCache.delete(name);
+      if ($("runPlot") && view.plot === name) $("runPlot").replaceChildren(el("p", {class: "small warning", text: `${t("error")}: ${error.message}`}));
     }
   }
 
   // ---- Try the model ----
-  function tryBlock(run, sources) {
-    if (!run.best) return el("section", {class: "run-block try-model"}, el("h3", {text: t("tryTitle")}), el("p", {class: "small", text: t("tryNoWeights")}));
+  function tryBlock() {
+    const {run} = view.detail;
+    if (!run.best && !run.last) return el("section", {class: "run-block try-model", id: "tryModel"}, el("h3", {text: t("tryTitle")}), el("p", {class: "small", text: t("tryNoWeights")}));
+    return el("section", {class: "run-block try-model", id: "tryModel"}, tryControls(), el("div", {id: "tryViewer"}));
+  }
+
+  /** Rebuild the controls only; the images below stay as they are. */
+  function renderTry() {
+    swap("tryControls", tryControls());
+    renderViewer();
+  }
+
+  function tryControls() {
+    const sources = view.detail.sources || {};
     const running = view.job && ACTIVE.has(view.job.status);
     const choices = ["val", "test", "train"].filter(key => sources[key]).concat("folder");
     const previous = (view.detail.inference || []);
-    return el("section", {class: "run-block try-model"},
+    return el("div", {id: "tryControls"},
       el("h3", {text: t("tryTitle")}), el("p", {class: "small", text: t("tryHelp")}),
       el("div", {class: "try-sources", role: "radiogroup", "aria-label": t("trySource")},
-        choices.map(key => el("button", {type: "button", class: "chip", role: "radio", "aria-checked": String(view.source === key),
+        choices.map(key => el("button", {type: "button", class: "chip", id: `trySource_${key}`, role: "radio", "aria-checked": String(view.source === key),
           "aria-pressed": String(view.source === key), disabled: running,
-          text: fill(t("trySource_" + key), {count: sources[key] ?? ""}), onclick: () => { view.source = key; render(); }}))),
+          text: fill(t("trySource_" + key), {count: sources[key] ?? ""}), onclick: () => { view.source = key; renderTry(); }}))),
       view.source === "folder" ? el("div", {class: "row try-path"},
         el("div", {}, el("label", {for: "tryPath", text: t("tryPath")}),
           el("input", {id: "tryPath", value: view.path, disabled: running, oninput: event => { view.path = event.target.value; }})),
@@ -546,17 +635,16 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
           el("select", {id: "tryPrevious", disabled: running || !previous.length, onchange: event => event.target.value && perform(() => loadJob(event.target.value))},
             el("option", {value: "", text: previous.length ? "—" : t("tryPreviousNone")}),
             previous.map(job => el("option", {value: job.id, selected: view.job && view.job.id === job.id,
-              text: `${(job.created || "").replace("T", " ").slice(0, 16)} · ${job.source === "folder" ? String(job.source_path || "").split(/[\\/]/).pop() : fill(t("trySource_" + job.source), {count: job.total})} · ${job.processed}/${job.total}`})))),
+              text: `${new Date(job.created).toLocaleString()} · ${job.weights ? job.weights + " · " : ""}${job.source === "folder" ? String(job.source_path || "").split(/[\\/]/).pop() : fill(t("trySource_" + job.source), {count: job.total})} · ${job.processed}/${job.total}`})))),
         el("button", {class: "btn primary", type: "button", id: "tryRun", text: t("tryRun"), disabled: running, onclick: () => perform(startJob)})),
-      el("p", {class: "small" + (view.messageError ? " warning" : ""), id: "tryMessage", role: "status", text: view.message}),
-      el("div", {id: "tryViewer"}));
+      el("p", {class: "small" + (view.messageError ? " warning" : ""), id: "tryMessage", role: "status", text: view.message}));
   }
 
   async function browse(kind) {
     await perform(async () => {
       const out = await api("/browse", {kind});
       if (!out.path) return;
-      view.path = out.path; render();
+      view.path = out.path; renderTry();
     });
   }
 
@@ -577,7 +665,9 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     stopPolling();
     Object.assign(view, {job: {id, status: "starting", processed: 0, total: 0}, items: [], classes: [], index: 0, message: t("tryStarting"), messageError: false});
     view.images.clear();
-    render();
+    // The old images leave a gap of the same size until the new ones arrive, so the page does not jump.
+    if ($("tryViewer")) $("tryViewer").style.minHeight = `${$("tryViewer").offsetHeight}px`;
+    renderTry();
     await pollJob();
   }
 
@@ -588,9 +678,10 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     try {
       result = await api("/runs/prediction", {project: view.project, run: detail.run.id, job: job.id, start: view.items.length});
     } catch (error) {
-      view.message = fill(t("tryFailed"), {error: error.message}); view.messageError = true; render(); return;
+      view.message = fill(t("tryFailed"), {error: error.message}); view.messageError = true; renderTry(); return;
     }
-    if (view.detail !== detail || !view.job || view.job.id !== job.id) return;
+    // A live refresh may have replaced view.detail meanwhile; the job is still the one that is shown.
+    if (!view.detail || view.detail.run.id !== detail.run.id || view.job !== job) return;
     const wasActive = ACTIVE.has(view.job.status);
     view.job = result.job;
     view.classes = result.job.classes || [];
@@ -600,7 +691,7 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
       : active ? (view.job.status === "starting" ? t("tryStarting") : fill(t("tryRunning"), {processed: view.job.processed, total: view.job.total}))
       : fill(t("tryDone"), {total: view.items.length}) + (view.job.available > view.job.total ? " " + fill(t("tryLimitNote"), {total: view.job.total, available: view.job.available}) : "");
     view.messageError = view.job.status === "failed";
-    if (wasActive !== active) render(); else { const node = $("tryMessage"); if (node) { node.textContent = view.message; node.classList.toggle("warning", view.messageError); } renderViewer(); }
+    if (wasActive !== active) renderTry(); else { const node = $("tryMessage"); if (node) { node.textContent = view.message; node.classList.toggle("warning", view.messageError); } renderViewer(); }
     if (active) view.poll = setTimeout(pollJob, 1000);
   }
 
@@ -612,8 +703,12 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
   function renderViewer() {
     const host = $("tryViewer");
     if (!host) return;
-    if (!view.items.length) { host.replaceChildren(); return; }
-    if (!host.querySelector(".try-viewer")) buildViewer(host);
+    if (!view.items.length) {
+      host.replaceChildren();
+      if (!view.job || !ACTIVE.has(view.job.status)) host.style.minHeight = "";  // Nothing more will come.
+      return;
+    }
+    if (!host.querySelector(".try-viewer")) { buildViewer(host); host.style.minHeight = ""; }
     updateViewer();
   }
 
@@ -719,7 +814,13 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
       : fill(t("trySummaryDetect"), {images: summary.images, hits: summary.hits, count: summary.count});
     const truthText = task !== "classify" && summary.judged ? fill(t("trySummaryTruth"), {precision: percent(summary.precision), recall: percent(summary.recall),
       tp: summary.tp, fp: summary.fp, fn: summary.fn}) : "";
-    $("trySummary").replaceChildren(el("p", {text: summaryText}), truthText ? el("p", {class: "small", text: truthText}) : null);
+    const perClass = L.perClass(view.items, task, view.threshold, names), poor = perClass.filter(entry => entry.right < entry.total);
+    const classText = perClass.length > 1 || poor.length ? el("p", {class: "small"}, `${t("tryPerClass")} `,
+      perClass.slice(0, 8).map((entry, at) => el("span", {class: entry.right ? "" : "bad", text: `${at ? " · " : ""}${fill(t("tryClassShare"), entry)}`}))) : null;
+    const size = view.detail.train_size, large = view.job.source === "folder" && size &&
+      view.items.some(item => item.width > 2 * size[0] || item.height > 2 * size[1]);
+    $("trySummary").replaceChildren(...[el("p", {text: summaryText}), truthText ? el("p", {class: "small", text: truthText}) : null, classText,
+      large ? el("p", {class: "small warning", text: fill(t("tryLargeImages"), {width: size[0], height: size[1]})}) : null].filter(Boolean));
     const filtered = L.filterItems(view.items, view.filter, task, view.threshold, names);
     if (filtered.length && !filtered.some(item => item.index === view.index)) view.index = filtered[0].index;
     const list = $("tryList");
@@ -733,8 +834,15 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
         el("span", {class: "try-item-badge" + (status.mismatch ? " bad" : status.mismatch === false ? " good" : ""), text: badge}));
     }) : [el("p", {class: "small", text: t("tryEmptyList")})]));
     const active = list.querySelector(".try-item.active");
-    if (active) active.scrollIntoView({block: "nearest"});
+    if (active) reveal(list, active);
     drawImage();
+  }
+
+  /** Scroll the list only: scrollIntoView would move the whole page to it as well. */
+  function reveal(list, item) {
+    const box = list.getBoundingClientRect(), row = item.getBoundingClientRect();
+    if (row.top < box.top) list.scrollTop -= box.top - row.top;
+    else if (row.bottom > box.bottom) list.scrollTop += row.bottom - box.bottom;
   }
 
   /** Show an image; keepListFocus leaves keyboard focus on the list so ↑/↓ keep working. */
@@ -793,18 +901,22 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
     if (!view.canvas || view.canvas.item !== item) view.zoom = {zoom: 1, x: 0, y: 0};
     else if (view.canvas.w !== w || view.canvas.h !== h) view.zoom = L.clampPan(view.zoom.zoom, view.zoom.x * w / view.canvas.w, view.zoom.y * h / view.canvas.h, w, h);
     view.canvas = {item, loaded, fit, w, h};
+    view.stage = view.stageJob === job && view.stageWidth === maxWidth ? Math.max(view.stage, h) : h;
+    view.stageJob = job; view.stageWidth = maxWidth;
+    canvas.parentElement.style.minHeight = `${view.stage}px`;
     paint();
     const status = L.itemStatus(item, task, view.threshold, names);
     if (task !== "classify") {
-      caption.append(el("p", {text: fill(t("tryImageDetect"), {count: status.count, ms: item.ms ?? "—"})}),
+      caption.append(...[el("p", {text: fill(t("tryImageDetect"), {count: status.count, ms: item.ms ?? "—"})}),
         item.truth && item.truth.boxes ? el("p", {class: "small try-legend"},
           el("span", {class: "legend-pred", text: t("tryLegendPred")}), el("span", {class: "legend-truth", text: t("tryLegendTruth")}),
           status.mismatch === null ? null : el("span", {class: status.mismatch ? "bad" : "good",
-            text: status.mismatch ? fill(t("tryExtraMissed"), {fp: status.fp, fn: status.fn}) : t("tryCorrect")})) : null);
+            text: status.mismatch ? fill(t("tryExtraMissed"), {fp: status.fp, fn: status.fn}) : t(task === "pose" ? "tryFound" : "tryCorrect")}),
+          pointText(status)) : null].filter(Boolean));
       return;
     }
     const top = item.top || [];
-    caption.append(
+    caption.append(...[
       el("p", {text: fill(t("tryImageClassify"), {label: status.label ?? "—", conf: top.length ? percent(top[0].conf) : "—", ms: item.ms ?? "—"})},
         status.mismatch === null ? null : el("span", {class: "try-verdict " + (status.mismatch ? "bad" : "good"), text: t(status.mismatch ? "tryWrong" : "tryCorrect")})),
       item.truth ? el("p", {class: "small", text: fill(t("tryTruthLabel"), {label: item.truth.label})}) : null,
@@ -814,7 +926,13 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
           el("span", {class: "try-bar-label", text: name}),
           el("span", {class: "try-bar-track"}, el("span", {class: "try-bar-fill", style: `width:${(entry.conf * 100).toFixed(1)}%`})),
           el("span", {class: "try-bar-value", text: percent(entry.conf)}));
-      })));
+      }))].filter(Boolean));
+  }
+
+  /** How far keypoints are from the labels; the app cannot know which distance is acceptable. */
+  function pointText(status) {
+    if (!status.points) return null;
+    return el("span", {class: status.points.swapped ? "bad" : "", text: fill(t(status.points.swapped ? "tryPointsSwapped" : "tryPointError"), {px: status.points.worst.toFixed(1)})});
   }
 
   /** Draw the loaded image and overlays at the current zoom; called on every zoom/pan step. */
@@ -874,19 +992,9 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
   window.renderRuns = runs => {
     originalRenderRuns(runs);
     if (view.detail && (view.project !== project || !runs.some(run => run.id === view.detail.run.id))) closeRun();
-    // Rows follow the selected sub-project, so find each run's row by its id.
-    const rows = new Map([...$("runsBody").children].map(row => [row.dataset.run, row]));
     runs.forEach(run => {
-      const row = rows.get(run.id);
-      if (row && (run.best || run.metrics || L.isLive(run.status))) {
-        const button = el("button", {class: "btn primary", type: "button", text: t("runDetails"), onclick: () => perform(() => openRun(run.id))});
-        row.lastElementChild.prepend(button);
-      }
       const key = `${project}|${run.id}`, before = view.statuses.get(key);
-      if (before && ACTIVE.has(before) && run.status === "completed") {
-        toast(fill(t("runFinishedToast"), {id: run.id, metric: headlineText(run)}));
-        if (!view.detail && !$("results").classList.contains("hidden")) perform(() => openRun(run.id));
-      }
+      if (before && ACTIVE.has(before) && ["completed", "failed"].includes(run.status)) announce(run);
       view.statuses.set(key, run.status);
     });
     if (view.detail) {
@@ -894,6 +1002,21 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
       if (current && current.status !== view.detail.run.status) perform(() => refreshDetail(true));
     }
   };
+
+  /** Say that a training has finished or failed, with a button to its results; the page itself stays where it is. */
+  function announce(run) {
+    const open = view.detail && view.detail.run.id === run.id && window.workflowUI.page === "results", requested = project;
+    if (run.status === "failed") {
+      const reason = window.trainingProgress ? window.trainingProgress.failureText(run) : run.error;
+      toast(fill(t("runFailedToast"), {run: (window.runGroups && window.runGroups.label(run.id)) || run.id, error: String(reason || "—").split("\n")[0]}));
+      return;
+    }
+    toast(fill(t("runFinishedToast"), {run: (window.runGroups && window.runGroups.label(run.id)) || run.id, metric: headlineText(run)}),
+      open ? null : {label: t("runDetails"), run: () => perform(async () => {
+        if (project === requested && (window.workflowUI.page === "results" || await navigateTo("results"))) await openRun(run.id);
+      })});
+  }
+
   // Runs keep training while the user works elsewhere; check now and then so completion is noticed.
   setInterval(() => {
     const active = [...view.statuses.entries()].some(([key, status]) => key.startsWith(`${project}|`) && ACTIVE.has(status));
@@ -905,7 +1028,14 @@ if (typeof document !== "undefined" && typeof text !== "undefined") (() => {
   const originalTranslate = translate;
   window.translate = () => { originalTranslate(); if (view.detail) render(); };
   window.addEventListener("resize", () => { if (view.detail && view.items.length) drawImage(); });
-  window.runResults = {open: openRun, close: closeRun};
+  // Leaving a task closes its open run; choosing Results again while a run is open goes back to the list.
+  const originalNavigate = window.workflowUI.navigate, originalUi = window.workflowUI.render;
+  window.workflowUI.navigate = async target => {
+    if (target === "results" && window.workflowUI.page === "results" && view.detail && !scopeBusy) closeRun();
+    return originalNavigate(target);
+  };
+  window.workflowUI.render = () => { originalUi(); if (view.detail && view.project !== project) closeRun(); };
+  window.runResults = {open: openRun, close: closeRun, exportModel};
 })();
 
 if (typeof module !== "undefined") module.exports = runResultsLogic;

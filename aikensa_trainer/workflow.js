@@ -65,7 +65,8 @@ Object.assign(text.ja, {
 });
 
 (() => {
-  let page = "home", task = $("trainTask").value, navigating = false;
+  let page = "home", task = $("trainTask").value, clicked = 0, opened = 0;
+  let places = {}, placesOf = null;  // Scroll position of each page of the open task.
   // Pages inside a task (or the project's source images) highlight one step; the others have no step bar.
   const stages = {images: "images", crops: "images", labeling: "review", classifyImages: "review",
     training: "training", dataset: "training", results: "results"};
@@ -127,35 +128,48 @@ Object.assign(text.ja, {
   }
 
   async function navigate(target) {
-    if (scopeBusy || navigating) return false;
+    if (scopeBusy) return false;
     if (!free.includes(target)) requireProject();
+    const click = ++clicked;
     if (target === "review") target = task === "classify" ? "classifyImages" : "labeling";
     // Pending auto-saves finish before leaving, so only changes auto-save skipped still ask.
     if (target !== "labeling" && window.labelEditor.flushAutoSave) await window.labelEditor.flushAutoSave();
+    if (click !== clicked) return false;  // Another step was chosen meanwhile.
     if (target !== "labeling" && window.labelEditor.hasUnsaved()) {
       if (target === "training") throw Error(t("saveBeforeTrain"));
-      if (!window.labelEditor.canLeave()) return false;
+      if (!await window.labelEditor.mayLeave()) return false;
       if (!window.labelEditor.reset(true)) return false;
     }
-    navigating = true;
+    // Each page of a task opens again where it was left; another task starts at the top.
+    if (placesOf !== project) { places = {}; placesOf = project; } else places[page] = window.scrollY || 0;
+    page = target;
+    const request = ++opened, left = () => request !== opened;
+    document.querySelectorAll("main>section").forEach(section => section.classList.toggle("hidden", section.id !== page));
+    render();
+    window.scrollTo(0, places[page] || 0);
+    // The page is open now. Its data follows, and another step can be chosen without waiting for it.
     try {
-      page = target;
-      document.querySelectorAll("main>section").forEach(section => section.classList.toggle("hidden", section.id !== page));
-      render();
-      window.scrollTo(0, 0);
       if (target === "labeling" && !$("labelFolder").value) {
         if (!await window.labelEditor.openFolder(joinPath(project, "images"))) return false;
       }
       if (page === "labeling") window.labelEditor.resize();
-      if (page === "classifyImages") await window.classificationReview.refresh();
-      if (page === "training" && $("trainSourceMode").value === "labeled") await scanLabels();
-      if (page === "training" && task === "classify" && window.trainingForm) await window.trainingForm.loadClasses();
-      if (page === "results") await refreshRuns();
-      return true;
-    } finally { navigating = false; }
+      if (target === "classifyImages") await window.classificationReview.refresh();
+      if (target === "training") {
+        if (window.retrainForm) window.retrainForm.opened();
+        if ($("trainSourceMode").value === "labeled") await scanLabels();
+        if (!left() && task === "classify" && window.trainingForm) await window.trainingForm.loadClasses();
+      }
+      if (target === "results") await refreshRuns();
+      return !left();
+    } catch (error) {
+      if (left()) return false;  // A problem with the data of a page that is no longer open.
+      throw error;
+    }
   }
 
-  window.workflowUI = {navigate, render, get task() { return task; }, get page() { return page; }};
+  window.workflowUI = {navigate, render, get task() { return task; }, get page() { return page; },
+    // The step a page belongs to, so another task can be opened at the same one.
+    get step() { return stages[page] || "images"; }};
   updateTask();
   translate();
 })();

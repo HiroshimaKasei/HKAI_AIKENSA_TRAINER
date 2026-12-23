@@ -1,6 +1,6 @@
 # Future-agent handoff
 
-Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-22.
+Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-23.
 
 ## User intent and current status
 
@@ -201,6 +201,22 @@ The user asked for Assist to work on all images of the project at once, with the
 - labeling.js / index.html: the Label all images section in Assist, progress and Stop, ◐ and the explorer filter. dataset.label_summary counts unchecked images for the Train page.
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
+
+## Session 2026-12-22/23: one-click export, a page that stays still, review of the whole app
+
+The user asked for a one-click export of last.pt into the download folder, named after project and sub-project, also on Linux; for the page to stop moving; and for other improvements found by a review. DECISIONS.md has the reasons, the user guide the behaviour.
+
+- **Export and Results:** model_export.py; run-groups.js redraws only what changed; a run opens in place of the list; last.pt is the model that is tried and retrained. tests/page_check.py drives the real window and is part of the Ubuntu workflow.
+- **Annotate:** auto-save no longer blocks or loses input, four corners, navigation follows the filter, label remembered per task.
+- **Dataset:** flip order of keypoints, stable split by file name, classes covered in validation, much faster preparation.
+- **Train:** settings per task, lost trainings marked failed, memory messages, notice of a running training.
+- **app.py:** text field for typed questions on Windows; SIGHUP and icon on Ubuntu.
+
+**Independent check of the joined change (2026-12-23):** four reviewers reported 22 points and four older faults. 19 points and all four older faults were fixed, most with tests. The important ones: a misclick with a drawing tool changed the label of the following boxes; a chosen retraining was dropped after visiting another task; vertical flips of prepared keypoint datasets swapped the ends; page_check.py could not have passed on Ubuntu (storage off in private mode, eval forbidden by the page's policy). Left as they are: a PNG without its last 12 bytes stops the preparation with a clear message; runs of a renamed task offer no dataset images (user guide); the folder dialog on Ubuntu 24.04 opens one level higher.
+
+**Verified on Windows:** all suites (DEVELOPMENT.md); page_check.py and window_check.py in the real WebView2 window; typed questions in a real window (Japanese text, Cancel, owned by the app window); drawing, corners, undo, delete, label menu, quick image and task changes in the browser, compared with the label files.
+**Not verified:** anything on Ubuntu until the GitHub check has run; the effect of the flip order on a trained model; real memory exhaustion; Show in folder with a real Explorer window.
+**Known and not built:** deleting tasks or wrongly added images, cutting tiles on several processor cores, original photo names in Try the model, disk space of old classification datasets, server errors in Japanese.
 
 ## Session 2026-12-22 (later): retraining with the classes of an existing model
 

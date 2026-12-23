@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 from PIL import Image
 
 from aikensa_trainer import crop_worker
-from aikensa_trainer.crops import assign, export_classification, item_image, load_batch, start_crops
+from aikensa_trainer.crops import assign, export_classification, item_image, list_batches, load_batch, start_crops
 
 
 class CropTests(unittest.TestCase):
@@ -111,6 +111,13 @@ class CropTests(unittest.TestCase):
         self.assertEqual(sliced.call_args.kwargs["slice_width"], 32)
         self.assertEqual(sliced.call_args.kwargs["overlap_height_ratio"], 0)
         yolo.predict.assert_not_called()
+
+    def test_an_import_that_was_cut_off_does_not_block_the_others(self):
+        unfinished = self.path.parent / ("b" * 32)
+        unfinished.mkdir()
+        Image.new("RGB", (10, 10)).save(unfinished / "image_00000000.png")
+        self.assertEqual([len(batch["items"]) for batch in list_batches(self.root)], [8])
+        self.assertTrue((unfinished / "image_00000000.png").is_file())
 
 
 if __name__ == "__main__":

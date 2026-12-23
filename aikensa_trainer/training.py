@@ -7,6 +7,7 @@ import subprocess
 import sys
 import threading
 import uuid
+import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -235,6 +236,34 @@ def start_training(data):
     return {"id": run_id, "pid": process.pid}
 
 
+def _started(run):
+    """Start time of a run, from its record or else from its id; imported runs have neither and count last."""
+    try:
+        return datetime.fromisoformat(run["created"]).timestamp()
+    except (KeyError, TypeError, ValueError):
+        pass
+    try:
+        return datetime.strptime(str(run.get("id"))[:15], "%Y%m%d-%H%M%S").replace(tzinfo=timezone.utc).timestamp()
+    except ValueError:
+        return math.inf
+
+
+def _number_runs(result):
+    """Count each sub-project's runs from the oldest: "Run 1", "Run 2" in Results and in export names."""
+    groups = {}
+    for run in result:
+        groups.setdefault(run["experiment"].casefold(), []).append(run)
+    for members in groups.values():
+        members.sort(key=lambda run: (_started(run), str(run.get("id"))))
+        for number, run in enumerate(members, start=1):
+            run.update(number=number, group_size=len(members))
+
+
+def _read_run(path):
+    return processes.close_lost_job(path, json.loads(path.read_text(encoding="utf-8")),
+                                    " Weights saved until then can still be used.")
+
+
 def runs(project):
     root = project_root(project) / ".aikensa" / "runs"
     result = []
@@ -242,50 +271,77 @@ def runs(project):
         return result
     for path in sorted(root.glob("*/job.json"), reverse=True):
         try:
-            job = json.loads(path.read_text(encoding="utf-8"))
+            job = _read_run(path)
             # Runs from before sub-projects existed are shown under Default; their files are not changed.
             if not isinstance(job.get("experiment"), str) or not job["experiment"]:
                 job["experiment"] = DEFAULT_EXPERIMENT
             output = Path(job["external_output"]) if "external_output" in job else path.parent / "output"
-            best = output / "weights" / "best.pt"
-            job["best"] = str(best) if best.is_file() else None
+            for key in ("best", "last"):
+                weights = output / "weights" / f"{key}.pt"
+                # A last.pt that was cut off by a stop or a full disk cannot be tried, retrained or exported.
+                usable = zipfile.is_zipfile(weights) if key == "last" else weights.is_file()
+                job[key] = str(weights) if usable else None
             csv_path = output / "results.csv"
             if csv_path.is_file():
                 with csv_path.open(encoding="utf-8-sig", newline="") as stream:
                     rows = list(csv.DictReader(stream))
                 if rows:
                     job["metrics"] = {key.strip(): value.strip() for key, value in rows[-1].items() if key and value}
-            log = path.parent / "worker.log"
-            if log.is_file():
-                with log.open(encoding="utf-8", errors="replace") as stream:
-                    job["log_tail"] = "".join(stream.readlines()[-12:])
             result.append(job)
         except (OSError, ValueError, json.JSONDecodeError) as exc:
             result.append({"id": path.parent.name, "status": "unreadable", "error": str(exc),
                            "experiment": DEFAULT_EXPERIMENT})
+    _number_runs(result)
     return result
 
 
+def _live_progress(directory):
+    try:
+        return json.loads((directory / "progress.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None  # nothing reported yet
+
+
+def running_trainings():
+    """Every training this app runs now, in whichever task, and the number of its other running jobs."""
+    paths, others = processes.running_jobs()
+    trainings = []
+    for path in paths:
+        try:
+            job = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if job.get("status") in ACTIVE_STATUSES:
+            progress = _live_progress(path.parent) or {}
+            trainings.append({"project": str(path.parents[3]), "id": job.get("id"), "model": job.get("model"),
+                              "epoch": progress.get("epoch"), "epochs": job.get("epochs")})
+    return {"trainings": trainings, "jobs": len(others)}
+
+
 def run_progress(project, run=None):
-    """The run the Train page shows: the newest active one, else the given one with its final status."""
+    """The run the Train page shows: the newest active one, else the given one with its final status.
+
+    "running" lists what the app runs in every task; it is also asked for without an open project.
+    """
+    running = running_trainings()
+    if not project:
+        return {"run": None, "running": running}
     root = project_root(project) / ".aikensa" / "runs"
     shown = None
     for path in sorted(root.glob("*/job.json"), reverse=True) if root.is_dir() else ():
         try:
-            job = json.loads(path.read_text(encoding="utf-8"))
+            job = _read_run(path)
         except (OSError, ValueError):
             continue  # Results lists unreadable runs
         active = job.get("status") in ACTIVE_STATUSES
         if not active and (shown is not None or path.parent.name != run):
             continue
-        shown = {key: job.get(key) for key in ("id", "status", "error", "model", "experiment", "epochs", "retrain")}
-        try:
-            shown["progress"] = json.loads((path.parent / "progress.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            shown["progress"] = None  # nothing reported yet
+        shown = {key: job.get(key) for key in ("id", "status", "error", "error_code", "model", "experiment", "epochs", "imgsz",
+                                               "batch", "batch_used", "workers", "retrain", "dataset_counts")}
+        shown["progress"] = _live_progress(path.parent)
         if active:
             break
-    return {"run": shown}
+    return {"run": shown, "running": running}
 
 
 def import_run(project, folder, experiment=None):

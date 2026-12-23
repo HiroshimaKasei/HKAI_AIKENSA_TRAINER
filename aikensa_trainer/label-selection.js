@@ -23,6 +23,24 @@ var labelSelection = (() => {
     });
   }
 
+  // Where a shape can be grabbed to reshape it; x and y are the indices of the points that hold these coordinates.
+  // A rectangle is stored as two points, but all four corners can be dragged.
+  function handles({shape_type: kind, points}) {
+    if (kind !== "rectangle") return points.map((point, index) => ({x: index, y: index, point}));
+    return [[0, 0], [1, 0], [1, 1], [0, 1]].map(([x, y]) => ({x, y, point: [points[x][0], points[y][1]]}));
+  }
+
+  // The nearest handle within reach, or null. On a small box the reach is shorter, so the box can still be moved.
+  function handleAt(shape, point, reach) {
+    if (shape.shape_type === "rectangle") {
+      const [left, top, right, bottom] = bounds(shape);
+      reach = Math.min(reach, Math.min(right - left, bottom - top) / 4);
+    }
+    const distance = handle => Math.hypot(point[0] - handle.point[0], point[1] - handle.point[1]);
+    const nearest = handles(shape).reduce((a, b) => distance(b) < distance(a) ? b : a);
+    return distance(nearest) <= reach ? nearest : null;
+  }
+
   // How far shapes can move together before one of their points would leave the image.
   function limitMove(shapes, dx, dy, width, height) {
     const xs = shapes.flatMap(shape => shape.points.map(point => point[0]));
@@ -37,6 +55,6 @@ var labelSelection = (() => {
     return selected.filter(index => !gone.has(index)).map(index => index - removed.filter(other => other < index).length);
   }
 
-  return {COLORS, colorOf, bounds, inBox, limitMove, afterRemoval};
+  return {COLORS, colorOf, bounds, inBox, handles, handleAt, limitMove, afterRemoval};
 })();
 if (typeof module !== "undefined") module.exports = labelSelection;

@@ -7,8 +7,12 @@ const {test} = require("node:test");
 const settle = () => new Promise(resolve => setTimeout(resolve, 0));  // Counts refresh after a page change.
 const PREP = {full: "importPrepFull", grid: "importTileModeGrid", ends: "importTileModeEnds"};
 
-function setup({workflow = null, task = "detect", workflows = []} = {}) {
-  const elements = {}, storage = new Map(), calls = {api: [], navigation: [], scopes: [], batches: [], toasts: []};
+// Like the browser's localStorage: the saved keys are its own properties.
+const newStorage = () => Object.create({getItem(key) { return Object.hasOwn(this, key) ? this[key] : null; },
+  setItem(key, value) { this[key] = String(value); }, removeItem(key) { delete this[key]; }});
+
+function setup({workflow = null, task = "detect", workflows = [], storage = newStorage()} = {}) {
+  const elements = {}, calls = {api: [], navigation: [], scopes: [], batches: [], toasts: []};
   const element = id => elements[id] ||= {
     id, value: "", textContent: "", disabled: false, checked: false, attributes: {}, dataset: {}, focused: false, children: [],
     classList: {values: new Set(), contains(name) {return this.values.has(name);},
@@ -34,7 +38,7 @@ function setup({workflow = null, task = "detect", workflows = []} = {}) {
     text: {en: {}, ja: {}}, $: element, t: key => key,
     rootProject: "C:\\project", currentWorkflow: workflow, workflows, scopeReady: true, scopeBusy: false,
     project: workflow ? workflow.path : "C:\\project", preferences: {project_parent: "C:\\projects"},
-    localStorage: {getItem: key => storage.get(key) || null, setItem: (key, value) => storage.set(key, value)},
+    localStorage: storage,
     joinPath: (base, name) => base.replace(/[\\/]+$/, "") + (base.startsWith("/") ? "/" : "\\") + name,
     renderWorkflows() {calls.rendered = (calls.rendered || 0) + 1;},
     requireProject() {if (!context.scopeReady) throw Error("needProject");},
@@ -360,13 +364,52 @@ test("keypoint tasks can crop left and right ends; the right range follows the w
   await s.element("importImages").onclick();
   const call = s.calls.api.find(item => item.path === "/projects/import");
   assert.deepEqual(JSON.parse(JSON.stringify(call.data.tiling)), {mode: "ends", left: [0, 512], right: [328, 840]});
-  assert.deepEqual(JSON.parse(s.storage.get("aikensa-end-crop")), {left: [0, 512], right: [328, 840]});
+  assert.deepEqual(JSON.parse(s.storage[`aikensa-import:${POSE.path}`]).ends, {left: [0, 512], right: [328, 840]});
   // Edited ranges are kept when another folder is checked.
   s.element("importEndRightFrom").valueAsNumber = 300; s.element("importEndRightFrom").onchange();
   s.state.sizes["C:\\other"] = {count: 1, width: 1200, height: 300};
   s.element("importSource").value = "C:\\other";
   await s.element("importSource").onchange();
   assert.equal(s.element("importEndRightFrom").valueAsNumber, 300);
+});
+
+test("each task keeps the source and tile settings of its last import, also after a restart", async () => {
+  const sizes = {"C:\\day1": {count: 35, width: 840, height: 300}, "C:\\project\\images": {count: 300, width: 5742, height: 932}};
+  const card = s => [s.element("importFromSource").checked ? "source" : s.element("importSource").value,
+    Object.keys(PREP).find(name => s.element(PREP[name]).checked), ...["TileWidth", "TileOverlap", "Share", "EndRightFrom", "EndRightTo"].map(id => s.element("import" + id).valueAsNumber)];
+  const open = async (s, workflow) => { await s.context.switchScope("C:\\project", workflow); await s.context.navigateTo("images"); await settle(); };
+  const s = setup({workflow: TASK});
+  s.state.sizes = sizes;
+  await open(s, TASK);
+  await s.from("folder"); s.element("importSource").value = "C:\\day1"; await s.element("importSource").onchange();
+  await s.prep("grid");
+  s.element("importTileWidth").valueAsNumber = 640; s.element("importTileWidth").onchange();
+  s.element("importTileOverlap").valueAsNumber = 30; s.element("importShare").valueAsNumber = 10;
+  await s.element("importImages").onclick();
+  // A second look at the same task changes nothing; another task starts with the defaults.
+  await s.context.navigateTo("images"); await settle();
+  assert.deepEqual(card(s).slice(0, 5), ["C:\\day1", "grid", 640, 30, 10]);
+  await open(s, POSE);
+  assert.deepEqual(card(s), ["source", "full", 1024, 20, 100, 5230, 5742]);
+  assert.equal(s.element("importSource").value, "");
+  assert.equal(s.element("imageImportStatus").textContent, "");
+  await s.prep("ends");
+  s.element("importEndRightFrom").valueAsNumber = 5000; s.element("importEndRightFrom").onchange();
+  await s.element("importImages").onclick();
+  const again = setup({workflow: TASK, storage: s.storage});  // The app was closed and started again.
+  again.state.sizes = sizes;
+  await open(again, POSE);
+  assert.deepEqual(card(again), ["source", "ends", 1024, 20, 100, 5000, 5742]);
+  await open(again, TASK);
+  assert.deepEqual(card(again).slice(0, 5), ["C:\\day1", "grid", 640, 30, 100]);
+  // A failed import does not count, and a deleted project leaves nothing behind.
+  again.state.failure = Error("Unreadable image");
+  await again.prep("full"); await assert.rejects(again.element("importImages").onclick(), /Unreadable/);
+  assert.equal(JSON.parse(again.storage[`aikensa-import:${TASK.path}`]).prep, "grid");
+  again.context.window.forgetImport(path => path === TASK.path);
+  assert.deepEqual(Object.keys(again.storage), [`aikensa-import:${POSE.path}`]);
+  await again.context.navigateTo("images");
+  assert.deepEqual(card(again).slice(0, 4), ["source", "full", 1024, 20]);
 });
 
 test("detection tasks can crop left and right ends too", async () => {

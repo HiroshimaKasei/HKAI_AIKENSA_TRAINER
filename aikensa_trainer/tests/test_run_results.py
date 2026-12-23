@@ -188,33 +188,6 @@ class RunResultsTests(unittest.TestCase):
         self.assertEqual(job["status"], "failed")
         self.assertIn("pose", job["error"])
 
-    def test_export_copies_weights_and_related_files_without_overwriting(self):
-        output = self.run_dir / "output"
-        (output / "weights" / "last.pt").write_bytes(b"last")
-        (output / "args.yaml").write_text("task: detect\n")
-        target = self.root / "exports"
-        target.mkdir()
-        first = run_results.export_run(self.project, self.run_dir.name, str(target))
-        folder = Path(first["destination"])
-        self.assertEqual(folder, target / f"{self.run_dir.name}-export")
-        self.assertEqual((folder / "best.pt").read_bytes(), b"weights")
-        self.assertFalse((folder / "last.pt").exists())
-        self.assertTrue((folder / "results.png").is_file() and (folder / "results.csv").is_file())
-        self.assertTrue((folder / "dataset.yaml").is_file() and (folder / "README.txt").is_file())
-        info = json.loads((folder / "model-info.json").read_text(encoding="utf-8"))
-        self.assertEqual((info["task"], info["classes"], info["imgsz"]), ("detect", ["part", "scratch"], 64))
-        self.assertIn("best.pt", first["files"])
-        second = run_results.export_run(self.project, self.run_dir.name, str(target), include_last=True, include_plots=False)
-        folder = Path(second["destination"])
-        self.assertEqual(folder.name, f"{self.run_dir.name}-export-2")
-        self.assertEqual((folder / "last.pt").read_bytes(), b"last")
-        self.assertFalse((folder / "results.png").exists())
-        self.assertEqual((target / f"{self.run_dir.name}-export" / "best.pt").read_bytes(), b"weights")
-        for destination, message in ((str(self.root / "missing"), "existing folder"), ("", "Choose a folder"),
-                                     (str(self.run_dir), "outside the project")):
-            with self.subTest(destination=destination), self.assertRaisesRegex(ValueError, message):
-                run_results.export_run(self.project, self.run_dir.name, destination)
-
     def test_classification_predictions_and_pose_ground_truth(self):
         result = types.SimpleNamespace(probs=types.SimpleNamespace(top5=[2, 0], top5conf=Values([0.8, 0.15])))
         self.assertEqual(inference_worker.predictions(result, "classify"),

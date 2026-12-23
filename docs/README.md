@@ -99,8 +99,9 @@ processes that prepare images while the GPU trains. The number is used by every
 training started on this PC from then on. More is not always faster: on the RTX
 5060 PC with 1680 × 932 images, an epoch took 12.7 s with 0 workers, 7.0 s with
 2, 7.4 s with 4 and 8.7 s with 8 (batch 2), while memory use rose from 2.9 to
-10.9 GB. Checking the validation images uses up to twice the number. If a training stops with a memory or paging file error, lower the
-number; 0 uses no extra processes.
+10.9 GB. Checking the validation images uses up to twice the number. If a
+training stops with a memory or paging file error, lower the number; 0 uses no
+extra processes.
 
 ### Source images and tiling
 
@@ -115,9 +116,10 @@ Each task's **Images** page has one **Add images** card with these choices:
 - **Share of images (%):** how many of the folder's images to add. 10% of 300
   images adds 30, picked at random; the page shows the number. Adding again
   continues with images that are not in the task yet, so another 10% adds 30
-  different ones and 100% adds the rest. Tiles and end crops of the same image
-  count separately. Another picture with the name of an existing one is still
-  refused.
+  different ones and 100% adds the rest. A picture that is already in the task
+  is skipped, even if it has another name or comes from another folder. Another
+  picture with the name of an existing one is refused. Tiles and end crops count
+  separately from full images, so do not add both of the same photos to one task.
 - **Prepare as:**
   - **Full images** copies each image as it is.
   - **Grid tiles** cuts each image into overlapping tiles of the width,
@@ -135,7 +137,10 @@ Each task's **Images** page has one **Add images** card with these choices:
     give one crop of each. A name containing both words, or a range wider than
     an image it applies to, stops the import and nothing is imported. The
     ranges start at 0–512 and the last 512 px of the widest image until you
-    edit them, and the last ranges used are remembered.
+    edit them.
+
+Each task remembers its own folder, tile size and end ranges. The share starts at
+100% again when you open another task.
 
 While images are added, a progress bar shows how many have been processed:
 first **Cutting images** (source images, for tiles and end crops), then **Saving
@@ -189,7 +194,7 @@ Label on one machine and train on another, Windows or Ubuntu:
 
 1. Open the task and choose **Images → Export dataset…**, then a folder, for
    example on a USB stick or a shared drive. This writes one file,
-   `<task>_<date>.aikensa.zip`, with the task's images, annotations, class
+   `<project>_<task>_<date>.aikensa.zip`, with the task's images, annotations, class
    assignments, and the record of which tiles belong to the same original.
 2. On the other machine, open or create a project and choose **Import
    dataset…** beside **New task**, then the file. It becomes a new task with the
@@ -198,7 +203,7 @@ Label on one machine and train on another, Windows or Ubuntu:
 3. Open the task and train as usual.
 
 Training runs, weights and the project's source images are not included. To
-bring a trained model back, use the export in **Results**. The two copies are
+bring a trained model back, use **Export model** in **Results**. The two copies are
 independent: labels changed afterwards are not synchronized. Import checks the
 whole file first; a damaged or unknown file adds nothing.
 
@@ -225,9 +230,9 @@ as a troubleshooting step for an ordinary startup or training error.
 
 Inside a task, follow the steps **Images → Annotate (Check classes for
 classification) → Train → Results**. The header and step bar stay visible on
-every page, including the annotation editor. Switching task clears stale
-dataset, checkpoint and review selections, and asks before discarding unsaved
-labels.
+every page, including the annotation editor. Choosing another task in the header
+stays on the current step, and each page opens again at the position where you
+left it. Labels are saved first, or the app asks before discarding them.
 
 1. **Project page:** open a project from **Projects**, then open or create a task.
 2. **Images:** add images from the project's source images or another folder,
@@ -272,14 +277,53 @@ labels.
 5. **Results:** monitor runs, logs, validation metrics and checkpoints for the
    active workspace. Each run shows a status badge; active runs show an epoch
    progress bar, failed runs show the error inline, and metrics use readable
-   names (Precision, Recall, mAP50, mAP50-95, Top-1 accuracy). **Use weights**
-   sets a run's best.pt as the starting point for training, crop generation and
-   label suggestions. Compare runs using the same dataset and split; see
+   names (Precision, Recall, mAP50, mAP50-95, Top-1 accuracy). **Export
+   model** saves a run's model in your download folder. Compare runs using the same dataset and split; see
    **Compare runs with sub-projects** below.
-   When a run finishes, a notice appears (also while you stay on Train) and
-   Results opens its details. If a training, crop or prediction worker stops
+   When a run finishes, a notice appears with a button to its results; the page
+   you are on does not change. If a training, crop or prediction worker stops
    unexpectedly (for example its console window is closed), the run or job is
    marked failed and points to its worker.log instead of staying "running".
+
+### What the Train page remembers and checks
+
+- **Settings belong to each task.** They stay while you switch between tasks.
+  After a restart, a task goes on with the settings of its newest training. Only
+  the box margin and the augmentation are remembered for the whole PC.
+- **Class ids** follow the order under **Classes**. An order you typed is kept and
+  new labels are added at the end; **Find classes** goes back to alphabetical
+  order. The start question lists the ids.
+- **"Same class?"** means that two labels look like two spellings of one class,
+  for example `CLIP WHITE` and `CLIPWHITE`. Correct the labels if they are. The
+  training is not blocked.
+- **Keypoints per instance** is read from the labels. If objects have different
+  numbers of points, the page says so; correct those labels first.
+- **Two trainings at once:** the app names the one that is running and asks before
+  it starts another. They share the GPU memory. **Close** also names a training
+  that would be lost.
+- **Interrupted trainings:** if the PC or the app stopped during a training, the
+  run is shown as failed after the next start. This can take up to 5 minutes. The
+  weights of its last finished epoch can still be used.
+- **Not enough memory:** the message says whether the GPU memory or the PC's
+  memory ran out and which setting to lower. Ultralytics may reduce the batch size
+  itself during the first epoch; **Training now** then shows the size really used.
+
+### How images are divided into training and validation
+
+Each original photo, with all its tiles and crops, goes to one side. The side
+follows from the photo's file name, so photos mostly keep their side when you add
+more and trainings stay comparable. A few can still move, because the number of
+validation images is exact. Renaming a photo can change its side. Photos with the
+same name in different folders (`part_01/left.png`, `part_02/left.png`) are told
+apart by their folder.
+
+A class that is on at least two photos is put on both sides where possible, so
+there can be slightly more validation images than you chose. Classes without a
+validation image are listed with the run: its scores say nothing about them.
+
+**Trainings from before 2026-12-23** used another division. The first retraining of
+an older model can therefore be checked on photos that the old model has already
+seen, which makes its score look better than it is.
 
 ### Data augmentation for robustness
 
@@ -298,6 +342,10 @@ images are never augmented, and source images and labels are never changed.
   mosaic off for the last 10 epochs, so very short runs use no mosaic. For
   classification, the existing automatic policy, flip, erasing, crop and color
   settings appear here instead.
+  For keypoints that all run the same way, such as the two ends of a line, the app
+  keeps the order right in flipped images. Ultralytics allows one order per
+  training, so **horizontal and vertical flip cannot be combined** for them; the
+  training then stops with a message. Set the vertical flip to 0%.
 - **Robustness effects (Albumentations):** blur, motion blur, defocus,
   Gaussian noise, ISO noise, JPEG compression, low resolution,
   brightness/contrast, gamma, local contrast (CLAHE), shadows, sharpen and
@@ -312,7 +360,7 @@ images are never augmented, and source images and labels are never changed.
 The effects need the albumentations package, which the launcher installs. If
 it is missing, a run with effects fails with a message instead of training
 without them. Results → **View results** shows each run's augmentation level
-and effects, and **Export…** records them in model-info.json.
+and effects, and **All files…** records them in model-info.json.
 
 ### Compare runs with sub-projects
 
@@ -328,7 +376,7 @@ and labels; only the runs are grouped.
   hover over a run to see its full ID. **All runs** shows everything.
 - **Compare runs:** tick runs to overlay their curves, and choose the metric.
   Up to 12 runs are drawn; the five newest with results are ticked at first.
-- **Move to…** puts a finished run into another sub-project. This can change
+- **⋯ → Move to sub-project** puts a finished run into another one. This can change
   run numbers, because each sub-project counts its own runs.
 
 Runs from before this feature appear under **Default**. Sub-projects cannot be
@@ -339,19 +387,41 @@ renamed or deleted in the app.
 - **Stop** (in Results, on a run that is training) ends it immediately after
   you confirm. The run is marked **Stopped** and cannot be resumed. Weights
   from the last finished epoch, if any, can still be used, exported and tried.
-- **Delete** (on a run that is not training) permanently removes the run's
+- **⋯ → Delete…** (on a run that is not training) permanently removes the run's
   folder after you confirm: weights, metrics, logs, its prepared dataset copy
   and predictions. The task's images and labels are kept. For an imported run,
   the original run folder is also kept. Export weights first if you need them.
 
+### Export a trained model
+
+Press **Export model** on a run in **Results** (also on the run's own page, and
+on the Train page when a training has finished). It copies `last.pt`, the model
+after the last epoch, into your download folder. There is nothing to fill in.
+
+- **Name:** project, task and sub-project, for example
+  `828XXW0X0P_Clips_Box margin 8%.pt`. The sub-project "Default" is left out. If
+  the sub-project has several runs, the start time of the run is added, so the
+  files cannot be mixed up: `828XXW0X0P_Clips_2026-12-22_18-56.pt`. Characters
+  that file names cannot contain become `-`.
+- **Folder:** the download folder your system is set to. On Ubuntu that is the
+  one of your desktop, for example `~/ダウンロード` with a Japanese desktop.
+- **Show in folder** in the notice opens the folder with the file selected.
+- Existing files are never overwritten: another model with the same name gets
+  ` (1)`. The same model is not copied twice.
+- A run without a usable `last.pt` (some imported runs, or a training stopped
+  while it was being saved) gives `best.pt`; the notice says so. Exporting is not
+  possible while the training is running.
+
+**All files…** on the run's page asks for a folder and saves last.pt, best.pt,
+args.yaml, the dataset YAML, results.csv, the plots, model-info.json (classes,
+settings, final metrics) and a README there, in a new folder with the same name.
+
 ### Review a run and try the trained model
 
-In **Results**, select **View results** on a run. The button is also shown
-while a run is still training: the details then update in place every 30
-seconds while Results is visible (a **Live** line shows the epoch and the last
-update time, with **Refresh now**). Your chart, plot, export and Try-the-model
-choices stay as they are. When the run finishes, the details update once more
-and live updates stop.
+In **Results**, select **View results** on a run. It opens in place of the list;
+**All runs** goes back. While a run is still training, its details update in
+place every 30 seconds (a **Live** line shows the epoch and the last update time,
+with **Refresh now**), and nothing else on the page moves.
 
 - **Metrics:** final-epoch validation metrics as cards (Precision, Recall,
   mAP50, mAP50-95; Pose mAP for pose; Top-1/Top-5 accuracy for
@@ -361,7 +431,8 @@ and live updates stop.
   hover to read per-epoch values.
 - **Training plots:** the Ultralytics images saved with the run (results,
   confusion matrix, PR/F1 curves, validation predictions).
-- **Try the model:** run best.pt on the run's **Validation**, **Test** or
+- **Try the model:** run the model you export (last.pt; best.pt while the run is
+  training) on the run's **Validation**, **Test** or
   **Training** images, or on **Other images…** (an image or a folder). Choose
   GPU 0 or CPU explicitly (no automatic fallback) and a maximum image count
   (default 200, up to 2000). Inference runs in a background worker and results
@@ -382,11 +453,14 @@ and live updates stop.
   are sent at up to 3200 px so zoomed details stay sharp. Earlier inference results stay available under
   **Previous results**. Source images and labels are never modified; results
   are stored under the run's `inference` folder.
-- **Export…:** copies best.pt (and optionally last.pt), args.yaml, the
-  dataset YAML, results.csv and plots, plus model-info.json (classes, settings,
-  final metrics) and a README, into a new `<run>-export` folder in the folder
-  you choose. Existing files are never overwritten. **Use weights** here does
-  the same as in the runs table.
+  **Found per class** shows how many labeled objects or images of each class were
+  found, the weakest first. For keypoints, the largest distance from the label is
+  shown in pixels, and two ends found in swapped places are pointed out.
+- **Retrain this model** (also in the **⋯** menu) opens the Train page with this
+  model as the starting point, so its classes keep their names and ids. **⋯ → Use
+  for label suggestions** selects it in Assist and for detector crops, and **⋯ →
+  Show log** shows the training log.
+- **Training plots** belong to best.pt; click one to enlarge it.
 
 ### Tile images before annotation
 
@@ -487,6 +561,10 @@ Project/
     classification/datasets/   prepared classification datasets
 ```
 
+To rename a task, close the app and rename its folder under `workflows`. The older
+runs keep their weights and metrics, but **Try the model** no longer offers their
+validation images. A copied task folder appears as a task of its own.
+
 Switch languages with one click on **日本語** / **EN**, and switch light/dark
 mode with one click on the sun/moon button beside them. The change applies at
 once on every page, including the labeling editor and Results, and is saved in
@@ -504,7 +582,7 @@ Read [DECISIONS.md](DECISIONS.md) for limitations before use.
 Run the backend tests in the application environment:
 `.aikensa-venv-cpython\Scripts\python.exe -m unittest discover -s aikensa_trainer\tests -v`.
 With Node.js installed, run the dependency-free navigation tests:
-`node --test aikensa_trainer/tests/test_workflow.js aikensa_trainer/tests/test_training_plan.js aikensa_trainer/tests/test_training_form.js aikensa_trainer/tests/test_label_autosave.js aikensa_trainer/tests/test_run_results.js aikensa_trainer/tests/test_augmentation_form.js`.
+`node --test aikensa_trainer/tests/test_*.js`.
 
 ## Labeling workflow
 
@@ -512,13 +590,16 @@ With Node.js installed, run the dependency-free navigation tests:
    sidecar in the current folder, or the first image if all have sidecars.
    Use the thumbnail explorer to choose another image; **Images** toggles that
    explorer, and **Folder options** contains Browse, Parent and Refresh.
-   Enter a label and draw rectangles for detection,
-   or points and lines for pose. Existing compatible LabelMe JSON files open
+   Draw rectangles for detection, or points and lines for pose. **Label** starts
+   with the last label used in this task. If it is empty, the app asks for the
+   name after the first shape; for polygons and the model tools, enter it first.
+   Images that cannot be opened are skipped, and the message names them. Existing compatible LabelMe JSON files open
    automatically; the dot beside a filename indicates a sidecar exists, not
    that it has been reviewed. In a named workflow, browse only within its
    imported images folder; the project-level workspace can also browse external folders.
-2. Select an annotation in the list or on the canvas to drag it or its
-   vertices. **Right-click** an annotation on the image, with any tool, to
+2. Select an annotation in the list or on the canvas to drag it, one of its
+   vertices, or any corner of a rectangle. With a drawing tool, a click without
+   dragging selects the annotation there. **Right-click** an annotation on the image, with any tool, to
    change its label: click the label or press its number. With several
    selected, the menu changes all of them. Model suggestions that are not
    accepted yet can be changed the same way, or with the menu on their row in
@@ -548,7 +629,9 @@ With Node.js installed, run the dependency-free navigation tests:
    missed in validation, and two different labels teach the model that the
    object is both.
    Use Fit, the mouse wheel or zoom controls, and the Pan tool or middle-mouse
-   dragging to move around the image. For polygons or polylines, click each vertex and
+   dragging to move around the image. Zoom and position stay for the next image
+   of the same size, so check the rest of a long image as well; **Fit** (F) shows
+   all of it. For polygons or polylines, click each vertex and
    press Enter (or double-click) to finish. Escape cancels a draft;
    Ctrl+Z/Ctrl+Y undo/redo and Delete removes the selected annotation when
    focus is outside a text field.
@@ -556,16 +639,20 @@ With Node.js installed, run the dependency-free navigation tests:
    the image itself is not modified. Saving an empty annotation asks for
    confirmation. Save before moving to another image or folder; leaving with
    unsaved changes asks for confirmation. If the JSON changed externally,
-   saving is refused: reopen the image to reload it before saving again.
+   saving is refused: click the open image in the list to reload it before saving
+   again. Images added or removed outside the app appear after **Folder options →
+   Refresh**.
    **Save & next** saves and opens the next image in the current folder only
    after saving succeeds. A failed save, cancelled empty-label confirmation,
    unfinished shape, or unreviewed model suggestion prevents advancement.
    The last image is saved without wrapping to the beginning.
    **Auto-save** (next to Save labels, on by default) saves about 1.5 seconds
    after each change and before you open another image, folder or workflow
-   step. It never saves an image with no annotations (deleting every shape is
-   left unsaved, and confirming a negative image still needs **Save labels**),
-   pending model suggestions, or an unfinished shape. A failed auto-save is
+   step. You can go on editing meanwhile. It never saves pending model suggestions
+   or an unfinished shape. If you remove everything you have just drawn on an
+   unlabeled image, its new label file is removed too. If you remove everything
+   from an image that was labeled before, nothing is saved until you decide: the
+   app asks whether to keep it as an image without objects. A failed auto-save is
    shown in the status line and retried only after the next change. Turning
    the checkbox off restores manual saving; the choice is remembered.
 4. Choose **Continue to training** or the **Train** step.
@@ -590,7 +677,9 @@ workspace, and the selected drawing tool and model settings are retained between
 images. After prediction, Model setup collapses so suggestions are visible.
 
 - **Ctrl+S**: save; **Ctrl+Enter**: save and next (also work from a text field).
-- **A / D**: previous / next, retaining the unsaved-change confirmation.
+- **A / D**: previous / next. These and **Save & next** stay within the explorer's
+  filter, for example **Model labels to check**.
+- **Enter**: accept the checked suggestions, when no shape is being drawn.
 - **V / B / P / L**: select / rectangle / point / line, where supported by the task.
 - **E**: draw a visual example; **R**: refine a box with SAM; **F**: fit the
   image; **G**: generate suggestions.
@@ -604,8 +693,8 @@ suggestions are automatically accepted or saved just by moving between images.
 
 Open an image and a project. Select **Assist → Model setup**, then choose a
 trusted local YOLO detection or pose checkpoint, select the matching method,
-device and confidence, and select **Suggest labels**. The Results screen's **Use weights**
-button also fills the checkpoint field. Suggestions are shown as dashed shapes
+device and confidence, and select **Suggest labels**. In Results, **⋯ → Use
+for label suggestions** on a run also fills the checkpoint field. Suggestions are shown as dashed shapes
 and in a list; uncheck unwanted suggestions, accept the rest or discard all,
 then edit accepted shapes and **Save labels**. No
 annotation file is changed until you save. **Suggest labels** runs on the
@@ -722,7 +811,8 @@ can cause errors. Images without JSON are not included. At least two labeled
 source images are needed, or three if test is nonzero. Each requested split
 must contain a positive annotation. Splits are rounded to whole source
 images with at least one per nonzero split, so small datasets may not match
-percentages exactly. The optional test split is held out, not automatically
+percentages exactly; see [How images are divided](#how-images-are-divided-into-training-and-validation).
+The optional test split is held out, not automatically
 evaluated. Each split is assigned before slicing. Class names cannot contain
 commas. Existing datasets and manual export remain available separately.
 
@@ -732,7 +822,14 @@ or lines/polylines with the specified number of points. Give points on the
 same multi-keypoint instance the same group ID and class; grouped points are
 ordered by x, then y. For two independent skeleton lines, draw two separate
 lines and set the keypoint count to 2; the exporter does not enforce exactly
-two lines per image.
+two lines per image. Draw all lines in the same direction, for example always from
+the left end to the right end: the first point is keypoint 1. If some labels go the
+other way, the app says so.
+
+**Keypoint models trained before 2026-12-23** with horizontal flip learned the two
+ends partly exchanged. Train them again if it matters which end is which. This also
+applies to keypoint datasets prepared before that date under **Advanced: dataset
+tools**: create them again before training on them.
 
 Pose boxes are not drawn; rectangles are ignored for pose. Each object's box is
 the tightest box around its keypoints, widened on each side by the **Keypoint

@@ -1,6 +1,6 @@
 """Local project management and image import."""
 
-import filecmp
+import hashlib
 import json
 import os
 import random
@@ -14,7 +14,7 @@ from pathlib import Path
 from PIL import Image, ImageOps
 
 from aikensa_trainer import import_progress, processes
-from aikensa_trainer.dataset import IMAGE_SUFFIXES, original_image, tile_starts
+from aikensa_trainer.dataset import IMAGE_SUFFIXES, orientation, original_image, tile_starts
 from aikensa_trainer.training import project_root
 
 IMPORT_LOCK = threading.Lock()
@@ -30,7 +30,8 @@ def list_projects(parent):
         raise ValueError("Choose an existing parent folder")
     return [project_entry(folder)
             for folder in sorted(root.iterdir(), key=lambda p: p.name.casefold())
-            if folder.is_dir() and (folder / ".aikensa").is_dir()]
+            # os.path.isdir: a folder the user may not open (lost+found on a data disk) is no error, just no project.
+            if folder.is_dir() and os.path.isdir(folder / ".aikensa")]
 
 
 def _deletable_project(path):
@@ -93,7 +94,7 @@ def delete_project(value):
     return {"deleted": str(path)}
 
 
-def create_project(parent, name):
+def create_project(parent, name, kind="project"):
     if not isinstance(parent, str) or not parent.strip():
         raise ValueError("Choose an existing parent folder")
     parent = Path(parent).expanduser().resolve()
@@ -103,15 +104,15 @@ def create_project(parent, name):
             name != name.strip() or name.endswith(".") or
             any(c in '<>:"/\\|?*' or ord(c) < 32 for c in name) or
             name.split(".")[0].upper() in RESERVED_NAMES):
-        raise ValueError("Enter a valid folder name for the project (Windows naming rules apply on every system)")
+        raise ValueError(f"Enter a valid folder name for the {kind} (Windows naming rules apply on every system)")
     root = parent / name
     # Linux would allow names that differ only in case, but neither the page nor Windows can tell them apart.
     if any(item.name.casefold() == name.casefold() for item in parent.iterdir()):
-        raise ValueError("A project folder with this name already exists")
+        raise ValueError(f"A {kind} with this name already exists")
     try:
         root.mkdir()
     except FileExistsError as exc:
-        raise ValueError("A project folder with this name already exists") from exc
+        raise ValueError(f"A {kind} with this name already exists") from exc
     (root / "images").mkdir()
     (root / ".aikensa").mkdir()
     with (root / ".aikensa" / "project.json").open("x", encoding="utf-8") as stream:
@@ -122,7 +123,7 @@ def create_project(parent, name):
 def list_workflows(project):
     root = project_root(project)
     if (root / ".aikensa" / "workflow.json").exists():
-        raise ValueError("Select the parent project, not a workflow folder")
+        raise ValueError("Select the parent project, not a task folder")
     directory = root / "workflows"
     if directory.is_symlink():
         raise ValueError("The workflows folder cannot be a symbolic link")
@@ -136,9 +137,9 @@ def list_workflows(project):
         if folder.is_symlink() or not folder.is_dir() or not marker.is_file():
             continue
         data = json.loads(marker.read_text(encoding="utf-8"))
-        if (not isinstance(data, dict) or data.get("name") != folder.name or
-                data.get("task") not in {"detect", "pose", "classify"}):
-            raise ValueError(f"Invalid workflow metadata: {marker}")
+        # The folder name counts: people rename and copy task folders in the file manager.
+        if not isinstance(data, dict) or data.get("task") not in {"detect", "pose", "classify"}:
+            raise ValueError(f"Invalid task metadata: {marker}")
         result.append({"name": folder.name, "task": data["task"], "path": str(folder.resolve())})
     return result
 
@@ -157,7 +158,7 @@ def create_workflow(project, name, task, source=None):
             created = _create_workflow(Path(staging), name, task)
             destination = directory / created["name"]
             if destination.exists() or destination.is_symlink():
-                raise ValueError("A workspace with this name already exists")
+                raise ValueError("A task with this name already exists")
             if task == "classify":
                 from aikensa_trainer import classification
                 imported = classification.import_images(created["path"], source)
@@ -165,7 +166,7 @@ def create_workflow(project, name, task, source=None):
                 imported = import_images(created["path"], source)
             with IMPORT_LOCK:
                 if destination.exists() or destination.is_symlink():
-                    raise ValueError("A workspace with this name already exists")
+                    raise ValueError("A task with this name already exists")
                 Path(created["path"]).rename(destination)
         return {"name": name, "task": task, "path": str(destination),
                 "images": str(destination / "images"), "image_count": imported["count"]}
@@ -174,7 +175,7 @@ def create_workflow(project, name, task, source=None):
 
 
 def _create_workflow(directory, name, task):
-    created = create_project(str(directory), name)
+    created = create_project(str(directory), name, "task")
     workflow = Path(created["project"])
     with (workflow / ".aikensa" / "workflow.json").open("x", encoding="utf-8") as stream:
         json.dump({"name": name, "task": task, "version": 1}, stream, ensure_ascii=False, indent=2)
@@ -213,7 +214,7 @@ def _largest_image_size(inputs):
             with Image.open(path) as image:
                 size = image.size
                 # EXIF orientations 5-8 rotate by 90 degrees, as exif_transpose does when tiling.
-                if image.getexif().get(0x0112) in {5, 6, 7, 8}:
+                if orientation(image) in {5, 6, 7, 8}:
                     size = size[::-1]
         except (OSError, ValueError, Image.DecompressionBombError):
             continue  # Tiling reports unreadable images itself.
@@ -299,7 +300,7 @@ def _create_cropped_workflow(project, source, name, task, crops, fit, settings, 
     """Write the crops of every source image into a new workspace and record their originals."""
     root = project_root(project)
     if task not in {"detect", "pose"}:
-        raise ValueError("Choose detection or pose for the tiled workspace")
+        raise ValueError("Choose detection or pose for the task with tiles")
     source, source_folder, inputs = _tile_inputs(source)
     if not inputs:
         raise ValueError("No supported images found in the selected folder")
@@ -316,7 +317,7 @@ def _create_cropped_workflow(project, source, name, task, crops, fit, settings, 
         staged = _create_workflow(Path(staging), name, task)
         destination = directory / staged["name"]
         if destination.exists() or destination.is_symlink():
-            raise ValueError("A workspace with this name already exists")
+            raise ValueError("A task with this name already exists")
         tiles, manifests = {}, {}
         for done, path in enumerate(chosen):
             import_progress.report("cutting", done, len(chosen))
@@ -336,7 +337,7 @@ def _create_cropped_workflow(project, source, name, task, crops, fit, settings, 
         manifest.write_text(json.dumps(metadata, ensure_ascii=False, indent=2), encoding="utf-8")
         with IMPORT_LOCK:
             if destination.exists() or destination.is_symlink():
-                raise ValueError("A workspace with this name already exists")
+                raise ValueError("A task with this name already exists")
             Path(staged["path"]).rename(destination)
     return {"name": name, "task": task, "path": str(destination), "images": str(destination / "images"),
             "source_count": len(chosen), "tile_count": len(tiles), "width": None, "height": None}
@@ -381,6 +382,28 @@ def is_added_original(originals):
     return lambda path: str(path.resolve()) in originals and original_image(path, manifests) == path.resolve()
 
 
+def file_digest(path):
+    result = hashlib.sha256()
+    with path.open("rb") as stream:
+        while block := stream.read(1 << 20):
+            result.update(block)
+    return result.hexdigest()
+
+
+def same_picture(files):
+    """Test whether a picture is one of these files, whatever its name; only files of equal size are read."""
+    sizes, digests = {}, {}
+    for file in files:
+        sizes.setdefault(file.stat().st_size, []).append(file)
+
+    def known(path):
+        size = path.stat().st_size
+        if size in sizes and size not in digests:
+            digests[size] = {file_digest(file) for file in sizes[size]}
+        return size in sizes and file_digest(path) in digests[size]
+    return known
+
+
 @contextmanager
 def tiled_import_source(source, tiling, choose=None):
     """Prepare tiles or end crops off-workspace; callers publish only a completed import."""
@@ -398,7 +421,7 @@ def tiled_import_source(source, tiling, choose=None):
             yield create_tiled_workflow(staging, source, "tiles", "detect", **tiling, choose=choose)
 
 
-def import_images(project, source, tiling=None, percent=100):
+def import_images(project, source, tiling=None, percent=100, *, _tiles=False):
     """Copy a folder's images, or a share of them, into the project; images it already has are left out."""
     if tiling is not None:
         root = project_root(project)
@@ -409,7 +432,7 @@ def import_images(project, source, tiling=None, percent=100):
                 raise ValueError("Source and project images folder must not overlap")
         added = is_added_original(_cut_originals(root, tiling_kind(tiling)))
         with tiled_import_source(source, tiling, lambda inputs: choose_images(inputs, percent, added)) as tiled:
-            result = import_images(project, tiled["images"])
+            result = import_images(project, tiled["images"], _tiles=True)
             result.update(source_count=tiled["source_count"], tile_count=tiled["tile_count"],
                           tile_width=tiled["width"], tile_height=tiled["height"])
             return result
@@ -433,7 +456,9 @@ def import_images(project, source, tiling=None, percent=100):
         inputs = []
         targets = set()
         stems = set()
-        for folder, _, files in os.walk(source, onerror=raise_walk_error):
+        for folder, subfolders, files in os.walk(source, onerror=raise_walk_error):
+            # Run plots, dataset copies and crops of a project are not its images.
+            subfolders[:] = [name for name in subfolders if not name.startswith(".aikensa")]
             for name in sorted(files, key=str.casefold):
                 path = Path(folder) / name
                 if path.suffix.lower() not in IMAGE_SUFFIXES:
@@ -451,8 +476,11 @@ def import_images(project, source, tiling=None, percent=100):
                 inputs.append((path, target))
         if not inputs:
             raise ValueError("No supported images found in the selected folder")
-        # Only the very same picture counts as added; another picture with its name is refused below.
-        inputs = choose_images(inputs, percent, lambda item: item[1].is_file() and filecmp.cmp(*item, shallow=False))
+        # Only the very same picture counts as added, also from another folder; another picture with its name is
+        # refused below. New tiles all stay: their originals were compared, and empty background looks the same.
+        added = same_picture([] if _tiles else [Path(folder) / name for folder, _, files in os.walk(destination)
+                                                for name in files if Path(name).suffix.lower() in IMAGE_SUFFIXES])
+        inputs = choose_images(inputs, percent, lambda item: added(item[0]))
         present = {}
         for path, target in inputs:
             folder = target.parent

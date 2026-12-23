@@ -5,7 +5,7 @@
 .label-panel h2{margin-bottom:8px}.label-panel .row{align-items:center}
 .label-list{flex:1;min-height:0;overflow:auto;margin-top:8px;overscroll-behavior:contain}
 .label-list button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:transparent;color:var(--text);border:0;border-radius:4px;padding:6px;overflow-wrap:anywhere;cursor:pointer}
-.label-list button span{min-width:0}.label-thumb,.label-thumb-error{width:56px;height:42px;flex:none;object-fit:contain;background:#17191b;border:1px solid var(--border);border-radius:3px}.label-thumb-error{display:grid;place-items:center;color:#e8bc66}
+.label-list button span{min-width:0;word-break:break-all}.label-thumb,.label-thumb-error{width:56px;height:42px;flex:none;object-fit:contain;background:#17191b;border:1px solid var(--border);border-radius:3px}.label-thumb-error{display:grid;place-items:center;color:#e8bc66}
 .label-list button:hover,.label-list button.selected{background:#3a4650}
 body.light .label-list button:hover,body.light .label-list button.selected{background:#e5eef4}
 .label-actions{display:flex;gap:5px;flex-wrap:wrap;margin-bottom:8px}
@@ -24,7 +24,7 @@ body.light .label-list button:hover,body.light .label-list button.selected{backg
 .label-shape-row.selected{background:#3a4650}
 .label-shape-list[inert]{opacity:.6}
 .label-shape-select,.label-shape-delete{border:0;border-radius:4px;background:transparent;cursor:pointer}
-.label-shape-select{flex:none;min-width:0;color:var(--text);text-align:left;padding:8px 4px 8px 8px;white-space:nowrap}
+.label-shape-select{flex:none;min-width:34px;color:var(--text);text-align:left;padding:8px 4px 8px 8px;white-space:nowrap}
 .label-shape-class{flex:1;min-width:0;height:30px;padding:3px 6px;font-weight:600}
 .label-shape-delete{display:grid;place-items:center;width:34px;height:34px;flex:none;color:#efa59d}
 .label-shape-delete:hover{background:#603b38;color:#fff}
@@ -84,6 +84,8 @@ body.annotating>.layout{height:calc(100% - 52px);min-height:0;grid-template-colu
 body.annotating>.layout>aside,body.annotating .workflow-steps,body.annotating #workflowHint{display:none}
 body.annotating main{height:100%;padding:10px;overflow:hidden;min-height:0}
 body.annotating #labeling{height:100%;min-height:0;display:flex;flex-direction:column}
+/* In the middle, because Accept and Discard suggestions are in the corner where messages normally appear. */
+body.annotating #toast{right:auto;left:50%;transform:translateX(-50%)}
 body.annotating .label-top{flex-wrap:nowrap;overflow:auto;flex:none;margin-bottom:8px;overscroll-behavior:contain}
 body.annotating .label-top h1{font-size:18px;white-space:nowrap}
 body.annotating .label-top .btn{padding:7px 9px;flex:none}
@@ -104,7 +106,7 @@ body.annotating .label-panel .row>div{flex:1;min-width:0}
 #autoAllStatus{white-space:pre-line}
 .label-filter-row{display:flex;gap:6px}
 .label-filter-row input{flex:1;min-width:0}
-.label-filter-row select{width:auto;max-width:48%}
+.label-filter-row select{width:auto;max-width:62%}
 .label-shape-row.overlap .label-shape-select{color:var(--warn,#e0b050);font-weight:600}
 
 .label-shape-row{box-shadow:inset 4px 0 0 var(--label-color,transparent);padding-left:5px;margin-bottom:2px}

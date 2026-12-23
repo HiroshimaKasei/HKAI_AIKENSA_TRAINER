@@ -14,6 +14,7 @@ import json
 import logging
 import os
 import shutil
+import signal
 import subprocess
 import sys
 import threading
@@ -356,8 +357,12 @@ class App:
 
 def use_native_dialogs(window):
     """Show the page's questions as Windows message boxes instead of "127.0.0.1 says"."""
-    from System import Action  # provided by pythonnet, after pywebview has loaded it
+    import clr  # provided by pythonnet, after pywebview has loaded it
+    from System import Action
     import System.Windows.Forms as forms
+
+    clr.AddReference("Microsoft.VisualBasic")
+    from Microsoft.VisualBasic import Interaction
 
     form = window.native
 
@@ -367,6 +372,13 @@ def use_native_dialogs(window):
         def show():
             try:
                 kind = str(args.Kind)
+                if kind == "Prompt":  # a question that needs typed text, such as "New label…"
+                    form.Activate()  # the text box belongs to the active window; otherwise it could open behind this one
+                    typed = Interaction.InputBox(args.Message or "", TITLE, args.DefaultText or "", -1, -1)
+                    if typed:
+                        args.ResultText = typed
+                        args.Accept()
+                    return
                 question = kind in ("Confirm", "Beforeunload")
                 answer = forms.MessageBox.Show(
                     form, args.Message or TITLE, TITLE,
@@ -394,6 +406,11 @@ def webkit_available():
     try:
         import gi
 
+        gi.require_version("GLib", "2.0")
+        from gi.repository import GLib
+
+        # The name of the menu entry's file: it lets the desktop show the app's own icon for the window.
+        GLib.set_prgname("aikensa-trainer")
         gi.require_version("Gtk", "3.0")
         gi.require_version("WebKit2", "4.1")
     except (ImportError, ValueError):
@@ -413,6 +430,9 @@ def linux_icon(folder):
 
 def main(argv=None):
     arguments = sys.argv[1:] if argv is None else argv
+    if not WINDOWS and threading.current_thread() is threading.main_thread():
+        # Closing the terminal the app was started from must not end it and a running training without a question.
+        signal.signal(signal.SIGHUP, signal.SIG_IGN)
     folder = data_folder()
     (folder / "logs").mkdir(parents=True, exist_ok=True)
     window_file = folder / "window.json"

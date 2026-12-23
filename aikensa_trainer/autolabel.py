@@ -11,6 +11,7 @@ from pathlib import Path
 from PIL import Image
 
 from aikensa_trainer import autolabel_models, label_crops, processes
+from aikensa_trainer.dataset import orientation
 from aikensa_trainer.labeling import _image_path, browse_folder, folder_images
 from aikensa_trainer.training import gpu_status, project_root
 from aikensa_trainer.worker import write_job
@@ -55,7 +56,7 @@ def start(data):
         raise ValueError("Invalid annotation assistance mode")
     job = _inference_options(data)
     with Image.open(image) as source:
-        if source.getexif().get(274, 1) != 1:
+        if orientation(source) != 1:
             raise ValueError("Normalize the image EXIF orientation before labeling")
         width, height = source.size
     point = data.get("point")

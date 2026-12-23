@@ -12,7 +12,7 @@ from pathlib import Path
 
 from PIL import Image
 
-from aikensa_trainer.dataset import IMAGE_SUFFIXES, box_iou, overlapping_pairs
+from aikensa_trainer.dataset import IMAGE_SUFFIXES, box_iou, orientation, overlapping_pairs
 
 SAVE_LOCK = threading.Lock()
 # Set in a sidecar when a model run saved labels into it; any save from the editor removes it.
@@ -28,9 +28,9 @@ def _image_path(value):
     path = Path(value).expanduser().resolve()
     if not path.is_file() or path.suffix.lower() not in IMAGE_SUFFIXES:
         raise ValueError("Select a supported image file")
-    matches = [p for p in path.parent.iterdir() if p.is_file()
-               and p.stem.casefold() == path.stem.casefold()
-               and p.suffix.lower() in IMAGE_SUFFIXES]
+    # Names first: is_file() asks the disk, which is slow for every file of a large folder.
+    matches = [p for p in path.parent.iterdir() if p.stem.casefold() == path.stem.casefold()
+               and p.suffix.lower() in IMAGE_SUFFIXES and p.is_file()]
     if len(matches) != 1:
         raise ValueError("Multiple images share this basename; rename them before labeling")
     return path
@@ -65,18 +65,18 @@ def _sidecar_data(sidecar):
     return data if isinstance(data, dict) and isinstance(data.get("shapes", []), list) else {}
 
 
-def _unchecked(sidecar):
-    """True when a model run saved labels into this sidecar and nobody has saved it since."""
-    return MODEL_KEY in _sidecar_data(sidecar)
-
-
-def folder_images(value):
-    """Every supported image in a folder and its subfolders, without hidden (.aikensa) folders."""
+def _image_folder(value):
     if not isinstance(value, str) or not value.strip():
         raise ValueError("Select an image folder")
     root = Path(value).expanduser().resolve()
     if not root.is_dir():
         raise ValueError("Image folder does not exist")
+    return root
+
+
+def folder_images(value):
+    """Every supported image in a folder and its subfolders, without hidden (.aikensa) folders."""
+    root = _image_folder(value)
     images = []
     for path in root.rglob("*"):
         relative = path.relative_to(root).parts
@@ -88,10 +88,18 @@ def folder_images(value):
 
 
 def image_count(value):
-    root, images = folder_images(value)
-    sidecars = [path.with_suffix(".json") for path in images]
-    return {"folder": str(root), "total": len(images), "labeled": sum(path.is_file() for path in sidecars),
-            "unchecked": sum(_unchecked(path) for path in sidecars if path.is_file())}
+    """The images of folder_images and how many have labels, from the file names only: pages ask for this often."""
+    root = _image_folder(value)
+    total = labeled = 0
+    for _, folders, names in os.walk(root):
+        folders[:] = [name for name in folders if not name.startswith(".")]
+        present = {os.path.normcase(name) for name in names}
+        for name in names:
+            stem, suffix = os.path.splitext(name)
+            if suffix.lower() in IMAGE_SUFFIXES and not name.startswith("."):
+                total += 1
+                labeled += os.path.normcase(stem + ".json") in present
+    return {"folder": str(root), "total": total, "labeled": labeled}
 
 
 def _write_sidecar(sidecar, data):
@@ -130,7 +138,7 @@ def add_model_shapes(value, shapes, *, only_unlabeled, model):
     path = _image_path(value)
     with SAVE_LOCK:
         with Image.open(path) as image:
-            if image.getexif().get(274, 1) != 1:
+            if orientation(image) != 1:
                 raise ValueError("Normalize the image EXIF orientation before labeling")
             width, height = image.size
         _validate_shapes(shapes, width, height)
@@ -157,7 +165,7 @@ def add_model_shapes(value, shapes, *, only_unlabeled, model):
 
 def _image_info(path):
     with Image.open(path) as image:
-        if image.getexif().get(274, 1) != 1:
+        if orientation(image) != 1:
             raise ValueError("Normalize the image EXIF orientation before labeling")
         width, height = image.size
         if path.suffix.lower() in {".jpg", ".jpeg", ".png"}:
@@ -235,17 +243,23 @@ def thumbnail(value):
 
 
 def save_image(value, shapes, revision):
+    """Save an image's annotations. shapes None removes the label file again, so the image counts as unlabeled:
+    the editor's auto-save asks for it when the user removes everything from a file that auto-save itself created."""
     path = _image_path(value)
     with SAVE_LOCK:
         with Image.open(path) as image:
-            if image.getexif().get(274, 1) != 1:
+            if orientation(image) != 1:
                 raise ValueError("Normalize the image EXIF orientation before labeling")
             width, height = image.size
-        _validate_shapes(shapes, width, height)
+        if shapes is not None:
+            _validate_shapes(shapes, width, height)
         sidecar = path.with_suffix(".json")
         data, current_revision = _read_annotation(sidecar, width, height)
         if revision != current_revision:
             raise ValueError("Annotation changed on disk; reload before saving")
+        if shapes is None:
+            sidecar.unlink(missing_ok=True)
+            return {"revision": None, "sidecar": str(sidecar)}
         if data is None:
             data = {"version": "6.3.0", "flags": {}, "imagePath": path.name,
                     "imageData": None, "imageHeight": height, "imageWidth": width}

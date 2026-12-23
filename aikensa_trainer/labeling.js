@@ -5,7 +5,7 @@
     labelUp: "Parent", labelSearch: "Filter files", labelSelect: "Select", labelBox: "Rectangle",
     labelPoint: "Point", labelLine: "Line", labelPolygon: "Polygon", labelLinestrip: "Polyline",
     labelCircle: "Circle", labelPan: "Pan", labelUndo: "Undo", labelRedo: "Redo", labelFit: "Fit",
-    labelInstructions: "Drag to draw boxes or lines; click for points. For polygons or polylines, click vertices and press Enter to finish. Drag a shape or its handles to edit; use the mouse wheel to zoom and middle-drag to pan.",
+    labelInstructions: "Drag to draw boxes or lines; click for points. For polygons or polylines, click vertices and press Enter to finish. Drag a shape or its handles to edit; use the mouse wheel to zoom and middle-drag to pan. With a drawing tool, a click without dragging selects the annotation there. The zoom stays for the next image of the same size; Fit resets it.",
     labelObjects: "Annotations", labelClass: "Label", labelGroup: "Group ID (optional)",
     labelGroupHelp: "For multiple keypoints of one object, give its points the same group ID. For two lines, draw two independent line shapes.",
     labelOverlapMark: "Two boxes on one object", labelOverlapCount: "with two boxes on one object",
@@ -27,7 +27,11 @@
     labelFolderAria: "Image folder", labelCanvasAria: "Image annotation canvas", labelZoomInAria: "Zoom in", labelZoomOutAria: "Zoom out",
     labelAutoSave: "Auto-save", labelAutoSaved: "Auto-saved", labelSaving: "Saving…",
     labelAutoSaveHelp: "Save annotations automatically shortly after each change and before moving to another image. Images with no annotations are never saved automatically; use Save labels to confirm a negative image.",
-    labelAutoSaveFailed: "Auto-save failed: {error}"
+    labelAutoSaveFailed: "Auto-save failed: {error}",
+    labelChangedOnDisk: "The label file has changed since this image was opened. Click the image in the list to reload it.",
+    labelSkipped: "Skipped, cannot be opened: {names}\n{error}",
+    labelEmptied: "You removed every annotation, but the label file still has them.\n\nOK: save this image as having no objects.\nCancel: stay on this image. Undo brings the annotations back.",
+    labelUnsavedEmpty: "You removed every annotation, but the label file still has them.\n\nOK: discard the removal; the label file keeps the annotations.\nCancel: stay on this image."
   });
   Object.assign(text.ja, {
     labeling: "画像にラベル付け", labelUseDataset: "このフォルダーをデータセットに使用", labelSave: "ラベルを保存",
@@ -35,7 +39,7 @@
     labelUp: "親フォルダー", labelSearch: "ファイルを絞り込み", labelSelect: "選択", labelBox: "矩形",
     labelPoint: "点", labelLine: "直線", labelPolygon: "多角形", labelLinestrip: "折れ線",
     labelCircle: "円", labelPan: "移動", labelUndo: "元に戻す", labelRedo: "やり直し", labelFit: "全体表示",
-    labelInstructions: "ドラッグで矩形や直線を描き、クリックで点を置きます。多角形・折れ線は頂点をクリックし Enter で確定します。図形やハンドルをドラッグして編集できます。ホイールで拡大縮小、中ボタンのドラッグで移動します。",
+    labelInstructions: "ドラッグで矩形や直線を描き、クリックで点を置きます。多角形・折れ線は頂点をクリックし Enter で確定します。図形やハンドルをドラッグして編集できます。ホイールで拡大縮小、中ボタンのドラッグで移動します。描画ツールでも、ドラッグせずにクリックするとその位置の図形を選択できます。同じサイズの画像へ移っても拡大表示を保ちます。「全体表示」で元に戻ります。",
     labelObjects: "ラベル一覧", labelClass: "ラベル名", labelGroup: "グループ ID（任意）",
     labelGroupHelp: "複数キーポイントが同一物体の場合、各点に同じグループ ID を設定します。2 本の線はそれぞれ独立した直線として描きます。",
     labelOverlapMark: "1 つの対象に 2 つの矩形", labelOverlapCount: "枚で 1 つの対象に 2 つの矩形",
@@ -57,7 +61,11 @@
     labelFolderAria: "画像フォルダー", labelCanvasAria: "画像ラベル付けキャンバス", labelZoomInAria: "拡大", labelZoomOutAria: "縮小",
     labelAutoSave: "自動保存", labelAutoSaved: "自動保存済み", labelSaving: "保存中…",
     labelAutoSaveHelp: "変更のたびに少し待ってから、また別の画像へ移る前に、ラベルを自動で保存します。ラベルが 1 つもない画像は自動保存しません。ラベルなし画像として確定するには「ラベルを保存」を使用してください。",
-    labelAutoSaveFailed: "自動保存に失敗しました: {error}"
+    labelAutoSaveFailed: "自動保存に失敗しました: {error}",
+    labelChangedOnDisk: "この画像を開いた後にラベルファイルが変更されました。一覧で画像をクリックすると読み込み直します。",
+    labelSkipped: "開けないためスキップしました：{names}\n{error}",
+    labelEmptied: "すべてのラベルを削除しましたが、ラベルファイルにはまだ残っています。\n\nOK：対象物のない画像として保存します。\nキャンセル：この画像に戻ります。「元に戻す」で削除したラベルを戻せます。",
+    labelUnsavedEmpty: "すべてのラベルを削除しましたが、ラベルファイルにはまだ残っています。\n\nOK：削除を取り消し、ラベルファイルはそのまま残します。\nキャンセル：この画像に戻ります。"
   });
   Object.assign(text.en, {
     samPoint: "SAM point", autoLabel: "Model-assisted labeling", autoMode: "Method",
@@ -170,8 +178,9 @@
   Object.assign(text.en, {
     labelSaveNext: "Save & next", labelFolderOptions: "Folder options", labelAssistTab: "Assist",
     labelModelSetup: "Model setup", labelShortcuts: "Help & shortcuts",
-    labelShortcutHelp: "Ctrl+S: save · Ctrl+Enter: save & next · A/D: previous/next · 1–9: change the selected annotations to that label · Right-click: label menu · Drag or Shift+drag: select several · Ctrl+A: select all · Delete: delete selected · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest. Tool shortcuts do not run while typing.",
-    labelLastSaved: "Saved. This is the last image in this folder.", labelSavedFiles: "with saved labels",
+    labelShortcutHelp: "Ctrl+S: save · Ctrl+Enter: save & next · A/D: previous/next · 1–9: change the selected annotations to that label · Right-click: label menu · Drag or Shift+drag: select several · Ctrl+A: select all · Delete: delete selected · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest · Enter: accept the checked suggestions. Tool shortcuts do not run while typing.",
+    labelLastSaved: "Saved. This is the last image in this folder.",
+    labelLastListed: "Saved. No more images after this one match the filter.", labelSavedFiles: "with saved labels",
     labelCropExport: "Export crops", cropExportFolder: "Export folder", cropExportLocation: "Export location",
     cropExportHelp: "Each export creates a new subfolder with PNG crops grouped by label.",
     cropExportSize: "Crop size", cropExportFit: "Fit to region", cropExportFixed: "Fixed size",
@@ -191,8 +200,9 @@
   Object.assign(text.ja, {
     labelSaveNext: "保存して次へ", labelFolderOptions: "フォルダー設定", labelAssistTab: "ラベル補助",
     labelModelSetup: "モデル設定", labelShortcuts: "ヘルプ・ショートカット",
-    labelShortcutHelp: "Ctrl+S：保存 · Ctrl+Enter：保存して次へ · A/D：前へ/次へ · 1～9：選択した図形をその番号のラベルに変更 · 右クリック：ラベルのメニュー · ドラッグまたは Shift+ドラッグ：複数選択 · Ctrl+A：すべて選択 · Delete：選択した図形を削除 · V：選択 · B：矩形 · R：SAM 矩形 · P：点 · L：直線 · E：見本の矩形 · F：全体表示 · G：候補生成。文字入力中はツールのキー操作を無効にします。",
-    labelLastSaved: "保存しました。このフォルダーの最後の画像です。", labelSavedFiles: "枚に保存済みラベル",
+    labelShortcutHelp: "Ctrl+S：保存 · Ctrl+Enter：保存して次へ · A/D：前へ/次へ · 1～9：選択した図形をその番号のラベルに変更 · 右クリック：ラベルのメニュー · ドラッグまたは Shift+ドラッグ：複数選択 · Ctrl+A：すべて選択 · Delete：選択した図形を削除 · V：選択 · B：矩形 · R：SAM 矩形 · P：点 · L：直線 · E：見本の矩形 · F：全体表示 · G：候補生成 · Enter：チェック済みの候補を採用。文字入力中はツールのキー操作を無効にします。",
+    labelLastSaved: "保存しました。このフォルダーの最後の画像です。",
+    labelLastListed: "保存しました。絞り込みに合う画像は、この後にはありません。", labelSavedFiles: "枚に保存済みラベル",
     labelCropExport: "切り出し出力", cropExportFolder: "出力先フォルダー", cropExportLocation: "出力先",
     cropExportHelp: "出力ごとに新しいサブフォルダーを作成し、ラベル別に PNG を保存します。",
     cropExportSize: "切り出しサイズ", cropExportFit: "領域に合わせる", cropExportFixed: "固定サイズ",
@@ -218,10 +228,12 @@
     selection: new Set(),
     get selected() { return this.selection.size ? [...this.selection].pop() : -1; },
     set selected(index) { this.selection = new Set(index < 0 ? [] : [index]); },
-    undo: [], redo: [], gesture: null, scale: 1, x: 0, y: 0, loading: false, saving: false, needsFit: false,
+    undo: [], redo: [], gesture: null, scale: 1, x: 0, y: 0, loading: false, saving: false,
+    needsFit: false, fitted: false, revealed: "",
     suggestions: [], excludedSuggestions: new Set(), samPoints: [], referenceBox: null,
     roughBox: null, refining: false, recentLabels: new Set(), folderLabels: [],
-    lastSaveAuto: false, autoSaveError: "", autoSaveFailed: null
+    // autoCreated: the label file did not exist until auto-save wrote it on this visit to the image.
+    lastSaveAuto: false, autoSaveError: "", autoSaveFailed: null, saveFailed: false, autoCreated: false
   };
   const canvas = $("labelCanvas"), context = canvas.getContext("2d");
   const thumbnails = new Map();
@@ -240,33 +252,50 @@
   }, {root: $("labelFiles"), rootMargin: "100px"});
   const clone = value => JSON.parse(JSON.stringify(value));
   const dirty = () => JSON.stringify(state.shapes) !== state.saved || state.draft.length > 0 || state.suggestions.length > 0;
-  const canLeave = () => !state.loading && !state.saving && (!dirty() || confirm(t("labelUnsaved")));
+  const locked = () => state.loading || state.saving;  // An auto-save is not included: the editor stays usable.
+  // Every annotation was removed, but the label file still has them.
+  const emptied = () => !state.shapes.length && state.saved !== "[]" && !state.draft.length && !state.suggestions.length;
+  const canLeave = () => !locked() && (!dirty() || confirm(t(emptied() ? "labelUnsavedEmpty" : "labelUnsaved")));
   // Auto-save never saves an empty annotation (that needs the explicit negative-image confirmation),
   // pending model suggestions, or an unfinished shape. A failure is not retried until the content changes.
+  // When everything is removed from a file that auto-save created itself, it removes that file again.
   const autoSaveSetting = "aikensa-label-autosave";
   $("labelAutoSave").checked = localStorage.getItem(autoSaveSetting) !== "off";
   const autoSaveReady = () => {
     if (!$("labelAutoSave").checked || !state.path || state.loading || state.saving || state.gesture) return false;
-    if (state.draft.length || state.suggestions.length || !state.shapes.length) return false;
+    if (state.draft.length || state.suggestions.length || (!state.shapes.length && !state.autoCreated)) return false;
     const current = JSON.stringify(state.shapes);
     return current !== state.saved && current !== state.autoSaveFailed;
   };
   const autoSave = labelAutoSaver.create({
     ready: autoSaveReady,
-    save: () => save({auto: true}),
+    save: () => writeLabels(state.shapes.length ? clone(state.shapes) : null, true),
+    onChange: () => status(),
     onError(error) {
-      state.autoSaveFailed = JSON.stringify(state.shapes);
       state.autoSaveError = error.message;
-      toast(t("labelAutoSaveFailed").replace("{error}", error.message));
-      status();
+      toast(t("labelAutoSaveFailed").replace("{error}", () => error.message));
     }
   });
+  // Saves everything auto-save may save, including what is changed while a save is running.
+  async function flushAutoSave() { while (await autoSave.flush()); }
+  // Before another image or folder is opened. False: stay here.
+  async function mayLeave() {
+    await flushAutoSave();
+    if (state.gesture) return false;  // A shape was started while the labels were being saved: finish it first.
+    if (locked() || !emptied()) return canLeave();
+    return confirm(t("labelEmptied")) && writeLabels([], false);
+  }
   const imageEntries = () => state.entries.filter(item => !item.directory);
   const checkedSuggestions = () => state.suggestions.filter((_, index) => !state.excludedSuggestions.has(index));
   const cropShapes = () => (state.suggestions.length ? checkedSuggestions() : state.shapes)
     .filter(shape => ["rectangle", "polygon", "circle"].includes(shape.shape_type));
   const batchCropModes = new Set(["detect", "world", "yoloe-text"]);
   const cropExport = {busy: false, result: null, error: ""};
+  // The label for new shapes: the last one used in this task, otherwise the first one of the folder.
+  $("labelClass").value = "";
+  const labelSetting = (path = project) => `aikensa-label:${path}`;
+  function offerLabel(label) { if (label && !$("labelClass").value.trim()) $("labelClass").value = label; }
+  function useLabel(label) { $("labelClass").value = label; localStorage.setItem(labelSetting(), label); }
   // Label all images: one model run over the explorer folder and its subfolders, saved without review.
   const applyAllModes = new Set(["detect", "pose", "world", "yoloe-text"]);
   const applyAll = {job: null, id: "", project: "", count: null, countFolder: "", request: 0};
@@ -290,6 +319,7 @@
   function showExplorer(show) {
     $("labeling").classList.toggle("explorer-collapsed", !show);
     $("labelToggleExplorer").setAttribute("aria-expanded", String(show));
+    if (show) { state.revealed = ""; revealOpenImage(); }
   }
 
   $("labelAssistTab").onclick = () => showInspector(true);
@@ -326,7 +356,7 @@
       `${state.path.split(/[\\\/]/).pop()} · ${state.width} × ${state.height} · ${Math.round(state.scale * 100)}%` : t("labelNeedImage");
     $("labelImageInfo").title = state.path;
     const failed = !!state.autoSaveError && JSON.stringify(state.shapes) === state.autoSaveFailed;
-    $("labelState").textContent = !state.path ? "" : state.saving ? t("labelSaving")
+    $("labelState").textContent = !state.path ? "" : state.saving || autoSave.running ? t("labelSaving")
       : failed ? t("labelAutoSaveFailed").replace("{error}", state.autoSaveError)
       : dirty() ? t("labelChanged") : state.revision ? t(state.lastSaveAuto ? "labelAutoSaved" : "labelSaved") : t("labelUnlabeled");
     $("labelState").classList.toggle("label-dirty", dirty() || failed);
@@ -340,8 +370,8 @@
     $("labelRedo").disabled = busy || !state.redo.length;
     $("clearSamPoints").disabled = busy || !state.samPoints.length;
     $("labelSave").disabled = $("labelSaveNext").disabled = busy || !state.path;
-    $("labelPrevious").disabled = busy || current <= 0;
-    $("labelNext").disabled = busy || current < 0 || current === entries.length - 1;
+    $("labelPrevious").disabled = busy || !neighbours(-1).length;
+    $("labelNext").disabled = busy || !neighbours(1).length;
     $("autoAccept").disabled = $("autoDiscard").disabled = busy || !state.suggestions.length;
     // One model at a time on the GPU: single suggestions wait for a running Label all images.
     $("autoPredict").disabled = busy || applyAllRunning();
@@ -352,42 +382,68 @@
     autoSave.schedule(JSON.stringify(state.shapes));
   }
 
-  function renderFiles() {
-    const filter = $("labelSearch").value.toLocaleLowerCase();
-    const list = $("labelFiles");
-    thumbnailObserver.disconnect();
-    list.replaceChildren();
-    const show = $("labelFilter").value;
-    const shown = item => item.directory || show === "all" ||
-      (show === "unlabeled" ? !item.labeled : show === "overlap" ? item.overlap : item.unchecked);
-    for (const entry of state.entries.filter(item => item.name.toLocaleLowerCase().includes(filter) && shown(item))) {
-      const button = document.createElement("button");
-      if (!entry.directory) {
-        const image = document.createElement("img");
-        image.className = "label-thumb"; image.alt = ""; image.dataset.path = entry.path;
-        button.append(image); thumbnailObserver.observe(image);
-      }
-      const name = document.createElement("span");
-      name.textContent = `${entry.directory ? "▸" : entry.unchecked ? "◐" : entry.labeled ? "●" : "○"}  ${entry.name}`;
-      if (entry.overlap) name.textContent += "  ⚠";
-      button.title = [entry.unchecked ? t("labelUncheckedMark") : "", entry.overlap ? t("labelOverlapMark") : ""].filter(Boolean).join(" · ");
-      button.append(name);
-      button.classList.toggle("selected", entry.path === state.path);
-      button.onclick = () => perform(() => entry.directory ? openFolder(entry.path) : openImage(entry.path));
-      list.append(button);
+  // The explorer's name and status filter. Previous, Next and Save & next follow it too.
+  const filtered = () => !!$("labelSearch").value || $("labelFilter").value !== "all";
+  function listFilter() {
+    const name = $("labelSearch").value.toLocaleLowerCase(), show = $("labelFilter").value;
+    return item => (!name || item.name.toLocaleLowerCase().includes(name)) && (item.directory || show === "all" ||
+      (show === "unlabeled" ? !item.labeled : show === "overlap" ? item.overlap : item.unchecked));
+  }
+  // The listed images after (1) or before (-1) the open one, nearest first. Its place in the whole folder counts,
+  // because saving an image can take it out of the list.
+  function neighbours(direction) {
+    const entries = imageEntries(), at = entries.findIndex(item => item.path === state.path);
+    if (at < 0) return [];
+    return (direction > 0 ? entries.slice(at + 1) : entries.slice(0, at).reverse()).filter(listFilter());
+  }
+
+  // Rows are kept while their folder is open: the list then neither scrolls nor blinks when a status changes.
+  const fileRows = new Map();
+  function forgetFileRows() { thumbnailObserver.disconnect(); fileRows.clear(); }
+  function fileRow(entry) {
+    if (fileRows.has(entry.path)) return fileRows.get(entry.path);
+    const button = document.createElement("button");
+    if (!entry.directory) {
+      const image = document.createElement("img");
+      image.className = "label-thumb"; image.alt = ""; image.dataset.path = entry.path;
+      button.append(image); thumbnailObserver.observe(image);
     }
+    button.append(document.createElement("span"));
+    button.onclick = () => perform(() => entry.directory ? openFolder(entry.path) : openImage(entry.path));
+    fileRows.set(entry.path, button);
+    return button;
+  }
+  function renderFiles() {
+    const list = $("labelFiles"), listed = state.entries.filter(listFilter()), rows = listed.map(fileRow);
+    if (rows.length !== list.children.length || rows.some((row, index) => row !== list.children[index])) {
+      const top = list.scrollTop;
+      list.replaceChildren(...rows);
+      list.scrollTop = top;
+    }
+    listed.forEach((entry, index) => {
+      const button = rows[index], name = button.lastElementChild;
+      const label = `${entry.directory ? "▸" : entry.unchecked ? "◐" : entry.labeled ? "●" : "○"}  ${entry.name}${entry.overlap ? "  ⚠" : ""}`;
+      if (name.textContent !== label) name.textContent = label;
+      button.title = [entry.unchecked ? t("labelUncheckedMark") : "", entry.overlap ? t("labelOverlapMark") : ""].filter(Boolean).join(" · ");
+      button.classList.toggle("selected", entry.path === state.path);
+    });
     const entries = imageEntries();
     const unchecked = entries.filter(item => item.unchecked).length, overlaps = entries.filter(item => item.overlap).length;
     $("labelCount").textContent = `${entries.filter(item => item.labeled).length} / ${entries.length} ${t("labelSavedFiles")}` +
       (unchecked ? ` · ${unchecked} ${t("labelToCheck")}` : "") +
       (overlaps ? ` · ${overlaps} ${t("labelOverlapCount")}` : "");
-    const selected = list.querySelector(".selected");
-    if (selected) {
-      const item = selected.getBoundingClientRect(), bounds = list.getBoundingClientRect();
-      if (item.top < bounds.top) list.scrollTop -= bounds.top - item.top;
-      else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
-    }
+    revealOpenImage();
   }
+  // Scrolls to the open image once after it was opened; after that the list stays where the user scrolled it.
+  function revealOpenImage() {
+    const list = $("labelFiles"), selected = list.querySelector(".selected"), bounds = list.getBoundingClientRect();
+    if (!selected || state.revealed === state.path || !bounds.height) return;  // Without a height the list is hidden.
+    state.revealed = state.path;
+    const item = selected.getBoundingClientRect();
+    if (item.top < bounds.top) list.scrollTop -= bounds.top - item.top;
+    else if (item.bottom > bounds.bottom) list.scrollTop += item.bottom - bounds.bottom;
+  }
+  function filterFiles() { state.revealed = ""; renderFiles(); status(); }
 
   function renderShapes() {
     const list = $("labelShapes"), twins = new Map();
@@ -406,7 +462,10 @@
       selection.type = "button";
       selection.className = "label-shape-select";
       selection.setAttribute("aria-pressed", String(state.selection.has(i)));
-      selection.textContent = `${i + 1}. ${shape.shape_type}${shape.group_id == null ? "" : ` · #${shape.group_id}`}`;
+      // Most annotations are rectangles: only the others are named, so the label has more room.
+      const group = shape.group_id == null ? "" : ` · #${shape.group_id}`;
+      selection.textContent = `${i + 1}.${shape.shape_type === "rectangle" ? "" : ` ${shapeName(shape)}`}${group}`;
+      selection.setAttribute("aria-label", `${i + 1}. ${shapeName(shape)}${group}`);
       if (twins.has(i)) {
         row.classList.add("overlap");
         selection.textContent += "  ⚠";
@@ -454,6 +513,13 @@
       const option = document.createElement("option"); option.value = label; return option;
     }));
     status();
+  }
+
+  // The same words as on the drawing tools.
+  function shapeName(shape) {
+    const key = {rectangle: "labelBox", point: "labelPoint", line: "labelLine", polygon: "labelPolygon",
+      linestrip: "labelLinestrip", circle: "labelCircle"}[shape.shape_type];
+    return key ? t(key) : shape.shape_type;
   }
 
   function fillLabelPicker(picker, labels) {
@@ -554,7 +620,13 @@
     event.preventDefault();
   };
   $("labelMenu").oncontextmenu = event => event.preventDefault();
-  document.addEventListener("pointerdown", event => { if (!$("labelMenu").contains(event.target)) closeLabelMenu(); }, true);
+  let menuClosedBy = null;  // The press outside the menu that closed it; it does not also place a point.
+  document.addEventListener("pointerdown", event => {
+    const menu = $("labelMenu");
+    if (menu.classList.contains("hidden") || menu.contains(event.target)) return;
+    closeLabelMenu();
+    menuClosedBy = event;
+  }, true);
   for (const type of ["blur", "resize"]) window.addEventListener(type, closeLabelMenu);
 
   // Actions for several selected annotations, above the list.
@@ -582,7 +654,7 @@
         if (checkbox.checked) state.excludedSuggestions.delete(index); else state.excludedSuggestions.add(index);
         draw();
       };
-      label.append(checkbox, document.createTextNode(`${index + 1}. ${shape.shape_type}`));
+      label.append(checkbox, document.createTextNode(`${index + 1}.${shape.shape_type === "rectangle" ? "" : ` ${shapeName(shape)}`}`));
       const row = document.createElement("div"), picker = document.createElement("select");
       row.className = "label-suggestion";
       row.style.setProperty("--label-color", labelSelection.colorOf(shape.label, labels));
@@ -634,7 +706,7 @@
     const before = clone(state.shapes);
     for (const index of changed) state.shapes[index].label = label;
     if (!indices.every(index => state.selection.has(index))) state.selection = new Set(indices);
-    $("labelClass").value = label;
+    useLabel(label);
     record(before);
     return true;
   }
@@ -642,7 +714,7 @@
   async function loadFolderLabels(folder) {
     try {
       const summary = await api("/labels/summary", {folder, project});
-      if (state.folder === folder) { state.folderLabels = summary.classes; renderShapes(); draw(); }
+      if (state.folder === folder) { state.folderLabels = summary.classes; offerLabel(summary.classes[0]); renderShapes(); draw(); }
     } catch { /* Labels from this session are still offered. */ }
   }
 
@@ -705,9 +777,9 @@
 
   function cleanImage() {
     state.path = ""; state.image = null; state.width = 0; state.height = 0;
-    state.needsFit = false;
+    state.needsFit = false; state.revealed = "";
     state.shapes = []; state.saved = "[]"; state.revision = null; state.selected = -1;
-    autoSave.cancel(); state.lastSaveAuto = false; state.autoSaveError = ""; state.autoSaveFailed = null;
+    autoSave.cancel(); state.lastSaveAuto = false; state.autoSaveError = ""; state.autoSaveFailed = null; state.saveFailed = state.autoCreated = false;
     state.draft = []; state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = []; state.referenceBox = null; state.roughBox = null;
     $("autoState").textContent = "";
     renderSuggestions();
@@ -722,7 +794,11 @@
       if (selected !== allowed && !selected.startsWith(allowed + "\\")) throw Error(t("workflowImagesOnly"));
       if (selected === allowed) result.parent = null;
     }
-    if (state.folder !== result.folder) { state.folderLabels = []; loadFolderLabels(result.folder); }
+    if (state.folder !== result.folder) {
+      forgetFileRows();
+      offerLabel(localStorage.getItem(labelSetting()));
+      state.folderLabels = []; loadFolderLabels(result.folder);
+    }
     state.folder = result.folder; state.parent = result.parent; state.entries = result.entries;
     $("labelFolder").value = result.folder;
     renderFiles();
@@ -730,21 +806,42 @@
   }
 
   async function openFolder(folder) {
-    await autoSave.flush();
-    if (!canLeave()) return false;
+    if (!await mayLeave() || locked()) return false;
     state.loading = true;
     try { await loadFolder(folder); cleanImage(); }
     finally { state.loading = false; status(); }
-    const entries = imageEntries();
-    const next = entries.find(entry => !entry.labeled) || entries.find(entry => entry.unchecked) || entries[0];
-    if (next) await openImage(next.path);
+    const rank = entry => !entry.labeled ? 0 : entry.unchecked ? 1 : 2;
+    await openFirst(imageEntries().sort((a, b) => rank(a) - rank(b)));
     return true;
   }
 
-  async function openImage(path) {
-    if (state.loading || state.saving || path === state.path) return;
-    await autoSave.flush();
-    if (!canLeave()) return;
+  // Opens the first of these images that can be opened, so one unusable file does not block the way to the others.
+  async function openFirst(entries) {
+    if (!await mayLeave() || locked()) return;
+    const names = [];
+    let reason = "";
+    try {
+      for (const entry of entries) {
+        try { await loadImage(entry.path); break; }
+        catch (error) {
+          if (error instanceof TypeError) throw error;  // The app does not answer: the other images would fail too.
+          names.push(entry.name); reason = error.message;
+        }
+      }
+    } finally {
+      if (names.length) toast(fill("labelSkipped", {names: names.slice(0, 5).join(", ") + (names.length > 5 ? ` … (${names.length})` : ""), error: reason}));
+    }
+  }
+
+  // The open image is read again when reload is set, or when it was clicked after a save of it was refused.
+  async function openImage(path, reload = state.saveFailed) {
+    if (locked() || (path === state.path && !reload)) return;
+    await autoSave.running;
+    if (!(path === state.path ? canLeave() : await mayLeave()) || locked()) return;
+    await loadImage(path);
+  }
+
+  async function loadImage(path) {
     state.loading = true;
     status();
     try {
@@ -755,10 +852,12 @@
         image.onerror = () => reject(new Error("Could not display image"));
         image.src = data.image;
       });
+      // An image of the same size keeps the zoom and position, unless the whole image was shown.
+      state.needsFit ||= !state.image || state.fitted || state.width !== data.width || state.height !== data.height;
       state.path = data.path; state.width = data.width; state.height = data.height;
-      state.image = image; state.needsFit = true; state.shapes = data.shapes; state.revision = data.revision;
+      state.image = image; state.shapes = data.shapes; state.revision = data.revision;
       state.saved = JSON.stringify(state.shapes); state.selected = -1; state.draft = [];
-      state.lastSaveAuto = false; state.autoSaveError = ""; state.autoSaveFailed = null;
+      state.lastSaveAuto = false; state.autoSaveError = ""; state.autoSaveFailed = null; state.saveFailed = state.autoCreated = false;
       state.undo = []; state.redo = []; state.gesture = null; state.suggestions = []; state.excludedSuggestions.clear(); state.samPoints = []; state.referenceBox = null; state.roughBox = null;
       $("autoState").textContent = "";
       renderSuggestions();
@@ -767,38 +866,57 @@
     } finally { state.loading = false; status(); }
   }
 
-  async function save({auto = false} = {}) {
+  // Writes a copy of the annotations; what is changed meanwhile stays unsaved. null removes the label file.
+  async function writeLabels(shapes, auto) {
+    const path = state.path, content = JSON.stringify(shapes || []);
+    autoSave.cancel();
+    if (!auto) { state.saving = true; status(); }
+    try {
+      const result = await api("/labels/save", {path, shapes, revision: state.revision});
+      markSaved(path, shapes);
+      if (state.path !== path) return true;
+      state.autoCreated = auto && !!shapes && (state.autoCreated || !state.revision);
+      state.revision = result.revision;
+      state.saved = content;
+      state.lastSaveAuto = auto; state.autoSaveError = ""; state.autoSaveFailed = null; state.saveFailed = false;
+      return true;
+    } catch (error) {
+      if (state.path === path) {
+        state.saveFailed = true;
+        if (auto) state.autoSaveFailed = content;
+      }
+      throw /changed on disk/.test(error.message) ? Error(t("labelChangedOnDisk")) : error;
+    } finally {
+      if (!auto) { state.saving = false; status(); }
+    }
+  }
+
+  // Only this image's entry can have changed, so the folder is not listed again.
+  function markSaved(path, shapes) {
+    const entry = state.entries.find(item => item.path === path);
+    if (!entry) return;
+    if (applyAll.count && applyAll.countFolder === state.folder) applyAll.count.labeled += !!shapes - !!entry.labeled;
+    Object.assign(entry, {labeled: !!shapes, unchecked: false, overlap: overlappingPairs(shapes || []).length > 0});
+    renderFiles();
+  }
+
+  async function save() {
+    while (autoSave.running) await autoSave.running;  // Another one may already be waiting behind it.
     if (state.loading || state.saving) return false;
     if (!state.path) throw Error(t("labelNeedImage"));
     if (state.suggestions.length) throw Error(t("autoReview"));
     if (state.gesture) throw Error(t("labelDraft"));
     if (state.draft.length) throw Error(t("labelDraft"));
-    if (!state.shapes.length && (auto || !confirm(t("labelEmpty")))) return false;
-    autoSave.cancel();
-    const snapshot = clone(state.shapes), serialized = JSON.stringify(snapshot);
-    state.saving = true;
-    status();
-    try {
-      const result = await api("/labels/save", {path: state.path, shapes: snapshot, revision: state.revision});
-      state.revision = result.revision;
-      state.saved = serialized;
-      state.lastSaveAuto = auto; state.autoSaveError = ""; state.autoSaveFailed = null;
-      await loadFolder(state.folder);
-      status();
-      return true;
-    } finally { state.saving = false; status(); }
+    if (!state.shapes.length && !confirm(t("labelEmpty"))) return false;
+    return writeLabels(clone(state.shapes), false);
   }
 
-  async function moveImage(offset) {
-    const entries = imageEntries(), current = entries.findIndex(item => item.path === state.path);
-    if (current >= 0 && entries[current + offset]) await openImage(entries[current + offset].path);
-  }
+  const moveImage = direction => openFirst(neighbours(direction));
 
   async function saveAndNext() {
     if (!await save()) return;
-    const entries = imageEntries(), current = entries.findIndex(item => item.path === state.path);
-    if (current === entries.length - 1) toast(t("labelLastSaved"));
-    else await moveImage(1);
+    if (neighbours(1).length) await moveImage(1);
+    else toast(t(filtered() ? "labelLastListed" : "labelLastSaved"));
   }
 
   function canvasSize() {
@@ -809,6 +927,7 @@
   function resize() {
     const {width, height, ratio} = canvasSize();
     if (!width || !height) return;
+    revealOpenImage();  // The image may have been opened while another page was shown.
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
     if (state.needsFit) fit(); else draw();
@@ -821,7 +940,7 @@
     state.scale = Math.min((width - 20) / state.width, (height - 20) / state.height);
     state.x = (width - state.width * state.scale) / 2;
     state.y = (height - state.height * state.scale) / 2;
-    state.needsFit = false;
+    state.needsFit = false; state.fitted = true;
     draw(); status();
   }
 
@@ -833,7 +952,7 @@
     const scale = Math.max(0.001, Math.min(20, state.scale * factor));
     state.x = cx - (cx - state.x) * scale / state.scale;
     state.y = cy - (cy - state.y) * scale / state.scale;
-    state.scale = scale;
+    state.scale = scale; state.fitted = false;
     draw(); status();
   }
 
@@ -886,7 +1005,7 @@
     context.setLineDash([]);
     // Corner handles only where they can be dragged: with one shape selected.
     if (draft || (selected && state.selection.size === 1)) {
-      for (const [x, y] of shape.points) {
+      for (const {point: [x, y]} of labelSelection.handles(shape)) {
         context.beginPath(); context.arc(x, y, 4 / state.scale, 0, Math.PI * 2); context.fill();
       }
     }
@@ -974,9 +1093,15 @@
     return inside;
   }
 
+  function shapeAt(point) {
+    return state.shapes.findLastIndex(shape => hitShape(shape, point, 8 / state.scale));
+  }
+
+  // Without a label in the field the name is asked for, so the drawn shape is not lost. False: none was given.
   function newShape(kind, points) {
-    const label = $("labelClass").value.trim();
-    if (!label) throw Error(t("labelNeedClass"));
+    const label = $("labelClass").value.trim() || newLabelName("");
+    if (!label) { toast(t("labelBadClass")); return false; }
+    useLabel(label);
     const groupText = $("labelGroup").value.trim();
     let group = groupText || null;
     if (/^-?\d+$/.test(groupText) && Number.isSafeInteger(Number(groupText))) group = Number(groupText);
@@ -984,6 +1109,7 @@
     state.shapes.push({label, points, group_id: group, description: "", shape_type: kind, flags: {}, mask: null});
     state.selected = state.shapes.length - 1;
     record(before);
+    return true;
   }
 
   function finishDraft() {
@@ -991,7 +1117,7 @@
     const needed = state.tool === "polygon" ? 3 : 2;
     if (state.draft.length < needed) throw Error(t("labelVertexCount"));
     const points = clone(state.draft);
-    newShape(state.tool, points);
+    if (!newShape(state.tool, points)) return;
     state.draft = [];
     renderShapes(); draw();
   }
@@ -1007,7 +1133,8 @@
     }
     const outside = pos[0] < state.x || pos[1] < state.y ||
       pos[0] >= state.x + state.width * state.scale || pos[1] >= state.y + state.height * state.scale;
-    if (outside && !["pan", "select"].includes(state.tool)) return;
+    // These tools act on the press itself. Dragging a box may start beside the image: it then begins at the edge.
+    if (["point", "sam", "polygon", "linestrip"].includes(state.tool) && (outside || event === menuClosedBy)) return;
     if (state.tool === "point") { newShape("point", [p]); return; }
     if (state.tool === "sam") {
       state.samPoints.push({position: p, label: event.ctrlKey ? 0 : 1});
@@ -1022,16 +1149,12 @@
       state.gesture = {type: "pan", start: pos, x: state.x, y: state.y};
     } else if (state.tool === "select") {
       const tolerance = 8 / state.scale, several = state.selection.size > 1, add = event.shiftKey || event.ctrlKey || event.metaKey;
-      let found = -1, vertex = -1;
+      let found = -1, handle = null;
       if (!add && !several && !outside && state.selected >= 0) {
-        vertex = state.shapes[state.selected].points.findIndex(point => pointDistance(p, point) <= tolerance);
-        if (vertex >= 0) found = state.selected;
+        handle = labelSelection.handleAt(state.shapes[state.selected], p, tolerance);
+        if (handle) found = state.selected;
       }
-      if (found < 0 && !outside) {
-        for (let i = state.shapes.length - 1; i >= 0; i--) {
-          if (hitShape(state.shapes[i], p, tolerance)) { found = i; break; }
-        }
-      }
+      if (found < 0 && !outside) found = shapeAt(p);
       if (add || found < 0) {
         // Dragging selects every shape the box touches; Shift or Ctrl adds to the selection and may start on a shape.
         state.gesture = {type: "select", start: p, current: p, from: pos, found, add, base: add ? [...state.selection] : [],
@@ -1039,12 +1162,12 @@
       } else {
         // Dragging one of several selected shapes moves them all.
         if (!several || !state.selection.has(found)) selectShape(found);
-        state.gesture = {type: "move", start: p, from: pos, found, vertex, indices: [...state.selection], before: clone(state.shapes)};
+        state.gesture = {type: "move", start: p, from: pos, found, handle, indices: [...state.selection], before: clone(state.shapes)};
       }
     } else {
-      if (!$("labelClass").value.trim()) throw Error(t("labelNeedClass"));
+      if (["reference", "sam-refine"].includes(state.tool) && !$("labelClass").value.trim()) throw Error(t("labelNeedClass"));
       if (state.tool === "sam-refine" && state.suggestions.length) throw Error(t("autoReview"));
-      state.gesture = {type: "draw", start: p, current: p};
+      state.gesture = {type: "draw", start: p, current: p, from: pos, found: outside ? -1 : shapeAt(p)};
     }
     canvas.setPointerCapture(event.pointerId);
     draw();
@@ -1057,6 +1180,7 @@
       const pos = screen(event);
       state.x = gesture.x + pos[0] - gesture.start[0];
       state.y = gesture.y + pos[1] - gesture.start[1];
+      state.fitted = false;
     } else if (gesture.type === "draw") {
       gesture.current = imagePoint(event);
     } else {
@@ -1067,10 +1191,11 @@
       if (gesture.type === "select") {
         gesture.current = point;
         state.selection = new Set([...gesture.base, ...labelSelection.inBox(state.shapes, gesture.start, point)]);
-      } else if (gesture.vertex >= 0) {
-        const [index] = gesture.indices;
-        state.shapes[index].points = clone(gesture.before[index].points);
-        state.shapes[index].points[gesture.vertex] = point;
+      } else if (gesture.handle) {
+        const [index] = gesture.indices, points = clone(gesture.before[index].points);
+        points[gesture.handle.x][0] = point[0];
+        points[gesture.handle.y][1] = point[1];
+        state.shapes[index].points = points;
       } else {
         const [x, y] = labelSelection.limitMove(gesture.indices.map(index => gesture.before[index]),
           point[0] - gesture.start[0], point[1] - gesture.start[1], state.width, state.height);
@@ -1088,7 +1213,15 @@
     if (!gesture) return;
     state.gesture = null;
     canvas.classList.remove("panning");
-    if (gesture.type === "draw") {
+    if (gesture.type === "draw" && pointDistance(screen(event), gesture.from) <= 3) {
+      // A click, even when the hand moved a little: it selects instead of drawing a tiny shape.
+      if (!["reference", "sam-refine"].includes(state.tool)) {
+        // The label for the next shapes stays: a slip on another part must not change their class.
+        const fields = ["labelClass", "labelGroup"].map(id => [$(id), $(id).value]);
+        selectShape(gesture.found);
+        for (const [field, value] of fields) field.value = value;
+      }
+    } else if (gesture.type === "draw") {
       const end = imagePoint(event), start = gesture.start;
       const valid = boxTools.has(state.tool) ? start[0] !== end[0] && start[1] !== end[1] : pointDistance(start, end) > 0;
       if (valid && ["reference", "sam-refine"].includes(state.tool)) {
@@ -1111,7 +1244,7 @@
   }
 
   $("labelBrowse").onclick = () => perform(async () => {
-    if (!canLeave()) return;
+    if (!await mayLeave() || locked()) return;
     state.loading = true;
     try {
       const selected = await api("/browse", {kind: "folder"});
@@ -1119,8 +1252,8 @@
     } finally { state.loading = false; }
   });
   $("labelUp").onclick = () => perform(async () => { if (state.parent) await openFolder(state.parent); });
-  $("labelRefresh").onclick = () => perform(async () => { if (!state.folder) throw Error(t("labelSelectFolder")); thumbnails.clear(); await loadFolder(state.folder); });
-  $("labelSearch").oninput = renderFiles;
+  $("labelRefresh").onclick = () => perform(async () => { if (!state.folder) throw Error(t("labelSelectFolder")); thumbnails.clear(); forgetFileRows(); await loadFolder(state.folder); });
+  $("labelSearch").oninput = filterFiles;
   $("labelSave").onclick = () => perform(() => save());
   $("labelSaveNext").onclick = () => perform(saveAndNext);
   $("labelAutoSave").onchange = () => {
@@ -1345,10 +1478,14 @@
     $("autoAllStatus").textContent = lines.join("\n");
   }
 
+  function clearApplyAll() {
+    applyAll.job = null; $("autoAllStatus").textContent = "";
+  }
+
   async function labelAllImages() {
     if (applyAllRunning() || state.loading || state.saving) return;
     if (!state.folder) throw Error(t("labelSelectFolder"));
-    await autoSave.flush();
+    await flushAutoSave();
     if (dirty()) throw Error(t("autoAllDirty"));
     const request = predictionRequest(), folder = state.folder, only = $("autoAllUnlabeled").checked;
     await refreshImageCount();
@@ -1370,7 +1507,12 @@
         applyAll.job = await api("/labels/prediction", {project: request.project, id: started.id});
         renderApplyAll();
         // The explorer shows the newly saved labels as the run goes on.
-        if (++polls % 5 === 0 && state.folder && !state.loading && !state.saving && project === request.project) await loadFolder(state.folder);
+        if (++polls % 5 === 0 && state.folder && !state.loading && !state.saving && project === request.project) {
+          await loadFolder(state.folder);
+          // The run labeled the open image: show it before the user draws on it, or saving would be refused.
+          const open = state.entries.find(item => item.path === state.path);
+          if (open?.labeled && !state.revision && !dirty() && !state.gesture) await openImage(open.path, true).catch(() => {});
+        }
       }
     } catch (error) {
       if (applyAllRunning()) applyAll.job = {status: "failed", error: error.message};
@@ -1380,14 +1522,11 @@
       if (project === request.project && state.folder && !state.loading && !state.saving) {
         await loadFolder(state.folder);
         // The open image may have received labels; show them unless it has unsaved changes.
-        if (state.path && !dirty()) {
-          const path = state.path;
-          state.path = "";
-          await openImage(path);
-        }
+        if (state.path && !dirty() && !state.gesture) await openImage(state.path, true);
       }
       await refreshImageCount();
       toast($("autoAllStatus").textContent);
+      if (project !== request.project) { clearApplyAll(); renderApplyAll(); }
     }
   }
   $("autoAllStart").onclick = () => perform(labelAllImages);
@@ -1397,7 +1536,8 @@
     try { applyAll.job = await api("/labels/stop", {project: applyAll.project, id: applyAll.id}); }
     finally { $("autoAllStop").disabled = false; renderApplyAll(); }
   });
-  $("labelFilter").onchange = renderFiles;
+  // The menu gives up the focus, so that the shortcuts work on the filtered images at once.
+  $("labelFilter").onchange = () => { filterFiles(); $("labelFilter").blur(); };
   function renderCropExport() {
     const {busy, result, error} = cropExport;
     const count = cropShapes().length, total = imageEntries().length;
@@ -1520,7 +1660,7 @@
   });
   $("labelToTrain").onclick = () => perform(async () => {
     if (!state.folder) throw Error(t("labelSelectFolder"));
-    await autoSave.flush();
+    await flushAutoSave();
     if (dirty()) throw Error(t("saveBeforeTrain"));
     requireProject();
     const projectImages = joinPath(project, "images");
@@ -1563,6 +1703,7 @@
     if (/^-?\d+$/.test(groupText) && Number.isSafeInteger(Number(groupText))) group = Number(groupText);
     // Several shapes with different group IDs keep them unless a new one is entered.
     const setGroup = !!groupText || sameGroup();
+    useLabel(label);
     for (const index of state.selection) {
       state.shapes[index].label = label;
       if (setGroup) state.shapes[index].group_id = group;
@@ -1591,6 +1732,8 @@
     if (state.draft.length > 1 && pointDistance(state.draft[state.draft.length - 1], state.draft[state.draft.length - 2]) < 3 / state.scale) state.draft.pop();
     try { finishDraft(); } catch (error) { toast(`${t("error")}: ${error.message}`); }
   });
+  const tick = element => element.tagName === "INPUT" && ["checkbox", "radio"].includes(element.type);
+  const typing = element => element.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName) && !tick(element));
   window.addEventListener("keydown", event => {
     if ($("labeling").classList.contains("hidden") || $("cropExportDialog").open || event.isComposing) return;
     const modified = event.ctrlKey || event.metaKey, key = event.key.toLowerCase();
@@ -1599,7 +1742,14 @@
       if (!event.repeat) perform(key === "s" ? () => save() : saveAndNext);
       return;
     }
-    if (state.loading || state.saving || event.isComposing || /^(INPUT|TEXTAREA|SELECT)$/.test(event.target.tagName) || event.target.isContentEditable) return;
+    if (state.loading || state.saving || event.isComposing || typing(event.target)) return;
+    // Enter accepts the checked suggestions, except on a button of the Assist panel, which it presses.
+    if (event.key === "Enter" && !modified && state.suggestions.length && !state.draft.length &&
+        (tick(event.target) || !$("autoAssist").contains(event.target))) {
+      event.preventDefault();
+      if (!event.repeat) $("autoAccept").click();
+      return;
+    }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "z") { event.preventDefault(); undo(event.shiftKey); }
     else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "y") { event.preventDefault(); undo(true); }
     else if (modified && key === "a") { event.preventDefault(); if (state.shapes.length) { selectShapes([...state.shapes.keys()]); draw(); } }
@@ -1620,7 +1770,7 @@
       }
     }
   });
-  window.addEventListener("beforeunload", event => { if (!window.appClosing && (dirty() || state.saving)) { event.preventDefault(); event.returnValue = ""; } });
+  window.addEventListener("beforeunload", event => { if (!window.appClosing && (dirty() || state.saving || autoSave.running)) { event.preventDefault(); event.returnValue = ""; } });
   new ResizeObserver(resize).observe(canvas.parentElement);
   function translateEditor() {
     $("labelAutoSaveToggle").title = t("labelAutoSaveHelp");
@@ -1639,10 +1789,20 @@
     if (confirmed ? state.loading || state.saving : !canLeave()) return false;
     state.folder = ""; state.parent = null; state.entries = []; $("labelFolder").value = "";
     state.recentLabels.clear(); state.folderLabels = [];
-    cleanImage(); renderFiles(); return true;
+    // Nothing of this task is left for the next one; a returning task gets its last label again.
+    $("labelClass").value = $("labelGroup").value = $("labelSearch").value = ""; $("labelFilter").value = "all";
+    if (!applyAllRunning()) clearApplyAll();
+    forgetFileRows(); cleanImage(); renderFiles(); return true;
   }
-  window.labelEditor = {canLeave, hasUnsaved: dirty, isSaving: () => state.saving,
-    isBusy: () => state.loading || state.saving || applyAllRunning(), flushAutoSave: () => autoSave.flush(),
+  /** A new project under the name of a deleted one does not start with its label. */
+  function forgetLabels(deleted) {
+    const prefix = labelSetting("");
+    for (const key of Object.keys(localStorage)) {
+      if (key.startsWith(prefix) && deleted(key.slice(prefix.length))) localStorage.removeItem(key);
+    }
+  }
+  window.labelEditor = {canLeave, forgetLabels, hasUnsaved: dirty, isSaving: () => state.saving || !!autoSave.running,
+    isBusy: () => state.loading || state.saving || !!autoSave.running || applyAllRunning(), flushAutoSave, mayLeave,
     openFolder, reset: resetWorkspace, resize, translate: translateEditor};
   translateEditor();
   modelSelectionChanged();

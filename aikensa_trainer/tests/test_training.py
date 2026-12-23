@@ -3,6 +3,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 import types
 import unittest
 from pathlib import Path
@@ -10,7 +11,8 @@ from unittest.mock import Mock, patch
 
 from PIL import Image
 
-from aikensa_trainer.run_results import run_histories
+from aikensa_trainer import processes
+from aikensa_trainer.run_results import delete_run, run_histories
 from aikensa_trainer.training import (create_experiment, experiment_name, experiments, import_run, move_run, runs,
                                       model_info, run_progress, start_training)
 from aikensa_trainer.model_info import class_list
@@ -161,6 +163,25 @@ class TrainingTests(unittest.TestCase):
         self.assertIn("Choose it again", changed["error"])
         self.assertFalse((folder / "dataset").exists())
 
+    def test_a_prepared_pose_dataset_is_not_trained_with_flips_that_swap_its_ends(self):
+        run, prepared = Path(self.root) / "flip-run", Path(self.root) / "prepared"
+        run.mkdir()
+        prepared.mkdir()
+        (prepared / "dataset.yaml").write_text(json.dumps({"flip_idx": [1, 0]}))
+        (prepared / "manifest.json").write_text(json.dumps({"flip_orders": {"horizontal": [1, 0], "vertical": [0, 1]}}))
+        trainer = Mock(task="pose")
+        for flips, status in (({"fliplr": 0.5, "flipud": 0.2}, "failed"), ({"fliplr": 0.0, "flipud": 0.2}, "failed"),
+                              ({"fliplr": 0.5, "flipud": 0.0}, "completed"), (None, "completed")):
+            job = {"id": "flip-run", "status": "starting", "task": "pose", "model": "yolo26n-pose.pt", "epochs": 1, "imgsz": 64, "batch": 1,
+                   "device": "cpu", "dataset": str(prepared / "dataset.yaml"), **({"augmentation": flips} if flips else {})}
+            (run / "job.json").write_text(json.dumps(job))
+            with self.subTest(flips), patch.dict(sys.modules, {"ultralytics": Mock(YOLO=Mock(return_value=trainer))}), \
+                    patch("aikensa_trainer.worker.local_yolo_settings"), patch("traceback.print_exc"):
+                run_worker(run)
+                job = json.loads((run / "job.json").read_text())
+                self.assertEqual(job["status"], status, job.get("error"))
+                self.assertEqual("vertical flip" in job.get("error", ""), status == "failed")
+
     def test_retraining_settings_are_validated_before_a_run_exists(self):
         data = self.retraining()
         good = data["retrain"]
@@ -192,6 +213,106 @@ class TrainingTests(unittest.TestCase):
 
         self.assertIn("lower their number in Settings", self.run_with(fail, workers=4)[1]["error"])
         self.assertNotIn("Settings", self.run_with(fail, workers=0)[1]["error"])
+
+    def test_memory_failures_say_which_memory_and_what_to_change(self):
+        class OutOfMemoryError(RuntimeError):
+            pass
+
+        def run(error, **job):
+            def fail(_):
+                raise error
+
+            return self.run_with(fail, **{"device": "0", "imgsz": 1280, "batch": 8, "workers": 2, **job})[1]
+
+        cuda = OutOfMemoryError("CUDA out of memory. Tried to allocate 314.00 MiB. GPU 0 has a total capacity of 7.96 GiB")
+        job = run(cuda)
+        self.assertEqual((job["status"], job["error_code"]), ("failed", "gpu_oom"))
+        self.assertIn("image size 1280 and batch 8. Use", job["error"])
+        self.assertNotIn("Tried to allocate", job["error"])  # the original text is in worker.log
+        self.assertEqual(run_progress(str(self.root), "live")["run"]["error_code"], "gpu_oom")
+        for error in (MemoryError(), RuntimeError("bad allocation"), MemoryError("Unable to allocate 45.0 MiB for an array"),
+                      RuntimeError("DefaultCPUAllocator: not enough memory: you tried to allocate 9 bytes."),
+                      OSError(12, "Cannot allocate memory"), RuntimeError("Couldn't open shared file mapping: <x>, error code: <1455>")):
+            job = run(error)
+            self.assertEqual(job["error_code"], "ram_oom", error)
+            self.assertIn("lower their number in Settings", job["error"])
+        for error in (ValueError("No labels found"), RuntimeError("Caught ValueError in DataLoader worker process 0.")):
+            job = run(error)
+            self.assertNotIn("error_code", job)
+            self.assertEqual(job["error"], f"{type(error).__name__}: {error}")
+
+    def test_a_batch_reduced_for_lack_of_gpu_memory_is_recorded(self):
+        for fails in (False, True):
+            def train(call):
+                trainer = types.SimpleNamespace(start_epoch=0, epoch=0, epochs=2, train_loader=[0] * 3, batch_size=8)
+                call["on_train_start"](trainer)
+                for trainer.batch_size in (8, 4, 2):
+                    call["on_train_epoch_start"](trainer)
+                shown = run_progress(str(self.root))["run"]
+                self.assertEqual((shown["batch"], shown["progress"]["batch_used"]), (8, 2))
+                if fails:
+                    raise RuntimeError("CUDA out of memory.")
+
+            job = self.run_with(train, batch=8, device="0")[1]
+            self.assertEqual((job["batch"], job["batch_used"]), (8, 2))
+            self.assertEqual("batch 8 (reduced to 2)" in job.get("error", ""), fails)
+
+    def test_a_training_that_ended_with_the_pc_is_shown_as_failed(self):
+        def make(run_id, age, **job):
+            folder = self.root / ".aikensa" / "runs" / run_id
+            folder.mkdir(parents=True)
+            for name, data in (("job.json", {"id": run_id, "status": "running", **job}), ("progress.json", {"epoch": 41})):
+                (folder / name).write_text(json.dumps(data))
+                os.utime(folder / name, (time.time() - age,) * 2)
+            return folder
+
+        lost = make("20261221-180000-aaaa", 36000)
+        make("20261222-090000-bbbb", 36000, status="completed")
+        self.assertEqual(run_progress(self.root, "20261222-090000-bbbb")["run"]["status"], "completed")
+        job = next(run for run in runs(self.root) if run["id"].endswith("aaaa"))
+        self.assertEqual((job["status"], job["error_code"]), ("failed", "interrupted"))
+        self.assertEqual(json.loads((lost / "job.json").read_text())["status"], "failed")
+        self.assertEqual(delete_run(self.root, lost.name), {"deleted": lost.name})
+        # A run that is still being written belongs to another PC; one with a worker here is only slow.
+        fresh, slow = make("20261222-100000-cccc", 5), make("20261222-110000-dddd", 36000)
+        worker = Mock()
+        worker.poll.return_value = None
+        with patch.dict(processes._workers, {worker: slow.resolve() / "job.json"}, clear=True):
+            self.assertEqual({run["id"][-4:]: run["status"] for run in runs(self.root)},
+                             {"bbbb": "completed", "cccc": "running", "dddd": "running"})
+        os.utime(fresh / "job.json", (time.time() - 36000,) * 2)  # progress.json still changes
+        self.assertEqual(run_progress(self.root)["run"]["id"], fresh.name)
+
+    def test_running_trainings_of_every_task_are_listed_without_predictions(self):
+        task = self.root / "workflows" / "Clips"
+        folder = task / ".aikensa" / "runs" / "one"
+        folder.mkdir(parents=True)
+        (folder / "job.json").write_text(json.dumps({"id": "one", "status": "running", "model": "yolo26m.pt", "epochs": 150}))
+        (folder / "progress.json").write_text(json.dumps({"epoch": 41}))
+        workers = {Mock(**{"poll.return_value": code}): path for code, path in (
+            (None, folder / "job.json"), (None, folder / "inference" / "x" / "job.json"), (None, None), (0, folder / "job.json"))}
+        with patch.dict(processes._workers, workers, clear=True):
+            for project in (str(self.root), ""):  # the question before closing is also asked without an open project
+                self.assertEqual(run_progress(project)["running"], {"jobs": 1, "trainings": [
+                    {"project": str(task), "id": "one", "model": "yolo26m.pt", "epoch": 41, "epochs": 150}]})
+        with patch.dict(processes._workers, clear=True):
+            self.assertEqual(run_progress(self.root), {"run": None, "running": {"jobs": 0, "trainings": []}})
+
+    def test_a_worker_ended_by_linux_points_to_the_memory(self):
+        path = self.root / "job.json"
+        process = Mock(**{"wait.return_value": -9})
+        with patch.object(processes, "os", types.SimpleNamespace(name="posix")), \
+                patch.object(processes, "signal", types.SimpleNamespace(SIGKILL=9)):
+            for job, code, advice in (({"epochs": 5}, "ram_oom", True), ({}, None, False)):
+                path.write_text(json.dumps({"status": "running", **job}))
+                processes.watch_job(process, path)
+                saved = json.loads(path.read_text())
+                self.assertEqual((saved["status"], saved.get("error_code")), ("failed", code))
+                self.assertIn("memory was full", saved["error"])
+                self.assertEqual("Data loading workers" in saved["error"], advice)
+            path.write_text(json.dumps({"status": "stopped", "epochs": 5}))  # stopped by the user
+            processes.watch_job(process, path)
+            self.assertEqual(json.loads(path.read_text()), {"status": "stopped", "epochs": 5})
 
     def test_live_progress_follows_epochs_batches_and_validation(self):
         seen = []

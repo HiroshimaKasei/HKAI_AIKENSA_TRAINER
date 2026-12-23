@@ -60,6 +60,47 @@ test("blockers stop only clearly invalid starts", () => {
   assert.deepEqual(logic.blockers({...ok, device: "cpu", gpu: {available: false}}), []);
 });
 
+test("a task goes on with the settings of its newest own training", () => {
+  const labeled = {source: "C:\\x\\images", classes: ["A"], validation_fraction: .2, test_fraction: .1, tile_size: 640, overlap: .25, keypoints: 2};
+  const run = {id: "b", created: "2026-12-20T00:00:00+00:00", task: "pose", model: "C:\\app\\yolo11m-pose.pt", epochs: 150, imgsz: 1280, batch: 4, device: "cpu", labeled};
+  const runs = [{id: "import-1", status: "imported", task: "pose"}, {...run, task: "detect"}, run, {...run, id: "a", epochs: 1}];
+  assert.equal(logic.newestRun(runs, "pose"), run);
+  assert.equal(logic.newestRun(runs, "classify"), null);
+  assert.deepEqual(logic.runSettings(run, "pose"), {modelVersion: "yolo11", modelSize: "m", epochs: "150", imgsz: "1280", batch: "4", device: "cpu",
+    trainPercent: "70", valPercent: "20", testPercent: "10", trainTile: "640", trainOverlap: "0.25", trainKeypoints: "2"});
+  // Own weights say nothing about a version and size; classification runs and damaged records leave the defaults.
+  const own = logic.runSettings({...run, model: "D:\\best.pt", labeled: {tile_size: null}}, "detect");
+  assert.deepEqual([own.modelVersion, own.modelSize, own.trainPercent, own.trainTile, own.trainOverlap, own.trainKeypoints], ["yolo26", "n", "80", "", ".2", "1"]);
+  assert.deepEqual(logic.runSettings(null, "detect"), logic.DEFAULTS);
+  assert.equal(logic.runSettings(null, "pose").trainKeypoints, "2");
+  // The defaults are the ones the page starts with.
+  const page = readFileSync(join(__dirname, "..", "index.html"), "utf8");
+  for (const [id, value] of Object.entries(logic.DEFAULTS)) {
+    const field = page.match(new RegExp(`<(?:input|select) id="${id}"[^>]*>(?:.*?</select>)?`))[0];
+    const first = field.startsWith("<input") ? (field.match(/ value="([^"]*)"/) || ["", ""])[1]
+      : (field.match(/<option value="([^"]*)" selected/) || field.match(/<option value="([^"]*)"/))[1];
+    assert.equal(first, value, id);
+  }
+});
+
+test("a typed class order stays when the labels are counted again", () => {
+  const found = ["BROWN", "HOLE", "WHITE"];
+  assert.deepEqual(logic.classList("", null, found), found);
+  assert.deepEqual(logic.classList("BROWN, WHITE", ["BROWN", "WHITE"], found), found);  // Not edited.
+  assert.deepEqual(logic.classList("WHITE, HOLE , BROWN", found, found), ["WHITE", "HOLE", "BROWN"]);
+  // New labels go to the end, renamed ones disappear, names typed without any label stay.
+  assert.deepEqual(logic.classList("WHITE, item, SPARE", ["WHITE", "item"], ["HOLE", "WHITE"]), ["WHITE", "SPARE", "HOLE"]);
+  assert.deepEqual(logic.classList("WHITE, BROWN", null, found), found);  // Find classes, or another folder.
+});
+
+test("keypoint counts and the origin of weights are read", () => {
+  assert.deepEqual(logic.pointCounts({keypoints: {1: 3, 2: 28}}), [[2, 28], [1, 3]]);
+  assert.deepEqual([logic.pointCounts({}), logic.pointCounts(null)], [[], []]);
+  assert.deepEqual(logic.weightsOrigin("C:\\P\\Parts\\workflows\\Clips\\.aikensa\\runs\\r1\\output\\weights\\best.pt"), {run: "r1", place: "Parts / Clips"});
+  assert.deepEqual(logic.weightsOrigin("/home/me/Parts/.aikensa/runs/r2/output/weights/last.pt"), {run: "r2", place: "Parts"});
+  assert.equal(logic.weightsOrigin("yolo26n.pt"), null);
+});
+
 test("template filling leaves unknown placeholders visible", () => {
   assert.equal(logic.fill("{images} images, {missing}", {images: 6}), "6 images, {missing}");
 });

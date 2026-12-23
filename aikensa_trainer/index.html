@@ -91,7 +91,7 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <symbol id="app-icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
 <symbol id="app-icon-back" viewBox="0 0 24 24"><path d="M20 12H5m6-6-6 6 6 6"/></symbol>
 <symbol id="app-icon-chip" viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="2"/><rect x="9" y="9" width="6" height="6" rx="1"/><path d="M9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3"/></symbol>
-<symbol id="app-icon-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></symbol>
+<symbol id="app-icon-upload" viewBox="0 0 24 24"><path d="M12 16V3m-5 5 5-5 5 5M4 15v5h16v-5"/></symbol><symbol id="app-icon-download" viewBox="0 0 24 24"><path d="M12 3v13m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
 <symbol id="app-icon-refresh" viewBox="0 0 24 24"><path d="M20 8a8 8 0 0 0-14-2L3 9m0-6v6h6M4 16a8 8 0 0 0 14 2l3-3m0 6v-6h-6"/></symbol>
 <symbol id="app-icon-power" viewBox="0 0 24 24"><path d="M12 3v9M7 5a9 9 0 1 0 10 0"/></symbol>
 <symbol id="app-icon-close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
@@ -126,9 +126,11 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <div id="cropInputOption" class="card hidden"><h2 data-i="optionalCrops">Optional: classify detected parts</h2><p data-i="optionalCropsHelp">Use a detection checkpoint to crop parts instead of classifying whole images. Crops enter the same review explorer.</p><button class="btn" data-page="crops" data-i="generate">Generate crops</button></div>
 </section>
 <section id="results" class="hidden"><h1 data-i="stepResults">Results</h1>
-<div class="card"><div class="row"><div><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-results"/></svg><span data-i="runs">Training runs &amp; model comparison</span></h2><p data-i="runsHelp">Latest validation metrics are shown side by side. Compare runs using the same dataset and split.</p></div><button class="btn" id="importRun"><svg class="app-icon " aria-hidden="true" focusable="false"><use href="#app-icon-upload"/></svg><span data-i="importRun">Import previous run…</span></button><button class="btn" id="refreshRuns"><svg class="app-icon " aria-hidden="true" focusable="false"><use href="#app-icon-refresh"/></svg><span data-i="refresh">Refresh</span></button></div><div id="runGroupBar" class="run-groups"></div><div class="scroll"><table class="runs-table"><thead id="runsHead"></thead><tbody id="runsBody"></tbody></table></div><div id="emptyRuns" class="runs-empty"><p data-i="noRuns">Open a project to see its runs.</p><button class="btn primary icon-btn" data-page="training"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-train"/></svg><span data-i="goTrain">Go to training</span></button></div><pre id="runLog" class="hidden"></pre><section id="runCompare" class="run-block run-compare hidden" aria-live="polite"></section></div>
-<div class="card run-detail hidden" id="runDetail" aria-live="polite"></div>
+<div id="runsView">
+<div class="card"><div class="row"><div><h2 class="app-card-heading"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-results"/></svg><span data-i="runs">Training runs &amp; model comparison</span></h2><p data-i="runsHelp">Latest validation metrics are shown side by side. Compare runs using the same dataset and split.</p></div><button class="btn" id="importRun"><svg class="app-icon " aria-hidden="true" focusable="false"><use href="#app-icon-upload"/></svg><span data-i="importRun">Import previous run…</span></button><button class="btn" id="refreshRuns"><svg class="app-icon " aria-hidden="true" focusable="false"><use href="#app-icon-refresh"/></svg><span data-i="refresh">Refresh</span></button></div><div id="runGroupBar" class="run-groups"></div><div class="scroll"><table class="runs-table"><thead id="runsHead"></thead><tbody id="runsBody"></tbody></table></div><div id="emptyRuns" class="runs-empty"><p data-i="noRuns">Open a project to see its runs.</p><button class="btn primary icon-btn" data-page="training"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-train"/></svg><span data-i="goTrain">Go to training</span></button></div><section id="runCompare" class="run-block run-compare hidden"></section></div>
 <details class="card"><summary data-i="gpu">GPU status</summary><div class="metric" id="gpuName">—</div><p id="gpuDetail"></p><button class="btn" id="refreshGpu"><svg class="app-icon " aria-hidden="true" focusable="false"><use href="#app-icon-refresh"/></svg><span data-i="refresh">Refresh</span></button></details>
+</div>
+<div class="card run-detail hidden" id="runDetail"></div>
 </section>
 <section id="labeling" class="hidden"><div id="labelMenu" class="label-menu hidden" role="menu"></div>
 <div class="label-top"><button class="btn icon-btn" data-page="images"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-back"/></svg><span data-i="backImages">Back to images</span></button><button class="btn icon-btn" id="labelToggleExplorer" aria-controls="labelExplorerPanel" aria-expanded="true"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-images"/></svg><span data-i="stepImages">Images</span></button><h1 data-i="labeling">Label images</h1><span id="labelProgress" class="small" role="status"></span><button class="btn" id="openCropExport" data-i="labelCropExport">Export crops</button><button class="btn icon-btn" id="labelToTrain"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-train"/></svg><span data-i="stepTrain">Train</span></button><label class="label-autosave" id="labelAutoSaveToggle" for="labelAutoSave"><input type="checkbox" id="labelAutoSave" checked><span data-i="labelAutoSave">Auto-save</span></label><button class="btn" id="labelSave" data-i="labelSave">Save labels</button><button class="btn primary" id="labelSaveNext" data-i="labelSaveNext">Save &amp; next</button></div>
@@ -194,7 +196,7 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 </div>
 <div class="label-view"><canvas id="labelCanvas" aria-label="Image annotation canvas" tabindex="0"></canvas><div id="samRefineStatus" class="label-canvas-status hidden" role="status" data-i="samRefining">Refining box…</div></div><div id="labelImageInfo" class="label-info"></div>
 <details class="label-shortcuts"><summary data-i="labelShortcuts">Help &amp; shortcuts</summary><p class="label-legend" data-i="labelShortcutHelp">Ctrl+S: save · Ctrl+Enter: save &amp; next · A/D: previous/next · V: select · B: box · R: SAM box · P: point · L: line · E: example box · F: fit · G: suggest</p><p class="label-legend" data-i="labelInstructions">Drag to draw boxes or lines; click for points. For polygons or polylines, click vertices and press Enter to finish. Select and drag a shape or its handles to edit; use the mouse wheel to zoom.</p></details></div>
-<div class="label-panel label-properties"><label for="labelClass" data-i="labelClass">Label</label><input id="labelClass" value="item" list="labelRecentClasses"><datalist id="labelRecentClasses"></datalist><div id="labelState" class="label-info" role="status"></div>
+<div class="label-panel label-properties"><label for="labelClass" data-i="labelClass">Label</label><input id="labelClass" list="labelRecentClasses"><datalist id="labelRecentClasses"></datalist><div id="labelState" class="label-info" role="status"></div>
 <div class="label-inspector-tabs"><button class="btn active" id="labelObjectsTab" aria-controls="labelObjectsPane" aria-pressed="true" data-i="labelObjects">Annotations</button><button class="btn" id="labelAssistTab" aria-controls="autoAssist" aria-pressed="false" data-i="labelAssistTab">Assist</button></div>
 <div id="labelObjectsPane" class="label-inspector-pane"><div class="label-inspector-scroll"><details><summary data-i="labelGroup">Group ID (optional)</summary><input id="labelGroup" aria-label="Group ID" placeholder="1"><p class="label-legend" data-i="labelGroupHelp">For multiple keypoints of one object, give its points the same group ID. For two lines, draw two independent line shapes.</p></details><div id="labelSelection" class="label-selection hidden" role="group"><strong id="labelSelectionCount" role="status"></strong><select id="labelSelectionClass"></select><button type="button" class="btn" id="labelSelectionDelete" data-i="labelDeleteAll">Delete selected</button></div><ul id="labelShapes" class="label-shape-list" role="list"></ul><p class="label-legend" data-i="labelSelectHelp"></p></div>
 <div class="label-actions label-pinned-actions"><button class="btn" id="labelApply" data-i="labelApply">Apply to selected</button></div></div>
@@ -275,7 +277,8 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <div class="train-readiness" id="trainReadiness" role="group" data-ui-aria="trainReadiness">
 <section class="card train-live hidden" id="trainLive" aria-labelledby="trainLiveTitle"><h2 id="trainLiveTitle" role="status"></h2><p id="trainLiveRun" class="small muted"></p>
 <div id="trainLiveBars"><strong id="trainLiveEpoch"></strong><progress id="trainLiveTotal" max="1" aria-labelledby="trainLiveEpoch"></progress><span id="trainLivePhase" class="small"></span><progress id="trainLiveStep" class="thin" max="1" aria-labelledby="trainLivePhase"></progress></div>
-<p id="trainLiveDetail" class="small"></p><div class="toolbar"><button type="button" class="btn" id="trainLiveOpen" data-i="liveOpen">Open results</button><button type="button" class="btn" id="trainLiveStop" data-i="liveStop">Stop training</button></div></section>
+<p id="trainLiveDetail" class="small"></p><div class="toolbar"><button type="button" class="btn primary hidden" id="trainLiveExport" data-i="exportModel">Export model</button><button type="button" class="btn" id="trainLiveOpen" data-i="liveOpen">Open results</button><button type="button" class="btn" id="trainLiveStop" data-i="liveStop">Stop training</button></div></section>
+<p id="trainOthers" class="card train-live small hidden"></p>
 <div class="ready-item" id="readyTask"><span class="ready-dot" aria-hidden="true"></span><div><small data-i="readyTaskLabel">Task</small><strong id="readyTaskValue">—</strong></div></div>
 <div class="ready-item" id="readyData"><span class="ready-dot" aria-hidden="true"></span><div><small data-i="readyDataLabel">Training data</small><strong id="readyDataValue">—</strong><span id="readyDataHint" class="small"></span></div><button type="button" class="btn ready-action hidden" id="readyDataAction" data-page="review">Open labeling</button></div>
 <div class="ready-item" id="readyHardware"><span class="ready-dot" aria-hidden="true"></span><div><small data-i="readyHardwareLabel">Hardware</small><strong id="readyHardwareValue">—</strong><span id="readyHardwareHint" class="small"></span></div><button type="button" class="btn ready-action" id="trainGpuRefresh" data-ui-aria="refreshGpu"><svg class="app-icon" aria-hidden="true" focusable="false"><use href="#app-icon-refresh"/></svg></button></div>
@@ -387,11 +390,14 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <button class="btn danger" id="confirmProjectDelete" data-i="projectDeleteConfirm">Delete permanently</button>
 </div>
 </dialog>
+<div id="runMenu" class="label-menu hidden" role="menu"></div>
+<dialog id="runLogDialog" class="log-dialog" aria-labelledby="runLogTitle"><div class="log-head"><h2 id="runLogTitle"></h2><button type="button" class="btn" id="runLogClose" data-i="closeDialog" autofocus>Close</button></div><p id="runLogError" class="warning hidden"></p><pre id="runLogText" tabindex="0"></pre></dialog>
+<dialog id="plotDialog" class="plot-dialog"><button type="button" id="plotDialogClose"><img id="plotDialogImage" alt=""></button></dialog>
 <div id="toast" class="hidden" role="status"></div>
 <script>
 const text={
-en:{brand:"Training Studio",local:"LOCAL",workspace:"WORKSPACE",dashboard:"Dashboard",dataset:"Dataset preparation",training:"Train model",crops:"Detection → classification",project:"Project folder",projectHelp:"Choose an existing folder. Runs and crop batches are stored inside it.",browse:"Browse…",chooseParent:"Choose parent…",open:"Open",gpu:"GPU status",vram:"VRAM use depends on model, image size and batch size. Start small; a warning cannot guarantee that training will fit.",refresh:"Refresh",workflow:"Workflow",flowHelp:"Prepare labeled data → train a detector → crop detections → review classes → export classification data → train a classifier.",limitations:"Preview: browser annotation, auto-label review and SAHI inference are not yet available.",runs:"Training runs & model comparison",runsHelp:"Latest validation metrics are shown side by side. Compare runs using the same dataset and split.",run:"Run",task:"Task",model:"Model",status:"Status",metrics:"Final metrics",weights:"Weights",noRuns:"No runs yet. Open a project to see its runs.",convert:"LabelMe → YOLO",convertHelp:"Image and JSON files must share a name. The output must be a new folder. Splitting happens before slicing.",inputFolder:"Input image / LabelMe folder",outputFolder:"New output folder",detect:"Detection",pose:"Pose / keypoints",classify:"Classification",classes:"Classes (comma separated)",keypoints:"Keypoints per instance",tile:"Optional tile size in pixels",overlap:"Tile overlap fraction",skeletonHelp:"For two independent lines, set 2 keypoints and label each line as a separate LabelMe line.",createDataset:"Create dataset",trainHelp:"Choose a YOLO dataset YAML for detection/pose or a classification dataset folder containing train and val. The run is stored in the open project.",device:"Device",datasetPath:"Dataset path",modelPath:"Model name or local checkpoint (.pt)",weightsHelp:"Pretrained names download weights if needed. Use trusted checkpoint files only.",epochs:"Epochs",imageSize:"Image size",batch:"Batch size",startTraining:"Start training",generate:"Generate crops",cropHelp:"Run a trained detection model on a folder. Originals are never modified.",inputImages:"Image folder",detector:"Detector checkpoint (.pt)",confidence:"Confidence",review:"Review and assign",reviewHelp:"Select a batch, assign a class to each crop, or discard it. Use simple English class names.",cropBatch:"Crop batch",className:"Class name",previous:"Previous",assign:"Assign & next",discard:"Discard & next",next:"Next",exportClassification:"Export classification dataset",splitHelp:"All crops must be reviewed. Each class must have at least two source images; train and validation never share a source image.",export:"Export",needProject:"Choose and open a project first.",saved:"Saved",working:"Working…",done:"Completed",gpuUnavailable:"GPU unavailable",selectBatch:"Select a completed crop batch.",chooseName:"Enter a new folder name",confirmTrain:"Training may exhaust VRAM, especially at large image or batch sizes. Continue?",log:"Log",use:"Use",error:"Error"},
-ja:{brand:"学習スタジオ",local:"ローカル接続",workspace:"ワークスペース",dashboard:"ダッシュボード",dataset:"データセット準備",training:"モデル学習",crops:"検出 → 分類",project:"プロジェクトフォルダー",projectHelp:"既存フォルダーを選択してください。学習履歴と切り出し結果はその中に保存されます。",browse:"参照…",chooseParent:"保存先の親を選択…",open:"開く",gpu:"GPU 状態",vram:"必要 VRAM はモデル・画像サイズ・バッチ数で変わります。小さい設定から始めてください。警告は動作を保証しません。",refresh:"更新",workflow:"作業の流れ",flowHelp:"ラベル付きデータ準備 → 検出モデル学習 → 検出部分の切り出し → クラス確認 → 分類データ出力 → 分類モデル学習",limitations:"プレビュー：ブラウザー上のラベル編集、自動ラベル確認、SAHI 推論は未対応です。",runs:"学習履歴・モデル比較",runsHelp:"各実行の最終検証値を並べて表示します。同じデータと分割で比較してください。",run:"実行",task:"タスク",model:"モデル",status:"状態",metrics:"最終評価",weights:"重み",noRuns:"履歴はありません。プロジェクトを開いてください。",convert:"LabelMe → YOLO",convertHelp:"画像と JSON は同名にしてください。出力先は新規フォルダーです。分割後にスライスします。",inputFolder:"入力画像 / LabelMe フォルダー",outputFolder:"新規出力フォルダー",detect:"物体検出",pose:"姿勢 / キーポイント",classify:"画像分類",classes:"クラス名（カンマ区切り）",keypoints:"各物体の点数",tile:"スライスサイズ（任意・ピクセル）",overlap:"重複率",skeletonHelp:"2 本の線は、点数を 2 に設定し、各線を別の LabelMe の線としてラベル付けします。",createDataset:"データセット作成",trainHelp:"検出・姿勢は YOLO の YAML、分類は train と val を含むフォルダーを選択してください。履歴はプロジェクトに保存されます。",device:"デバイス",datasetPath:"データセットのパス",modelPath:"モデル名またはローカル重み (.pt)",weightsHelp:"学習済みモデル名は必要に応じてダウンロードします。信頼できる重みのみ使用してください。",epochs:"エポック",imageSize:"画像サイズ",batch:"バッチ数",startTraining:"学習開始",generate:"切り出し生成",cropHelp:"検出モデルでフォルダー内の画像を処理します。元画像は変更されません。",inputImages:"画像フォルダー",detector:"検出モデルの重み (.pt)",confidence:"信頼度",review:"確認と分類",reviewHelp:"結果を選び、各画像にクラスを割り当てるか破棄します。クラス名は英数字を使用してください。",cropBatch:"切り出し結果",className:"クラス名",previous:"前へ",assign:"割り当てて次へ",discard:"破棄して次へ",next:"次へ",exportClassification:"分類データ出力",splitHelp:"すべての画像を確認してください。各クラスに 2 枚以上の元画像が必要です。同じ元画像は学習・検証間で共有されません。",export:"出力",needProject:"先にプロジェクトを開いてください。",saved:"保存しました",working:"処理中…",done:"完了",gpuUnavailable:"GPU を使用できません",selectBatch:"完了した切り出し結果を選択してください。",chooseName:"新しいフォルダー名を入力",confirmTrain:"VRAM が不足する可能性があります。学習を開始しますか？",log:"ログ",use:"使用",error:"エラー"}};
+en:{closeDialog:"Close",brand:"Training Studio",local:"LOCAL",workspace:"WORKSPACE",dashboard:"Dashboard",dataset:"Dataset preparation",training:"Train model",crops:"Detection → classification",project:"Project folder",projectHelp:"Choose an existing folder. Runs and crop batches are stored inside it.",browse:"Browse…",chooseParent:"Choose parent…",open:"Open",gpu:"GPU status",vram:"VRAM use depends on model, image size and batch size. Start small; a warning cannot guarantee that training will fit.",refresh:"Refresh",workflow:"Workflow",flowHelp:"Prepare labeled data → train a detector → crop detections → review classes → export classification data → train a classifier.",limitations:"Preview: browser annotation, auto-label review and SAHI inference are not yet available.",runs:"Training runs & model comparison",runsHelp:"Latest validation metrics are shown side by side. Compare runs using the same dataset and split.",run:"Run",task:"Task",model:"Model",status:"Status",metrics:"Final metrics",weights:"Weights",noRuns:"No runs yet. Open a project to see its runs.",convert:"LabelMe → YOLO",convertHelp:"Image and JSON files must share a name. The output must be a new folder. Splitting happens before slicing.",inputFolder:"Input image / LabelMe folder",outputFolder:"New output folder",detect:"Detection",pose:"Pose / keypoints",classify:"Classification",classes:"Classes (comma separated)",keypoints:"Keypoints per instance",tile:"Optional tile size in pixels",overlap:"Tile overlap fraction",skeletonHelp:"For two independent lines, set 2 keypoints and label each line as a separate LabelMe line.",createDataset:"Create dataset",trainHelp:"Choose a YOLO dataset YAML for detection/pose or a classification dataset folder containing train and val. The run is stored in the open project.",device:"Device",datasetPath:"Dataset path",modelPath:"Model name or local checkpoint (.pt)",weightsHelp:"Pretrained names download weights if needed. Use trusted checkpoint files only.",epochs:"Epochs",imageSize:"Image size",batch:"Batch size",startTraining:"Start training",generate:"Generate crops",cropHelp:"Run a trained detection model on a folder. Originals are never modified.",inputImages:"Image folder",detector:"Detector checkpoint (.pt)",confidence:"Confidence",review:"Review and assign",reviewHelp:"Select a batch, assign a class to each crop, or discard it. Use simple English class names.",cropBatch:"Crop batch",className:"Class name",previous:"Previous",assign:"Assign & next",discard:"Discard & next",next:"Next",exportClassification:"Export classification dataset",splitHelp:"All crops must be reviewed. Each class must have at least two source images; train and validation never share a source image.",export:"Export",needProject:"Choose and open a project first.",saved:"Saved",working:"Working…",done:"Completed",gpuUnavailable:"GPU unavailable",selectBatch:"Select a completed crop batch.",chooseName:"Enter a new folder name",confirmTrain:"Start this training?",trainStarted:"Training started: {model} · {name}",runImported:"Run imported: {name}",cropsStarted:"Crop generation started",log:"Log",use:"Use",error:"Error"},
+ja:{closeDialog:"閉じる",brand:"学習スタジオ",local:"ローカル接続",workspace:"ワークスペース",dashboard:"ダッシュボード",dataset:"データセット準備",training:"モデル学習",crops:"検出 → 分類",project:"プロジェクトフォルダー",projectHelp:"既存フォルダーを選択してください。学習履歴と切り出し結果はその中に保存されます。",browse:"参照…",chooseParent:"保存先の親を選択…",open:"開く",gpu:"GPU 状態",vram:"必要 VRAM はモデル・画像サイズ・バッチ数で変わります。小さい設定から始めてください。警告は動作を保証しません。",refresh:"更新",workflow:"作業の流れ",flowHelp:"ラベル付きデータ準備 → 検出モデル学習 → 検出部分の切り出し → クラス確認 → 分類データ出力 → 分類モデル学習",limitations:"プレビュー：ブラウザー上のラベル編集、自動ラベル確認、SAHI 推論は未対応です。",runs:"学習履歴・モデル比較",runsHelp:"各実行の最終検証値を並べて表示します。同じデータと分割で比較してください。",run:"実行",task:"タスク",model:"モデル",status:"状態",metrics:"最終評価",weights:"重み",noRuns:"履歴はありません。プロジェクトを開いてください。",convert:"LabelMe → YOLO",convertHelp:"画像と JSON は同名にしてください。出力先は新規フォルダーです。分割後にスライスします。",inputFolder:"入力画像 / LabelMe フォルダー",outputFolder:"新規出力フォルダー",detect:"物体検出",pose:"姿勢 / キーポイント",classify:"画像分類",classes:"クラス名（カンマ区切り）",keypoints:"各物体の点数",tile:"スライスサイズ（任意・ピクセル）",overlap:"重複率",skeletonHelp:"2 本の線は、点数を 2 に設定し、各線を別の LabelMe の線としてラベル付けします。",createDataset:"データセット作成",trainHelp:"検出・姿勢は YOLO の YAML、分類は train と val を含むフォルダーを選択してください。履歴はプロジェクトに保存されます。",device:"デバイス",datasetPath:"データセットのパス",modelPath:"モデル名またはローカル重み (.pt)",weightsHelp:"学習済みモデル名は必要に応じてダウンロードします。信頼できる重みのみ使用してください。",epochs:"エポック",imageSize:"画像サイズ",batch:"バッチ数",startTraining:"学習開始",generate:"切り出し生成",cropHelp:"検出モデルでフォルダー内の画像を処理します。元画像は変更されません。",inputImages:"画像フォルダー",detector:"検出モデルの重み (.pt)",confidence:"信頼度",review:"確認と分類",reviewHelp:"結果を選び、各画像にクラスを割り当てるか破棄します。クラス名は英数字を使用してください。",cropBatch:"切り出し結果",className:"クラス名",previous:"前へ",assign:"割り当てて次へ",discard:"破棄して次へ",next:"次へ",exportClassification:"分類データ出力",splitHelp:"すべての画像を確認してください。各クラスに 2 枚以上の元画像が必要です。同じ元画像は学習・検証間で共有されません。",export:"出力",needProject:"先にプロジェクトを開いてください。",saved:"保存しました",working:"処理中…",done:"完了",gpuUnavailable:"GPU を使用できません",selectBatch:"完了した切り出し結果を選択してください。",chooseName:"新しいフォルダー名を入力",confirmTrain:"この学習を開始しますか？",trainStarted:"学習を開始しました：{model} · {name}",runImported:"学習を取り込みました：{name}",cropsStarted:"切り出しを開始しました",log:"ログ",use:"使用",error:"エラー"}};
 text.en.importRun="Import previous run…";text.ja.importRun="過去の学習を取り込む…";
 Object.assign(text.en,{imageArea:"Part of the image the model sees",imageAreaWhole:"Whole image",imageAreaCenter:"Centered square only",
   imageAreaWholeHelp:"Nothing is cut off: the image is resized to a square. For long parts, a larger image size keeps small defects visible.",
@@ -477,7 +483,18 @@ const t=key=>text[lang][key]||key;
 function translate(){document.documentElement.lang=lang;document.querySelectorAll("[data-ui-aria]").forEach(el=>el.setAttribute("aria-label",t(el.dataset.uiAria)));document.querySelectorAll("[data-i]").forEach(el=>el.textContent=t(el.dataset.i));["en","ja"].forEach(id=>{$(id).classList.toggle("active",lang===id);$(id).setAttribute("aria-pressed",String(lang===id))});$("settingsLanguage").value=lang;localStorage.setItem("aikensa-lang",lang);setTheme(localStorage.getItem("aikensa-theme")||"dark");updateRisk();renderProjectParent();renderProjectExplorer();renderWorkflows();if(window.labelEditor)window.labelEditor.translate();if(window.classificationReview)window.classificationReview.render();if(labelScanResult)renderLabelSummary();document.querySelectorAll("[data-ui-placeholder]").forEach(el=>el.placeholder=t(el.dataset.uiPlaceholder));$("imageAreaHelp").textContent=t($("imageArea").value==="whole"?"imageAreaWholeHelp":"imageAreaCenterHelp")}
 $("en").onclick=()=>{lang="en";translate();perform(()=>persistSettings({language:lang}))};$("ja").onclick=()=>{lang="ja";translate();perform(()=>persistSettings({language:lang}))};translate();$("project").value=rootProject;
 function setTheme(theme){const light=theme==="light",label=light?(lang==="ja"?"ダークモードに切り替え":"Switch to dark mode"):(lang==="ja"?"ライトモードに切り替え":"Switch to light mode");document.body.classList.toggle("light",light);$("theme").querySelector("use").setAttribute("href",light?"#app-icon-moon":"#app-icon-sun");$("theme").setAttribute("aria-label",label);$("theme").title=label;$("settingsTheme").value=theme;localStorage.setItem("aikensa-theme",theme)}$("theme").onclick=()=>{const theme=document.body.classList.contains("light")?"dark":"light";setTheme(theme);perform(()=>persistSettings({theme}))};setTheme(localStorage.getItem("aikensa-theme")||"dark");
-function toast(message){$("toast").textContent=message;$("toast").classList.remove("hidden");clearTimeout(toast.timer);toast.timer=setTimeout(()=>$("toast").classList.add("hidden"),7000)}
+// A notice in the corner, optionally with one button. It covers nothing for long and never moves the page.
+function toast(message,action=null){
+  const box=$("toast"),hide=()=>box.classList.add("hidden");
+  box.textContent=message;
+  if(action){
+    const button=document.createElement("button");
+    button.type="button";button.className="btn";button.textContent=action.label;
+    button.onclick=()=>{hide();action.run()};
+    box.append(button);
+  }
+  box.classList.remove("hidden");clearTimeout(toast.timer);toast.timer=setTimeout(hide,action?20000:7000);
+}
 async function api(path,data={}){const r=await fetch(path,{method:"POST",headers:{"Content-Type":"application/json","X-Trainer-Token":token},body:JSON.stringify(data)});const out=await r.json();if(!r.ok)throw Error(out.error||r.statusText);return out}
 async function perform(fn){try{await fn()}catch(e){toast(`${t("error")}: ${e.message}`)}}
 function finishAppClose(){
@@ -498,10 +515,11 @@ async function watchApp(){
   }
 }
 $("appClose").onclick=()=>perform(async()=>{
-  if(scopeBusy||window.labelEditor?.isSaving())throw Error(t("appCloseSaving"));
-  if(!confirm(t("appCloseConfirm")))return;
   $("appClose").disabled=true;
   try{
+    const question=window.trainingProgress?await window.trainingProgress.closeQuestion():t("appCloseConfirm");
+    if(scopeBusy||window.labelEditor?.isSaving())throw Error(t("appCloseSaving"));
+    if(!confirm(question))return;
     await preferenceWrites;
     await api("/app/close");
     finishAppClose();
@@ -564,7 +582,8 @@ document.querySelectorAll(".browse").forEach(button=>button.onclick=()=>perform(
 function renderWorkflows(){const select=$("workflowSelect");select.replaceChildren();const legacy=document.createElement("option");legacy.value="";legacy.textContent=scopeReady?t("legacyWorkflow"):t("workflowSelectFirst");select.append(legacy);for(const workflow of workflows){const option=document.createElement("option");option.value=workflow.path;option.textContent=`${workflow.name} · ${t(workflow.task)}`;select.append(option)}select.value=currentWorkflow?currentWorkflow.path:"";select.disabled=!scopeReady;$("createWorkflow").disabled=!scopeReady;$("activeScope").textContent=scopeReady?`${rootProject.replace(/[\\\/]+$/,"").split(/[\\\/]/).pop()} · ${currentWorkflow?currentWorkflow.name:t("legacyWorkflow")}`:"";$("activeScope").title=scopeReady?project:"";if(window.workflowUI)window.workflowUI.render()}
 let scopeBusy=false;
 function setScope(parent,workflow,available,runs,entry){
-  const next=workflow?workflow.path:parent;
+  const next=workflow?workflow.path:parent,changed=!scopeReady||next!==project,kept=["trainModel","trainSource","trainSourceMode","trainDataset"].map(id=>[id,$(id).value]);
+  if(changed&&next&&window.trainingForm)window.trainingForm.leaveTask();
   rootProject=parent;project=next;currentWorkflow=workflow;workflows=available;scopeReady=!!next;
   activeProjectEntry=entry;
   $("project").value=parent;$("projectStatus").textContent=parent;
@@ -573,31 +592,34 @@ function setScope(parent,workflow,available,runs,entry){
   }else{
     localStorage.removeItem("aikensa-project-root");localStorage.removeItem("aikensa-project");
   }
-  for(const id of ["trainDataset","trainClasses","classPrepareSource","classPrepareDestination","classOrganizedDestination","source","destination","autoModel","cropModel","samLocalModel","yoloeLocalModel"])$(id).value="";
-  $("classExportStatus").textContent="";$("trainingStatus").textContent="";$("runLog").classList.add("hidden");$("runLog").textContent="";
+  for(const id of ["trainDataset","classPrepareSource","classPrepareDestination","classOrganizedDestination","source","destination","autoModel","cropModel","samLocalModel","yoloeLocalModel"])$(id).value="";
+  $("classExportStatus").textContent="";$("trainingStatus").textContent="";
   $("labelSummary").textContent=t("directHelp");labelScanResult=null;
   $("trainSource").value=next?joinPath(next,"images"):"";$("cropSource").value="";
   $("trainTask").value=workflow?workflow.task:localStorage.getItem(`aikensa-task:${next}`)||"detect";
   $("trainSourceMode").value=$("trainTask").value==="classify"?"reviewed":"labeled";
-  resetClassFolders();
+  if(changed)resetClassFolders();
+  if(changed&&window.trainingForm)window.trainingForm.openTask(runs);
   updateTask();
+  if(!changed){for(const [id,value] of kept)$(id).value=value;updateSourceMode()}  // The same task was opened again: nothing that was set there is lost.
   $("autoMode").value=$("trainTask").value==="pose"?"pose":"detect";
   if($("autoMode").onchange)$("autoMode").onchange();
   renderWorkflows();renderProjectExplorer();renderRuns(runs);
   if(window.classificationReview)window.classificationReview.reset();
 }
-async function switchScope(parent,workflow,available,resetEditor=true,entry=activeProjectEntry){
+async function switchScope(parent,workflow,available,resetEditor=true,entry=activeProjectEntry,page="images"){
   if(scopeBusy)return false;
   scopeBusy=true;
   try{
     const next=workflow?workflow.path:parent;
+    if(resetEditor&&window.labelEditor?.flushAutoSave)await window.labelEditor.flushAutoSave();
     if(resetEditor&&window.labelEditor&&!window.labelEditor.canLeave())return false;
     const result=await api("/runs",{project:next});
     if(window.labelEditor&&!window.labelEditor.reset(true))return false;
     setScope(parent,workflow,available,result.runs,entry);
   }finally{scopeBusy=false}
-  // A task opens on its images; the project itself opens on its overview of tasks.
-  await navigateTo(workflow?"images":"dashboard");
+  // A task opens on its images, or at the current step when it is chosen in the header; the project opens on its overview of tasks.
+  await navigateTo(workflow?page:"dashboard");
   return true;
 }
 async function openProject(value){
@@ -650,6 +672,8 @@ $("confirmProjectDelete").onclick=async()=>{
     }else{
       renderProjectExplorer();
     }
+    const deleted=path=>pathWithinProject(path,entry.path);
+    window.trainingForm.forgetProject(deleted);window.forgetImport(deleted);window.labelEditor.forgetLabels(deleted);
     $("projectDeleteDialog").close();
     toast(t("projectDeleted").replace("{name}",entry.name));
   }catch(error){
@@ -659,9 +683,9 @@ $("confirmProjectDelete").onclick=async()=>{
     scopeBusy=false;
     $("confirmProjectDelete").disabled=$("cancelProjectDelete").disabled=false;
   }
-  if(active)await navigateTo("dashboard");
+  if(active)await navigateTo("home");
 };
-$("workflowSelect").onchange=()=>perform(async()=>{const selected=workflows.find(item=>item.path===$("workflowSelect").value)||null;try{await switchScope(rootProject,selected,workflows)}finally{renderWorkflows()}});
+$("workflowSelect").onchange=()=>perform(async()=>{const selected=workflows.find(item=>item.path===$("workflowSelect").value)||null;try{await switchScope(rootProject,selected,workflows,true,activeProjectEntry,window.workflowUI.step)}finally{renderWorkflows()}});
 // Task creation lives in training-plan.js.
 $("refreshProjects").onclick=()=>perform(refreshProjectExplorer);
 $("openProject").onclick=()=>perform(()=>openProject($("project").value.trim()));
@@ -677,7 +701,7 @@ $("refreshGpu").onclick=()=>perform(refreshGpu);
 // The Results table is drawn by run-groups.js (sub-project tabs, comparison table and chart).
 function renderRuns(runs){if(window.runGroups&&window.runGroups.render)window.runGroups.render(runs)}
 async function refreshRuns(){requireProject();const requested=project;const result=await api("/runs",{project:requested});if(project===requested)renderRuns(result.runs)}$("refreshRuns").onclick=()=>perform(refreshRuns);
-$("importRun").onclick=()=>perform(async()=>{requireProject();const selected=await api("/browse",{kind:"folder"});if(!selected.path)return;const r=await api("/runs/import",{project,folder:selected.path,experiment:window.runGroups&&window.runGroups.trainTarget?window.runGroups.trainTarget():undefined});toast(`${t("saved")}: ${r.id}`);await refreshRuns()});
+$("importRun").onclick=()=>perform(async()=>{requireProject();const selected=await api("/browse",{kind:"folder"});if(!selected.path)return;const r=await api("/runs/import",{project,folder:selected.path,experiment:window.runGroups&&window.runGroups.trainTarget?window.runGroups.trainTarget():undefined});await refreshRuns();toast(trainingFormLogic.fill(t("runImported"),{name:window.runGroups.label(r.id)||r.id}))});
 $("exportForm").onsubmit=e=>{e.preventDefault();perform(async()=>{const requested=project;const data=Object.fromEntries(["source","destination","task","classes","keypoints","tile_size","overlap"].map(id=>[id,$(id).value]));const r=await api("/export",data);if(project!==requested)return;toast(`${t("done")}: ${JSON.stringify(r.counts)}`);$("trainTask").value=data.task;updateTask();$("trainSourceMode").value="prepared";updateSourceMode();$("trainDataset").value=joinPath(data.destination,"dataset.yaml");await navigateTo("training")})};
 function updateClassFolderButtons(){
   const buttons=$("classFolderRows").querySelectorAll(".class-folder-remove");
@@ -740,8 +764,8 @@ $("trainBoxPadding").value=localStorage.getItem("aikensa-box-padding")||"3";
 $("trainBoxPadding").onchange=()=>{localStorage.setItem("aikensa-box-padding",$("trainBoxPadding").value);updateRisk()};
 $("trainSourceMode").onchange=updateSourceMode;
 var labelScanResult=null;
-function renderLabelSummary(){$("labelSummary").textContent=`${labelScanResult.images} ${t("summaryImages")}: ${labelScanResult.classes.join(", ") || "—"}`}
-async function scanLabels(){requireProject();const requested=project,folder=$("trainSource").value;const result=await api("/labels/summary",{folder,project:requested});if(project!==requested||$("trainSource").value!==folder)return;labelScanResult=result;$("trainClasses").value=result.classes.join(", ");$("labelSummary").removeAttribute("data-i");renderLabelSummary()}
+function renderLabelSummary(){$("labelSummary").textContent=[`${labelScanResult.images} ${t("summaryImages")}: ${labelScanResult.classes.join(", ") || "—"}`,window.trainingForm.mixedPoints()].filter(Boolean).join(" · ")}
+async function scanLabels(){requireProject();const requested=project,folder=$("trainSource").value;const result=await api("/labels/summary",{folder,project:requested});if(project!==requested||$("trainSource").value!==folder)return;labelScanResult=result;$("trainClasses").value=window.trainingForm.scannedClasses(folder,result.classes);$("labelSummary").removeAttribute("data-i");renderLabelSummary()}
 $("scanLabels").onclick=()=>perform(scanLabels);
 function updateModel(){const task=$("trainTask").value;$("datasetBrowse").dataset.kind=task==="classify"?"folder":"file";$("trainModel").value=$("modelVersion").value+$("modelSize").value+(task==="pose"?"-pose":task==="classify"?"-cls":"")+".pt";updateRisk()}
 function updateTask(){
@@ -788,27 +812,31 @@ $("trainForm").onsubmit=e=>{e.preventDefault();perform(async()=>{
   if(data.task==="classify")data.image_area=$("imageArea").value;
   if(window.augmentationForm)Object.assign(data,window.augmentationForm.payload(data.task));
   if(window.retrainForm&&window.retrainForm.active()){data.model=window.retrainForm.model();data.retrain=window.retrainForm.payload()}
-  if(!confirm(t("confirmTrain")+(window.trainingForm?"\n\n"+window.trainingForm.summary():"")+(window.retrainForm?window.retrainForm.confirmText():"")+(window.augmentationForm?"\n"+t("augRunLabel").replace("{value}",window.augmentationForm.summary()):"")))return;
-  scopeBusy=true;$("startTraining").disabled=true;$("trainingStatus").textContent=t("working");
+  const risk=$("risk").textContent;
+  const details=(risk?"\n\n"+risk:"")+(window.trainingForm?"\n\n"+window.trainingForm.summary():"")+(window.retrainForm?window.retrainForm.confirmText():"")+(window.augmentationForm?"\n"+t("augRunLabel").replace("{value}",window.augmentationForm.summary()):"");
+  scopeBusy=true;$("startTraining").disabled=true;  // Before the server is asked, so a double click starts one training.
   try{
+    if(!confirm((window.trainingProgress?await window.trainingProgress.startQuestion():t("confirmTrain"))+details))return;
+    $("trainingStatus").textContent=t("working");
     if(mode==="reviewed"){
       await window.classificationReview.saved();
       const prepared=await api("/classification/prepare-assigned",{project:data.project,...split});
       data.dataset=prepared.destination;
       $("trainDataset").value=prepared.destination;
     }
-    const r=await api("/train",data);$("trainingStatus").textContent=`${t("saved")}: ${r.id}`;toast($("trainingStatus").textContent);
-    if(window.trainingProgress)window.trainingProgress.follow(r.id);
+    const r=await api("/train",data);
+    $("trainingStatus").textContent=trainingFormLogic.fill(t("trainStarted"),{model:data.model.split(/[\\/]/).pop(),name:data.experiment||"Default"});toast($("trainingStatus").textContent);
+    if(window.trainingProgress)window.trainingProgress.follow(r.id,data.model);
   }catch(error){$("trainingStatus").textContent=`${t("error")}: ${error.message}`;throw error;
   }finally{scopeBusy=false;$("startTraining").disabled=false}
-  window.scrollTo(0,0);  // The Train page stays open: its side column shows the live progress.
+  if(window.innerWidth<1280)window.scrollTo(0,0);  // The Train page stays open. On a wide window the live progress is already in view.
 })};
 $("cropMethod").onchange=()=>{$("cropSahiOptions").classList.toggle("hidden",$("cropMethod").value!=="sahi")};
 $("cropForm").onsubmit=e=>{e.preventDefault();perform(async()=>{
   requireProject();if(scopeBusy)return;scopeBusy=true;
   try{
     const r=await api("/crops/start",{project,source:$("cropSource").value,model:$("cropModel").value,device:$("cropDevice").value,confidence:$("confidence").value,method:$("cropMethod").value,slice_width:$("sliceWidth").value,slice_height:$("sliceHeight").value,overlap_width:$("overlapWidth").value,overlap_height:$("overlapHeight").value});
-    toast(`${t("saved")}: ${r.id}`);await window.classificationReview.refresh(r.id);
+    toast(t("cropsStarted"));await window.classificationReview.refresh(r.id);
   }finally{scopeBusy=false}
   await navigateTo("review");
 })};

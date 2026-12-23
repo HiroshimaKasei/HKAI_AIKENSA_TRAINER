@@ -34,3 +34,18 @@ test("the remaining selection follows its shapes when others are deleted", () =>
   assert.deepEqual(L.afterRemoval([0, 3, 5], [1, 3]), [0, 3]);
   assert.deepEqual(L.afterRemoval([1, 2], [1, 2]), []);
 });
+
+test("a box has a handle at all four corners, each moving one x and one y", () => {
+  const shape = box(100, 200, 300, 400);
+  assert.deepEqual(L.handles(shape).map(handle => handle.point), [[100, 200], [300, 200], [300, 400], [100, 400]]);
+  const {x, y} = L.handleAt(shape, [303, 198], 8);
+  assert.deepEqual([x, y], [1, 0]);
+  assert.equal(L.handleAt(shape, [200, 300], 8), null);
+  const line = {shape_type: "line", points: [[0, 0], [50, 50]]};
+  assert.deepEqual(L.handleAt(line, [48, 50], 8), {x: 1, y: 1, point: [50, 50]});
+});
+
+test("a small box can still be grabbed in the middle, and the nearest corner is taken", () => {
+  assert.equal(L.handleAt(box(0, 0, 12, 12), [6, 6], 8), null);
+  assert.deepEqual(L.handleAt(box(0, 0, 12, 12), [11, 1], 8).point, [12, 0]);
+});

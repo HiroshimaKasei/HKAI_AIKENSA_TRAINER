@@ -21,6 +21,16 @@ test("the time left comes from the last epoch and is not guessed before the firs
     [{key: "liveSeconds", n: 1}, {key: "liveSeconds", n: 42}, {key: "liveMinutes", n: 5}, {key: "liveHours", h: 2, n: 5}]);
 });
 
+test("known failures get advice with the batch that was really used", () => {
+  const failed = {status: "failed", imgsz: 1280, batch: 8};
+  assert.deepEqual(L.failure({...failed, error_code: "gpu_oom"}), {key: "failGpuMemory", imgsz: 1280, batch: 8, used: undefined});
+  assert.equal(L.failure({...failed, error_code: "gpu_oom", progress: {batch_used: 2}}).used, 2);
+  assert.equal(L.failure({...failed, error_code: "gpu_oom", batch_used: 1}).key, "failGpuMemoryReduced");
+  assert.equal(L.failure({...failed, error_code: "ram_oom"}).key, "failPcMemory");
+  assert.equal(L.failure({...failed, error_code: "interrupted"}).key, "failInterrupted");
+  assert.equal(L.failure({...failed, error: "ValueError: x"}), null);
+});
+
 test("phases before the first batch have their own text, and the main score is chosen by task", () => {
   assert.equal(L.phase(run(null, "preparing")), "preparing");
   assert.equal(L.phase(run(null)), "loading");

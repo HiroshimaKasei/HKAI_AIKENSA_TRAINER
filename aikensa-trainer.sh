@@ -65,7 +65,7 @@ shortcut() {
   mkdir -p "$menu" || fail "The application menu folder could not be created."
   printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=AIKENSA Trainer" \
     "Exec=\"$ROOT/aikensa-trainer.sh\"" "Icon=$ROOT/aikensa_trainer/favicon.svg" \
-    "Terminal=false" "Categories=Development;" > "$file" || fail "The menu entry could not be written."
+    "Terminal=false" "StartupWMClass=aikensa-trainer" "Categories=Development;" > "$file" || fail "The menu entry could not be written."
   echo "Added AIKENSA Trainer to the application menu."
   desktop=$(xdg-user-dir DESKTOP 2>/dev/null)
   if [ -n "$desktop" ] && [ -d "$desktop" ] && [ "$desktop" != "$HOME" ]; then

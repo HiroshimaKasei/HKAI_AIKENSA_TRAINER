@@ -13,13 +13,11 @@ test("every run lands in exactly one sub-project; old runs go to Default", () =>
   assert.deepEqual(plain(L.groups([], [])), [{name: "Default", runs: []}]);
 });
 
-test("run numbers count from the oldest run of a group", () => {
-  const numbers = L.numbers([run("20260103"), run("20260101"), run("20260102")]);
-  assert.deepEqual([...numbers], [["20260101", 1], ["20260102", 2], ["20260103", 3]]);
-  // Jobs without a creation time use the UTC time in their id; imports have none and come last.
-  const mixed = L.numbers([run("import-ab", {created: undefined}), run("x", {created: "2026-12-11T08:00:00+00:00"}),
-    run("20261211-030000-cc", {created: undefined})]);
-  assert.deepEqual([...mixed], [["20261211-030000-cc", 1], ["x", 2], ["import-ab", 3]]);
+test("start times come from the job or its id, and only finished models can be exported", () => {
+  assert.equal(L.startTime(run("20261211-030000-cc", {created: undefined})), Date.UTC(2026, 11, 11, 3));
+  assert.equal(L.startTime(run("import-ab", {created: undefined})), null);
+  assert.deepEqual([L.exportable(run("1", {last: "a/last.pt"})), L.exportable(run("1", {status: "running", last: "a/last.pt"})), L.exportable(run("1"))], [true, false, false]);
+  assert.deepEqual([L.viewable(run("1", {status: "failed"})), L.viewable(run("1", {status: "running"}))], [false, true]);
 });
 
 test("metric columns follow the runs' tasks, and the best finished value is marked", () => {
@@ -73,7 +71,8 @@ test("redraws stop asking for data once nothing is missing", () => {
   assert.equal(L.needsHistory(active, undefined, 1000), true);
   assert.equal(L.needsHistory(active, {at: 1000}, 2000), false);
   assert.equal(L.needsHistory(active, {at: 1000}, 17000), true);
-  assert.equal(L.needsHistory(done, {at: 1000}, 1e9), false);
+  assert.equal(L.needsHistory(done, {at: 1000, live: false}, 1e9), false);
+  assert.equal(L.needsHistory(done, {at: 1000, live: true}, 1001), true);  // its last epochs are still missing
 });
 
 test("English and Japanese texts have the same keys", () => {

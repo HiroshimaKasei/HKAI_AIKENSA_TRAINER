@@ -1,8 +1,6 @@
 """Organize reviewed images and prepare source-separated classification datasets."""
 
-import hashlib
 import json
-import random
 import re
 import shutil
 import uuid
@@ -12,9 +10,11 @@ from pathlib import Path
 from PIL import Image
 
 from aikensa_trainer import crops, import_progress
-from aikensa_trainer.dataset import IMAGE_SUFFIXES, original_image
-from aikensa_trainer.projects import RESERVED_NAMES, choose_images, is_added_original, tiled_import_source, tiling_kind
+from aikensa_trainer.dataset import IMAGE_SUFFIXES, original_image, split_order
+from aikensa_trainer.projects import (RESERVED_NAMES, choose_images, file_digest, is_added_original, same_picture,
+                                      tiled_import_source, tiling_kind)
 from aikensa_trainer.training import project_root
+from aikensa_trainer.worker import write_job
 
 
 def _class_name(name):
@@ -84,14 +84,6 @@ def scan_class_folders(folder, parent=False):
     return {"folders": folders}
 
 
-def _digest(path):
-    result = hashlib.sha256()
-    with path.open("rb") as stream:
-        while block := stream.read(1 << 20):
-            result.update(block)
-    return result.hexdigest()
-
-
 def import_class_folders(project, rows):
     """Copy already sorted images into the workspace with their folder's class assigned.
 
@@ -120,7 +112,7 @@ def import_class_folders(project, rows):
         for position, item in enumerate(items):
             import_progress.report("checking", position, len(items))
             file = item["file"]
-            digest = _digest(file)
+            digest = file_digest(file)
             entry = seen.get(digest)
             if entry is not None:
                 if entry["label"] not in (None, item["label"]):
@@ -129,7 +121,7 @@ def import_class_folders(project, rows):
             entry = seen[digest] = {"label": item["label"]}
             for stored, stored_batch, index, label in existing.get(file.stat().st_size, []):
                 if stored not in digests:
-                    digests[stored] = _digest(stored)
+                    digests[stored] = file_digest(stored)
                 if digests[stored] == digest:
                     entry.setdefault("stored", []).append((stored_batch, index, label))
             if "stored" in entry:
@@ -143,7 +135,7 @@ def import_class_folders(project, rows):
         if result:
             data = {"id": batch, "source": " + ".join(row["folder"] for row in folders), "method": "import",
                     "status": "completed", "items": [entry["item"] for entry in result]}
-            (directory / "batch.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+            write_job(directory / "batch.json", data)
         else:
             directory.rmdir()
     except Exception:
@@ -187,6 +179,14 @@ def _added_sources(project, kind):
             if batch["status"] == "completed" and batch.get("prepared") == kind for item in batch["items"]}
 
 
+def _added_pictures(project):
+    """Files of the images already imported whole; tiles and end crops do not stand in their way."""
+    return [file for batch in crops.list_batches(project)
+            if batch["status"] == "completed" and batch.get("prepared", "full") == "full"
+            for file in (crops.batch_path(project, batch["id"]) / Path(item["file"]).name for item in batch["items"])
+            if file.is_file()]
+
+
 def import_images(project, source, tiling=None, percent=100, *, _source_label=None, _prepared="full"):
     if tiling is not None:
         root = project_root(project)
@@ -194,7 +194,7 @@ def import_images(project, source, tiling=None, percent=100, *, _source_label=No
             source_path = Path(source).expanduser().resolve()
             storage = (root / ".aikensa").resolve()
             if source_path == storage or storage in source_path.parents:
-                raise ValueError("Choose a folder outside the workspace storage")
+                raise ValueError("Choose a folder outside the task's internal storage")
         kind = tiling_kind(tiling)
         added = is_added_original(_added_sources(project, kind))
         with tiled_import_source(source, tiling, lambda inputs: choose_images(inputs, percent, added)) as tiled:
@@ -211,13 +211,16 @@ def import_images(project, source, tiling=None, percent=100, *, _source_label=No
         raise ValueError("Choose an existing image folder")
     storage = (root / ".aikensa").resolve()
     if source == storage or storage in source.parents:
-        raise ValueError("Choose a folder outside the workspace storage")
+        raise ValueError("Choose a folder outside the task's internal storage")
     images = sorted(p for p in source.rglob("*")
                     if p.is_file() and p.suffix.lower() in IMAGE_SUFFIXES
-                    and source in p.resolve().parents and storage not in p.resolve().parents)
+                    and source in p.resolve().parents and storage not in p.resolve().parents
+                    and not any(part.startswith(".aikensa") for part in p.relative_to(source).parts[:-1]))
     if not images:
         raise ValueError("No supported images found in the selected folder")
-    images = choose_images(images, percent, is_added_original(_added_sources(project, _prepared)))
+    by_path = is_added_original(_added_sources(project, _prepared))
+    by_content = same_picture(_added_pictures(project) if _prepared == "full" else [])
+    images = choose_images(images, percent, lambda image: by_path(image) or by_content(image))
     batch = uuid.uuid4().hex
     directory = root / ".aikensa" / "crops" / batch
     directory.mkdir(parents=True)
@@ -232,7 +235,7 @@ def import_images(project, source, tiling=None, percent=100, *, _source_label=No
             items.append({"file": name, "source": str(original_image(image, manifests)), "label": None})
         data = {"id": batch, "source": _source_label or str(source), "method": "import", "prepared": _prepared,
                 "status": "completed", "items": items}
-        (directory / "batch.json").write_text(json.dumps(data, indent=2), encoding="utf-8")
+        write_job(directory / "batch.json", data)
     except Exception:
         shutil.rmtree(directory)
         raise
@@ -366,7 +369,7 @@ def _class_rows(rows, workspace, minimum):
         if not path.is_dir():
             raise ValueError(f"Image folder for class {label} does not exist: {path}")
         if path == storage or path in storage.parents or storage in path.parents:
-            raise ValueError("Choose class folders outside the workspace's internal storage")
+            raise ValueError("Choose class folders outside the task's internal storage")
         if any(path == other or path in other.parents or other in path.parents for other in paths):
             raise ValueError("Choose separate, non-overlapping folders for each class")
         paths.append(path)
@@ -415,13 +418,11 @@ def _folder_assignment(items, labels, percentages):
     for label, sources in by_label.items():
         if len(sources) < len(splits):
             raise ValueError(f"Class {label} needs at least {len(splits)} distinct source images")
-    rng = random.Random(42)
     groups = set().union(*by_label.values())
     if len(groups) == sum(map(len, by_label.values())):
         assignment = {}
         for sources in by_label.values():
-            order = sorted(sources)
-            rng.shuffle(order)
+            order = split_order(sources)
             val_count = min(len(order) - len(splits) + 1, max(1, round(len(order) * percentages["val"] / 100)))
             test_count = (min(len(order) - val_count - 1, max(1, round(len(order) * percentages["test"] / 100)))
                           if "test" in percentages else 0)
@@ -431,22 +432,23 @@ def _folder_assignment(items, labels, percentages):
 
     # A source can supply crops for several classes. Seed every class in each split
     # before filling the remaining capacity, while keeping all crops from a source together.
-    ordered = [sorted(sources) for sources in sorted(by_label.values(), key=len)]
-    for _ in range(100):
-        assignment = {}
+    ordered = sorted(by_label.values(), key=len)
+    held = [split for split in ("val", "test") if split in percentages]
+    for seed in range(42, 142):
+        assignment, order = {}, split_order(groups, seed)
         for sources in ordered:
             missing = set(splits) - {assignment.get(source) for source in sources}
-            unused = [source for source in sources if source not in assignment]
+            unused = [source for source in order if source in sources and source not in assignment]
             if len(unused) < len(missing):
                 break
-            rng.shuffle(unused)
-            assignment.update(zip(unused, (split for split in splits if split in missing)))
+            # First in the order: validation and test, last: training, so that added images move few others.
+            if "train" in missing:
+                assignment[unused.pop()] = "train"
+            assignment.update(zip(unused, (split for split in held if split in missing)))
         else:
             counts = Counter(assignment.values())
-            remaining = sorted(groups - assignment.keys())
-            rng.shuffle(remaining)
-            for source in remaining:
-                split = max(splits, key=lambda name: len(groups) * percentages[name] / 100 - counts[name])
+            for source in (source for source in order if source not in assignment):
+                split = next((name for name in held if counts[name] < round(len(groups) * percentages[name] / 100)), "train")
                 assignment[source] = split
                 counts[split] += 1
             return assignment
@@ -484,31 +486,11 @@ def prepare_dataset(project, source, destination="", train_percent=80, val_perce
     if target.exists() or target == source or source in target.parents:
         raise ValueError("Choose a new dataset folder outside the classified image folder")
     percentages = _split_percentages(train_percent, val_percent, test_percent)
-    val, test = percentages["val"], percentages.get("test", 0)
     items, labels = _organized_items(source)
     if len(labels) < 2:
         raise ValueError("Classification requires at least two classes")
-    sources = sorted({item["source"] for item in items})
-    splits = list(percentages)
-    for label in labels:
-        if len({item["source"] for item in items if item["label"] == label}) < len(splits):
-            raise ValueError(f"Class {label} needs at least {len(splits)} distinct source images")
-    val_count = max(1, round(len(sources) * val / 100))
-    test_count = max(1, round(len(sources) * test / 100)) if test else 0
-    if val_count + test_count >= len(sources):
-        raise ValueError("Not enough source images for the requested split")
-    rng = random.Random(42)
-    for _ in range(3000):
-        order = sources[:]
-        rng.shuffle(order)
-        assignment = {s: ("val" if i < val_count else "test" if i < val_count + test_count else "train")
-                      for i, s in enumerate(order)}
-        if all(any(item["label"] == label and assignment[item["source"]] == split for item in items)
-               for label in labels for split in splits):
-            break
-    else:
-        raise ValueError("Could not produce a source-separated split with every class in each split")
-    return _write_dataset(target, items, labels, splits, assignment)
+    assignment = _folder_assignment(items, labels, percentages)
+    return _write_dataset(target, items, labels, percentages, assignment)
 
 
 def _write_dataset(target, items, labels, splits, assignment):
