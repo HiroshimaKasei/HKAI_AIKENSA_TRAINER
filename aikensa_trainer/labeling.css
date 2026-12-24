@@ -69,8 +69,23 @@ body.light .label-canvas-panel{--tool-surface:#f0f4f7;--tool-assist:#e1ebf1;--to
   .label-tool span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 #labelProgress{white-space:nowrap}
-#cropExportDialog{width:min(480px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:20px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px}
-#cropExportDialog::backdrop{background:#0009}
+#cropExportDialog,#labelReplaceDialog{width:min(480px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:20px;background:var(--panel);color:var(--text);border:1px solid var(--border);border-radius:8px}
+#cropExportDialog::backdrop,#labelReplaceDialog::backdrop{background:#0009}
+#labelReplaceDialog{width:min(620px,calc(100vw - 32px))}
+.label-replace-model{display:flex;align-items:center;gap:8px;margin:10px 0;font-weight:400}.label-replace-model.hidden{display:none}
+.label-replace-model input{width:auto;height:auto;flex:none}
+.label-replace-all{display:flex;justify-content:flex-end;margin-bottom:6px}.label-replace-all.hidden{display:none}
+.label-replace-all select{width:220px;flex:none}
+.label-replace-rows{list-style:none;margin:0;padding:0;max-height:min(360px,45vh);overflow:auto;overscroll-behavior:contain}
+.label-replace-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto 220px;gap:10px;align-items:center;padding:5px 0 5px 12px;margin-bottom:3px;box-shadow:inset 4px 0 0 var(--label-color,transparent)}
+.label-replace-row strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.label-replace-row span,.label-replace-row i{color:var(--muted);font-size:12px;font-style:normal}
+.label-replace-row.changed select{border-color:var(--blue)}
+#labelReplaceStatus{white-space:pre-line}#labelReplaceStatus:empty{display:none}
+.label-replace-last{display:flex;align-items:center;gap:12px}.label-replace-last.hidden{display:none}
+.label-replace-last p{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
+.label-suggestions-all{width:100%;margin-bottom:8px}
+.label-menu .label-menu-more{margin-top:4px;border-top:1px solid var(--border);border-radius:0 0 5px 5px}
 .crop-export-dimensions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .crop-export-option{border-top:1px solid var(--border);padding-top:12px;margin-top:12px}
 .crop-export-option p{margin:5px 0 0}

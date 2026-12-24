@@ -1,6 +1,6 @@
 # Future-agent handoff
 
-Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-23.
+Snapshot date: **2026-12-11 (Asia/Tokyo)**; session notes below run to 2026-12-24.
 
 ## User intent and current status
 
@@ -201,6 +201,17 @@ The user asked for Assist to work on all images of the project at once, with the
 - labeling.js / index.html: the Label all images section in Assist, progress and Stop, ◐ and the explorer filter. dataset.label_summary counts unchecked images for the Train page.
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
+
+## Session 2026-12-24: replace labels in all images
+
+The user asked for a tool that gives all detected parts a new ID, because some clips were detected with the wrong one.
+
+- relabel.py (new): `usage`, `replace` and `undo`. Records are in `.aikensa/label-changes/` of the task, the last 20.
+- label-replace.js (new): the dialog. Opened by **Replace labels…** in Annotations and Assist, and by **Replace in all images…** in the right-click menu, which puts the focus on the clicked label. labeling.js gives it the hooks (`replacer`): save the open image first, keep the editor still, show the new labels.
+- Assist: **Change all … to…** above the suggestions changes the label of the ticked ones before they are accepted.
+- `labeling._write_sidecar` now uses `replace_file`, which waits when another program briefly holds a label file on Windows.
+
+Verified on Windows: 208 Python and 139 JavaScript tests; page_check.py in the real window; and in the browser with a demo task of 6 images: replace with a new label, exchange two labels in unchecked images only, undo from the message and from the dialog, with the label files compared to a copy from before; English and Japanese, dark and light. 30,000 labels in 3,000 images took about 8 s. A real Label all images run with a small demo model (GPU) saved two labels in a subfolder; replacing only unchecked labels changed those and no checked ones, and it was refused while the run was going. Not run on Ubuntu.
 
 ## Session 2026-12-22/23: one-click export, a page that stays still, review of the whole app
 

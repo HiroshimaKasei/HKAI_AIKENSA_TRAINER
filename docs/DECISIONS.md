@@ -254,3 +254,11 @@ Requested by the user through the AIKENSA session, after a retrained detector ca
 - **Folder names name a task,** not workflow.json. A renamed or copied task folder used to block the whole project.
 - **Accepting suggestions stays an explicit action,** now also with Enter. Auto-save never saves an empty annotation; it only removes a label file that it created itself during the same visit and that has not changed since.
 - **Trainings that ended with the PC or the app** are marked failed when none of this server's workers runs them and their files are older than the server and unchanged for some minutes. A worker on another PC that shares the folder, or one that outlived a killed server, keeps writing and is left alone.
+
+## Replacing labels in all images (2026-12-24)
+
+- **One table from old to new labels,** applied at the same time, instead of a single "from/to". The same dialog then renames, merges and exchanges labels.
+- **Undo keeps a list of the changed annotations** (index, shape and old label), because two labels that became one cannot be told apart afterwards. The record is written before the first label file, so a replacement cut short by the PC can be taken back too. Undo restores only annotations that still have the same shape and the new label.
+- **All files or none:** if a file cannot be written, the ones already changed get their old labels back.
+- **Unchecked model labels stay unchecked.** Changing a name says nothing about whether the box is right.
+- **Not while labels are being read or written:** refused during Label all images and until a training has made its own copy of the labels.

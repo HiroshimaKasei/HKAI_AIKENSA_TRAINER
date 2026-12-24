@@ -1,4 +1,4 @@
-// Runs label-selection.js, label-autosave.js and labeling.js together in a small fake page with a server in memory.
+// Runs label-selection.js, label-autosave.js, label-replace.js and labeling.js together in a small fake page with a server in memory.
 const assert = require("node:assert/strict");
 const {readFileSync} = require("node:fs");
 const {join} = require("node:path");
@@ -47,6 +47,9 @@ function editor({tasks, storage = {}, confirm = () => true, prompt = () => ""}) 
     setAttribute(name, value) { this.attributes[name] = value; }
     addEventListener(type, listener) { this.listeners.push([type, listener]); }
     click() { if (!this.disabled && this.onclick) this.onclick({}); }
+    replaceWith(node) { this.parent.childNodes[this.parent.childNodes.indexOf(this)] = node; node.parent = this.parent; this.parent = null; }
+    showModal() { this.open = true; }
+    close() { this.open = false; }
     focus() { active = this; }
     blur() { if (active === this) active = null; }
     setPointerCapture() {}
@@ -101,6 +104,28 @@ function editor({tasks, storage = {}, confirm = () => true, prompt = () => ""}) 
       Object.assign(image, {shapes, model: false, revision: (image.revision || 0) + 1});
       return {revision: revision(image)};
     },
+    "/labels/usage": ({folder}) => {
+      const labels = {};
+      for (const image of folders[folder]) for (const {label} of image.shapes || []) {
+        const entry = labels[label] ||= {label, count: 0, images: 1, model: 0, model_images: 0};
+        entry.count++; if (image.model) entry.model++;
+      }
+      return {labels: Object.values(labels), images: folders[folder].filter(image => image.shapes).length, unreadable: [], last: server.last || null};
+    },
+    "/labels/replace": ({folder, changes, only_model}) => {
+      let count = 0;
+      server.before = JSON.stringify(folders[folder].map(image => image.shapes));
+      for (const image of folders[folder]) for (const shape of image.shapes || []) if (changes[shape.label] && (image.model || !only_model)) {
+        shape.label = changes[shape.label]; count++; image.revision = (image.revision || 0) + 1;
+      }
+      return server.last = {id: "c1", time: "2026-12-24T01:00:00+00:00", changes, count, images: count};
+    },
+    "/labels/replace-undo": () => {
+      JSON.parse(server.before).forEach((shapes, at) => Object.assign(folders[`${TASK}\\images`][at], {shapes, revision: 90 + at}));
+      const {count, images, changes} = server.last;
+      server.last = null;
+      return {count, images, changes, kept: 0};
+    },
     "/labels/thumbnail": () => ({image: "data:thumbnail"}),
     "/labels/predict": () => ({id: "1"}), "/labels/apply-all": () => ({id: "1"}), "/labels/prediction": () => server.job()
   };
@@ -108,7 +133,7 @@ function editor({tasks, storage = {}, confirm = () => true, prompt = () => ""}) 
   const context = {
     text: {en: {}, ja: {}}, $, t: key => context.text.en[key] || key, translate() {}, console,
     project: TASK, currentWorkflow: null, joinPath: (base, name) => `${base}\\${name}`, requireProject() {},
-    toast: message => page.toasts.push(message),
+    toast(message, action) { page.toasts.push(message); page.action = action; }, queueMicrotask,
     async perform(action) { try { await action(); } catch (error) { page.toasts.push(error.message); } },
     async api(path, data) {
       const copy = JSON.parse(JSON.stringify(data));
@@ -143,7 +168,7 @@ function editor({tasks, storage = {}, confirm = () => true, prompt = () => ""}) 
   };
   context.window = context;
   vm.createContext(context);
-  for (const file of ["label-selection.js", "label-autosave.js", "labeling.js"])
+  for (const file of ["label-selection.js", "label-autosave.js", "label-replace.js", "labeling.js"])
     vm.runInContext(readFileSync(join(__dirname, "..", file), "utf8"), context, {filename: file});
 
   const settle = async () => { for (let i = 0; i < 15; i++) await new Promise(resolve => setImmediate(resolve)); };
@@ -536,7 +561,7 @@ test("Enter accepts the checked suggestions and a ticked box does not stop the s
   const page = await opened(images(3));
   page.server.job = () => ({status: "completed", suggestions: [box("CLIP", 100, 100, 200, 200), box("CLIP", 300, 100, 400, 200)], warnings: []});
   page.key("g"); await page.settle(); await page.advance(1000);
-  assert.equal(page.$("autoSuggestions").children.length, 2);
+  assert.equal(page.$("autoSuggestions").children.length, 3);  // Two suggestions, below the menu for all of them.
   page.key("Enter", {ctrlKey: true}); await page.settle();
   assert.deepEqual([page.rows, page.at], [0, "p0.png"], "Ctrl+Enter never accepts");
   page.$("autoDiscard").focus(); page.key("Enter");
@@ -549,6 +574,93 @@ test("Enter accepts the checked suggestions and a ticked box does not stop the s
   assert.equal(page.at, "p1.png");
   page.$("labelClass").focus(); page.key("d"); await page.settle();
   assert.equal(page.at, "p1.png", "typing a label is not a shortcut");
+});
+
+const row = (page, label) => page.$("labelReplaceRows").children.find(item => item.children[0].textContent === label);
+const pick = (page, label, value) => { const select = row(page, label).children[3]; select.value = value; select.onchange(); };
+
+test("a wrong label is replaced in all images from its right-click menu, and can be taken back", async () => {
+  const list = images(3, i => ({shapes: [box("CLIP", 400, 200, 600, 400), ...(i ? [box("HOLE", 10, 10, 60, 60)] : [])]})), page = await opened(list);
+  page.$("labelClass").value = "CLIP";
+  page.pointer("contextmenu", [500, 300]);
+  const menu = page.$("labelMenu").children;
+  assert.equal(menu[menu.length - 1].textContent, "Replace in all images…");
+  menu[menu.length - 1].click(); await page.settle();
+  assert.equal(page.$("labelReplaceDialog").open, true);
+  assert.deepEqual(page.$("labelReplaceRows").children.map(item => item.children.slice(0, 2).map(node => node.textContent)), [["CLIP", "3 in 1 images"], ["HOLE", "2 in 1 images"]]);
+  assert.equal(page.focused, row(page, "CLIP").children[3], "the label that was clicked is ready to be changed");
+  assert.equal(page.$("labelReplaceStart").disabled, true);
+  page.key("d"); await page.settle();
+  assert.equal(page.at, "p0.png", "the editor's shortcuts wait");
+  page.context.prompt = () => " GREY ";
+  pick(page, "CLIP", "\u0000new");
+  assert.deepEqual([page.$("labelReplaceStart").textContent, row(page, "CLIP").children[3].value], ["Replace 3 labels", "GREY"]);
+  page.$("labelReplaceStart").click(); await page.settle();
+  assert.deepEqual(list.map(image => image.shapes[0].label), ["GREY", "GREY", "GREY"]);
+  assert.deepEqual([page.$("labelReplaceDialog").open, page.at, page.labels, page.last], [false, "p0.png", ["GREY"], "3 labels replaced in 3 images."]);
+  assert.equal(page.$("labelClass").value, "GREY", "the next box gets the new label too");
+  // The open image has the new revision: going on with it is not refused.
+  page.tool("rectangle"); page.drag([50, 50], [150, 150]); await page.advance(1500);
+  assert.deepEqual([list[0].shapes.length, page.$("labelState").textContent], [2, "Auto-saved"]);
+  assert.equal(page.action.label, "Undo");
+  page.action.run(); await page.settle();
+  assert.deepEqual([page.labels, page.last], [["CLIP"], "3 labels are back as they were."]);
+});
+
+test("two labels can be exchanged, and unsaved work comes first", async () => {
+  const list = images(2, labeled), page = await drawing(list);
+  page.drag([50, 50], [150, 150]);
+  page.$("labelReplaceOpen").onclick(); await page.settle();
+  assert.equal(list[0].shapes.length, 2, "the new box is saved and counted");
+  page.$("labelReplaceCancel").click();
+  list[1].shapes.push(box("HOLE", 10, 10, 60, 60));
+  page.$("labelReplaceOpen").onclick(); await page.settle();
+  pick(page, "CLIP", "HOLE"); pick(page, "HOLE", "CLIP");
+  page.$("labelReplaceStart").click(); await page.settle();
+  assert.deepEqual(page.server.calls.find(call => call[0] === "/labels/replace")[1].changes, {CLIP: "HOLE", HOLE: "CLIP"});
+  // An emptied image waits for a decision, so nothing is replaced behind it.
+  page.focused.blur();
+  page.key("a", {ctrlKey: true}); page.key("Delete");
+  assert.equal(page.rows, 0);
+  page.$("labelReplaceOpen").onclick(); await page.settle();
+  assert.deepEqual([page.$("labelReplaceDialog").open, page.last], [false, "Save or discard the changes to this image first."]);
+});
+
+test("all labels can become one, or only those a model gave", async () => {
+  const list = images(3, i => ({shapes: [box(["CLIP", "HOLE", "CLIP"][i], 400, 200, 600, 400)], model: i > 0})), page = await opened(list);
+  page.$("autoAllReplace").onclick(); await page.settle();
+  assert.equal(page.$("labelReplaceModelText").textContent, "Only model labels that are not checked yet (2)");
+  page.$("labelReplaceModel").checked = true; page.$("labelReplaceModel").onchange();
+  const all = page.$("labelReplaceAll").children[0];
+  all.value = "HOLE"; all.onchange();
+  assert.equal(page.$("labelReplaceStart").textContent, "Replace 1 labels");  // HOLE itself stays.
+  page.server.refuse = ["/labels/replace", Error("A training is reading these labels. Try again when its first epoch has started")];
+  page.$("labelReplaceStart").click(); await page.settle();
+  assert.deepEqual([page.$("labelReplaceDialog").open, page.$("labelReplaceStatus").textContent.includes("A training is reading"), page.$("labelReplaceStart").disabled], [true, true, false]);
+  page.server.refuse = null;
+  page.$("labelReplaceStart").click(); await page.settle();
+  assert.deepEqual(list.map(image => image.shapes[0].label), ["CLIP", "HOLE", "HOLE"]);
+  assert.deepEqual(page.server.calls.filter(call => call[0] === "/labels/replace").pop()[1], {project: TASK, folder: `${TASK}\\images`, changes: {CLIP: "HOLE"}, only_model: true});
+  // The dialog also takes back the last replacement, later on.
+  page.$("labelReplaceOpen").onclick(); await page.settle();
+  assert.match(page.$("labelReplaceLastText").textContent, /CLIP → HOLE\. 1 labels/);
+  page.$("labelReplaceUndo").click(); await page.settle();
+  assert.deepEqual(list.map(image => image.shapes[0].label), ["CLIP", "HOLE", "CLIP"]);
+});
+
+test("all checked suggestions get another label at once", async () => {
+  const page = await opened(images(1));
+  page.$("autoModel").value = "m.pt";
+  page.server.job = () => ({status: "completed", suggestions: [box("CLIP", 10, 10, 60, 60), box("CLIP", 100, 10, 160, 60), box("CLIP", 200, 10, 260, 60)], warnings: []});
+  page.key("g"); await page.settle(); await page.advance(1000);
+  const all = () => page.$("autoSuggestions").children[0];
+  assert.equal(all().children[0].textContent, "Change all 3 to…");
+  const checkbox = page.$("autoSuggestions").children[2].children[0].children[0];
+  checkbox.checked = false; checkbox.onchange();
+  assert.equal(all().children[0].textContent, "Change all 2 to…");
+  page.context.prompt = () => "HOLE";
+  all().value = "\u0000new"; all().onchange();
+  assert.deepEqual(page.$("autoSuggestions").children.slice(1).map(item => item.children[1].value), ["HOLE", "CLIP", "HOLE"]);
 });
 
 test("the zoom stays for images of the same size until Fit", async () => {

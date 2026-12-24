@@ -13,6 +13,7 @@ from pathlib import Path
 from PIL import Image
 
 from aikensa_trainer.dataset import IMAGE_SUFFIXES, box_iou, orientation, overlapping_pairs
+from aikensa_trainer.worker import replace_file
 
 SAVE_LOCK = threading.Lock()
 # Set in a sidecar when a model run saved labels into it; any save from the editor removes it.
@@ -110,7 +111,7 @@ def _write_sidecar(sidecar, data):
                                          suffix=".tmp", delete=False) as stream:
             temp_path = Path(stream.name)
             stream.write(raw)
-        os.replace(temp_path, sidecar)
+        replace_file(temp_path, sidecar)
     finally:
         if temp_path is not None and temp_path.exists():
             temp_path.unlink()

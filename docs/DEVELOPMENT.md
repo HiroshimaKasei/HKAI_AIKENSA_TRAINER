@@ -30,7 +30,7 @@ The launcher installs torch/torchvision from the CUDA 12.8 wheel index when requ
 node --test aikensa_trainer/tests/test_*.js
 ~~~
 
-The Python suite covers project/storage behavior, annotation and crop export, dataset preparation, training configuration, model assistance, settings, and HTTP boundaries. Some error-path tests deliberately print tracebacks and HTTP failures; use the suite summary and exit code to assess success. Node tests use the built-in test runner and require no npm installation; `test_label_editor.js` runs labeling.js in a small made-up page. Latest baseline: 200 Python and 135 JavaScript tests passed on 2026-12-23 (Windows); see HANDOFF.md for scope.
+The Python suite covers project/storage behavior, annotation and crop export, dataset preparation, training configuration, model assistance, settings, and HTTP boundaries. Some error-path tests deliberately print tracebacks and HTTP failures; use the suite summary and exit code to assess success. Node tests use the built-in test runner and require no npm installation; `test_label_editor.js` runs labeling.js in a small made-up page. Latest baseline: 208 Python and 139 JavaScript tests passed on 2026-12-24 (Windows); see HANDOFF.md for scope.
 
 ## Manual checks for future changes
 

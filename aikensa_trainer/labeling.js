@@ -1,4 +1,5 @@
 (() => {
+  for (const language of ["en", "ja"]) Object.assign(text[language], labelReplacer.texts[language]);
   Object.assign(text.en, {
     labeling: "Label images", labelUseDataset: "Use folder for dataset", labelSave: "Save labels",
     labelExplorer: "Image explorer", labelExplorerHelp: "Select a folder, then open an image. JSON labels are saved beside it.",
@@ -16,7 +17,7 @@
     labelNewClassPrompt: "Name of the new label:", labelBadClass: "Labels cannot be empty or contain commas.",
     labelMenuTitle: "Change label", labelMenuTitleMany: "Change label of {count}",
     labelSelectHelp: "Right-click an annotation or a suggestion to change its label. To select several annotations, drag a box around them with Select. Start on an empty spot, or hold Shift to start anywhere. Ctrl+click adds or removes one.",
-    labelSelected: "{count} selected", labelChangeAll: "Change label to…", labelDeleteAll: "Delete selected",
+    labelSelected: "{count} selected", labelChangeAll: "Change label to…", labelChangeSuggested: "Change all {count} to…", labelDeleteAll: "Delete selected",
     labelApply: "Apply to selected", labelDeleteObject: "Delete annotation {object}", labelUnsaved: "Discard unsaved annotation changes?",
     labelEmpty: "Save an empty annotation as a confirmed negative image?",
     labelNeedImage: "Open an image first.", labelNeedClass: "Enter a label first.",
@@ -50,7 +51,7 @@
     labelNewClassPrompt: "新しいラベル名：", labelBadClass: "ラベル名は空にできず、カンマも使えません。",
     labelMenuTitle: "ラベルを変更", labelMenuTitleMany: "{count} 件のラベルを変更",
     labelSelectHelp: "図形や候補を右クリックするとラベル名を変更できます。複数のラベルを選ぶには、「選択」ツールで囲むようにドラッグします。何もない場所から始めるか、Shift を押しながらどこからでも始められます。Ctrl+クリックで 1 つずつ追加・解除できます。",
-    labelSelected: "{count} 件を選択中", labelChangeAll: "ラベルを変更…", labelDeleteAll: "選択した図形を削除",
+    labelSelected: "{count} 件を選択中", labelChangeAll: "ラベルを変更…", labelChangeSuggested: "{count} 件すべてを変更…", labelDeleteAll: "選択した図形を削除",
     labelApply: "選択した図形に適用", labelDeleteObject: "ラベル {object} を削除", labelUnsaved: "未保存の変更を破棄しますか？",
     labelEmpty: "ラベルなし画像として保存しますか？", labelNeedImage: "先に画像を開いてください。",
     labelNeedClass: "先にラベル名を入力してください。", labelNeedSelection: "先に図形を選択してください。",
@@ -572,9 +573,10 @@
     if (!hits.some(index => state.selection.has(index))) selectShape(hits[hits.length - 1]);
     draw();
     const indices = [...state.selection], path = state.path;
-    showLabelMenu(event, indices.map(index => state.shapes[index]), label => { if (state.path === path) relabel(indices, label); });
+    showLabelMenu(event, indices.map(index => state.shapes[index]), label => { if (state.path === path) relabel(indices, label); }, true);
   }
-  function showLabelMenu(event, shapes, change) {
+  // everywhere: these are saved annotations, so their label can also be replaced in all images.
+  function showLabelMenu(event, shapes, change, everywhere = false) {
     const menu = $("labelMenu"), labels = labelChoices(), used = new Set(shapes.map(shape => shape.label));
     const title = document.createElement("div");
     title.className = "label-menu-title";
@@ -598,6 +600,12 @@
       button.classList.toggle("current", used.size === 1 && used.has(label));
       return button;
     }), item(t("labelNewClass"), "", "", () => { closeLabelMenu(); choose(newLabelName(shapes[0].label)); }));
+    if (everywhere) {
+      const all = item(t("labelReplaceOpen"), "", "", () => { closeLabelMenu(); perform(() => replacer.open(shapes[0].label)); });
+      all.classList.add("label-menu-more");
+      menu.append(all);
+    }
+    menu.dataset.labels = labels.length;
     menu.classList.remove("hidden");
     // Beside the pointer, but always fully inside the window.
     menu.style.left = `${Math.max(4, Math.min(event.clientX + 2, innerWidth - menu.offsetWidth - 4))}px`;
@@ -614,7 +622,7 @@
     const items = [...$("labelMenu").querySelectorAll("button")], at = items.indexOf(document.activeElement);
     const step = {ArrowDown: 1, ArrowUp: -1}[event.key];
     if (step) items[(at + step + items.length) % items.length].focus();
-    else if (/^[1-9]$/.test(event.key) && Number(event.key) < items.length) items[Number(event.key) - 1].click();
+    else if (/^[1-9]$/.test(event.key) && Number(event.key) <= Number($("labelMenu").dataset.labels)) items[Number(event.key) - 1].click();
     else if (event.key === "Escape" || event.key === "Tab") closeLabelMenu();
     else return;
     event.preventDefault();
@@ -647,11 +655,13 @@
   function renderSuggestions() {
     const list = $("autoSuggestions"), labels = labelChoices();
     list.replaceChildren();
+    if (state.suggestions.length > 1) list.append(suggestionsPicker(labels));
     state.suggestions.forEach((shape, index) => {
       const label = document.createElement("label"), checkbox = document.createElement("input");
       checkbox.type = "checkbox"; checkbox.checked = !state.excludedSuggestions.has(index);
       checkbox.onchange = () => {
         if (checkbox.checked) state.excludedSuggestions.delete(index); else state.excludedSuggestions.add(index);
+        if (state.suggestions.length > 1) list.children[0].replaceWith(suggestionsPicker(labelChoices()));
         draw();
       };
       label.append(checkbox, document.createTextNode(`${index + 1}.${shape.shape_type === "rectangle" ? "" : ` ${shapeName(shape)}`}`));
@@ -671,6 +681,23 @@
       list.append(row);
     });
     renderShapes();  // Suggested labels are offered and numbered like the others.
+  }
+
+  // One label for all checked suggestions, for a model that names the parts wrongly.
+  function suggestionsPicker(labels) {
+    const picker = document.createElement("select"), prompt = document.createElement("option"), checked = checkedSuggestions();
+    prompt.value = ""; prompt.textContent = fill("labelChangeSuggested", {count: checked.length});
+    picker.className = "label-suggestions-all";
+    picker.setAttribute("aria-label", prompt.textContent);
+    picker.append(prompt);
+    fillLabelPicker(picker, labels);
+    picker.disabled = !checked.length;
+    picker.onchange = () => {
+      const label = picker.value && pickedLabel(picker, checked[0].label);
+      if (label && !state.loading && !state.saving) for (const shape of checkedSuggestions()) shape.label = label;
+      renderSuggestions(); draw();
+    };
+    return picker;
   }
 
   // Labels offered for annotations: those saved anywhere in the folder, plus this session's. Sorted, so
@@ -1530,6 +1557,37 @@
     }
   }
   $("autoAllStart").onclick = () => perform(labelAllImages);
+
+  const replacer = labelReplacer.create({$, t, api, toast, perform, hooks: {
+    place: () => ({project, folder: state.folder}),
+    name: baseName, labels: labelChoices, newLabel: newLabelName,
+    color: label => labelSelection.colorOf(label, labelChoices()),
+    async ready() {
+      if (applyAllRunning()) throw Error(t("labelReplaceRunning"));
+      if (!state.folder) throw Error(t("labelSelectFolder"));
+      await flushAutoSave();
+      if (locked()) return false;
+      if (dirty() || state.gesture) throw Error(t("autoAllDirty"));
+      return true;
+    },
+    // The open image cannot be edited or left while its label file is being changed.
+    async hold(action) {
+      state.loading = true; status();
+      try { return await action(); } finally { state.loading = false; status(); }
+    },
+    // changes: {old: new}; all: the old labels are not used any more.
+    async changed(place, changes, all) {
+      if (project !== place.project || !state.folder) return;
+      const current = $("labelClass").value.trim();
+      if (all) for (const label of Object.keys(changes)) state.recentLabels.delete(label);
+      if (all && Object.hasOwn(changes, current)) useLabel(changes[current]);
+      await loadFolder(state.folder);
+      if (state.path) await openImage(state.path, true);
+      state.folderLabels = [];
+      await loadFolderLabels(state.folder);
+    }
+  }});
+  for (const id of ["labelReplaceOpen", "autoAllReplace"]) $(id).onclick = () => perform(() => replacer.open());
   $("autoAllStop").onclick = () => perform(async () => {
     if (!applyAllRunning() || !applyAll.id) return;
     $("autoAllStop").disabled = true;
@@ -1735,7 +1793,7 @@
   const tick = element => element.tagName === "INPUT" && ["checkbox", "radio"].includes(element.type);
   const typing = element => element.isContentEditable || (/^(INPUT|TEXTAREA|SELECT)$/.test(element.tagName) && !tick(element));
   window.addEventListener("keydown", event => {
-    if ($("labeling").classList.contains("hidden") || $("cropExportDialog").open || event.isComposing) return;
+    if ($("labeling").classList.contains("hidden") || $("cropExportDialog").open || replacer.isOpen || event.isComposing) return;
     const modified = event.ctrlKey || event.metaKey, key = event.key.toLowerCase();
     if (modified && (key === "s" || key === "enter")) {
       event.preventDefault();
@@ -1774,6 +1832,7 @@
   new ResizeObserver(resize).observe(canvas.parentElement);
   function translateEditor() {
     $("labelAutoSaveToggle").title = t("labelAutoSaveHelp");
+    $("labelReplaceOpen").title = $("autoAllReplace").title = t("labelReplaceTitle");
     [["labelFolder", "labelFolderAria"], ["labelCanvas", "labelCanvasAria"],
      ["labelZoomIn", "labelZoomInAria"], ["labelZoomOut", "labelZoomOutAria"], ["labelGroup", "labelGroup"]]
       .forEach(([id, key]) => $(id).setAttribute("aria-label", t(key)));

@@ -23,6 +23,7 @@ The window's X presses the page's own Close button, so both ask the same questio
 | dataset.py | LabelMe-to-YOLO conversion, shape validation/export rules, source grouping and tiling provenance, the split by file name hash with class coverage (`val_missing`), and the keypoint flip order (`flip_idx`, `lines_against`). |
 | labeling.py | Image/sidecar access, validation, revision-aware saves, label summaries. `/labels/save` with `shapes: null` removes a label file that auto-save created. |
 | label_crops.py | Class-folder PNG crops from annotations, fixed-size cropping, provenance manifest. |
+| relabel.py | Replace labels in all label files of a folder (`/labels/usage`, `/labels/replace`, `/labels/replace-undo`). Works under `labeling.SAVE_LOCK`, changes only `label`, and writes a record to `.aikensa/label-changes/` before the first file, which undo reads. |
 | autolabel.py, autolabel_models.py, autolabel_worker.py | Prediction job orchestration (one image, batch crop export, Label all images with Stop), model catalog/cache, YOLO/SAM/YOLOE/World inference. |
 | crops.py, crop_worker.py | Detector-generated crop batches and associated background work. |
 | classification.py | Image batches, import of sorted class folders (duplicates found by content), single and bulk class changes, class counts, organized exports and classification dataset preparation. |
@@ -41,6 +42,7 @@ The window's X presses the page's own Close button, so both ask the same questio
 | run-groups.js | Results page run list: sub-project tabs, comparison table, overlay chart, and the Train page sub-project picker. index.html's renderRuns delegates to it; it loads before run-results.js and calls `window.runResults` for View results and Export. The list refreshes every 10 seconds, so every part is drawn again only when its content changed (`changed()`, `place()`). Pure helpers exported for Node tests. |
 | run-results.js | Results page run detail: metric cards, SVG training curve, plots, Try the model panel and interactive viewer (threshold, ground-truth matching, filters). Wraps renderRuns and translate; pure helpers exported for Node tests. |
 | label-selection.js | Label colours and selection geometry of the annotation editor (box select, moving several shapes). No page access; exported for Node tests. The palette must match run-results.js (tested). |
+| label-replace.js | The "Replace labels in all images" dialog and its texts (global `labelReplacer`, loaded before labeling.js, which supplies the hooks). Exported for Node tests. |
 | label-autosave.js | Debounced auto-save timer for the annotation editor (loaded before labeling.js; labeling.js decides when saving is allowed). Exported for Node tests. |
 | ui.css, labeling.css | General and focused-editor styling; index.html also contains base styles. Dark is the default; `body.light` overrides form the light theme, and a small inline script at the top of `<body>` applies a saved light theme before first paint. `--content-max` (1600 px) sets the page width for the 1920 × 1080 target. |
 | tests/ | Python unit/integration tests and Node frontend behavior tests. |
@@ -62,6 +64,7 @@ Project/
     runs/                         training records, logs, snapshots, weights
     crops/                        imported/classified image and crop batches
     autolabel/                    prediction jobs and logs
+    label-changes/                the last 20 label replacements, for undo
     models/                       workspace-specific encoder caches
   workflows/<name>/
     images/                       independent task images/labels

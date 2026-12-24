@@ -620,6 +620,8 @@ With Node.js installed, run the dependency-free navigation tests:
    to remove them, or drag one to move them together. **Apply to selected** sets
    the label and group ID of all of them (different group IDs are kept when the
    field is empty). Each of these is one step for **Undo**.
+   **A wrong label in all images:** see
+   [Replace labels in all images](#replace-labels-in-all-images).
    **Two boxes on one object:** two rectangles that overlap by at least half are
    treated as the same object labeled twice. Their rows show ⚠ and name each
    other; the image shows ⚠ in the explorer, the filter **Two boxes on one
@@ -728,6 +730,35 @@ or example box).
   an image (Ctrl+S, Save labels, Save & next, or an auto-saved edit) marks it as
   checked. The Train page reports how many labeled images still have unchecked
   model labels; training uses them either way.
+
+#### Replace labels in all images
+
+When a model gave many parts the wrong label, change them all at once instead of
+image by image. Choose **Replace labels…** below the list in **Annotations** (or
+below **Label all images** in **Assist**), or right-click one of the wrong
+annotations and choose **Replace in all images…**.
+
+- The dialog lists every label of the folder and its subfolders, with the number
+  of annotations and images. Choose beside a label what it becomes: another
+  label, or **New label…**. **Change all to…** gives every label the same new one.
+- Several labels can change together, so two mixed-up labels can be exchanged:
+  set CLIPBROWN to CLIPWHITE and CLIPWHITE to CLIPBROWN.
+- **Only model labels that are not checked yet** leaves everything you labeled or
+  checked yourself as it is. It is shown when the folder has images marked ◐,
+  and they keep that mark: replacing a label is not checking it.
+- Only the label changes. Position, shape, group ID and images stay the same.
+- **Undo** in the message takes the replacement back. Later, open the dialog
+  again: it shows the last replacement with its own **Undo**. Up to 20
+  replacements can be taken back, the newest first, also after two labels became
+  one. Annotations that you edited or removed since then stay as they are.
+- The open image is saved first when Auto-save is on; otherwise save or discard
+  its changes. Replacing waits while Label all images runs or while a training
+  is reading the labels.
+- Models that are already trained keep their class names. Train again to use the
+  new labels.
+
+For suggestions that are not accepted yet, use **Change all … to…** above their
+list in **Assist**. It changes the ticked ones.
 
 Choose **SAM box** in the canvas toolbar, enter the object's label, and drag
 a rough rectangle around one object. On release, SAM segments the object and

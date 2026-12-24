@@ -20,7 +20,7 @@ from filelock import FileLock, Timeout
 from aikensa_trainer.dataset import export_labelme, label_summary
 from aikensa_trainer import (augmentation, autolabel, autolabel_models, classification, crops, dataset_transfer,
                              import_progress, instance, label_crops, labeling, model_export,
-                             processes, projects, run_results, settings, training)
+                             processes, projects, relabel, run_results, settings, training)
 
 TOKEN = secrets.token_urlsafe(32)
 PREFERRED_PORT = 47615
@@ -28,6 +28,7 @@ PROJECT_WRITES = {
     "/export", "/runs/import", "/runs/predict", "/projects/create", "/projects/delete",
     "/workflows/create", "/workflows/tile", "/projects/import",
     "/labels/save", "/labels/predict", "/labels/export-crops", "/labels/infer-crops", "/labels/apply-all",
+    "/labels/replace", "/labels/replace-undo",
     "/train", "/crops/start", "/crops/assign", "/crops/export",
     "/classification/import", "/classification/assign", "/classification/export", "/classification/prepare",
     "/classification/import-folders", "/classification/prepare-assigned",
@@ -110,6 +111,9 @@ class Handler(BaseHTTPRequestHandler):
             content_type = "text/javascript; charset=utf-8"
         elif self.path == "/label-autosave.js":
             content = Path(__file__).with_name("label-autosave.js").read_bytes()
+            content_type = "text/javascript; charset=utf-8"
+        elif self.path == "/label-replace.js":
+            content = Path(__file__).with_name("label-replace.js").read_bytes()
             content_type = "text/javascript; charset=utf-8"
         elif self.path == "/training-form.js":
             content = Path(__file__).with_name("training-form.js").read_bytes()
@@ -280,6 +284,12 @@ class Handler(BaseHTTPRequestHandler):
                 body = label_crops.export_image(data)
             elif self.path == "/labels/apply-all":
                 body = autolabel.start_apply_all(data)
+            elif self.path == "/labels/usage":
+                body = relabel.usage(data["project"], data["folder"])
+            elif self.path == "/labels/replace":
+                body = relabel.replace(data["project"], data["folder"], data["changes"], data.get("only_model") is True)
+            elif self.path == "/labels/replace-undo":
+                body = relabel.undo(data["project"], data["id"])
             elif self.path == "/labels/images":
                 body = labeling.image_count(data["folder"])
             elif self.path == "/labels/stop":
