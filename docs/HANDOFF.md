@@ -202,6 +202,16 @@ The user asked for Assist to work on all images of the project at once, with the
 
 Verification: Python 132 passed; Node 67 passed. Browser check on an isolated server with a disposable detection task (16 images) and a real local detector on CPU: the run saved labels to all 16 images, reloaded the open image, marked them ◐, Ctrl+S cleared one mark, the filter showed the other 15, Stop ended a second run, and the Train page showed the count in English and Japanese. Not tried: the user's own project and model, GPU, pose and YOLOE text prompt runs (covered by the shared prediction code and tests only), and the desktop window.
 
+## Session 2026-12-24 (later): choose the images whose labels are replaced
+
+The user asked for an image list in the replace tool, so that only the checked images change.
+
+- relabel.py: `usage` returns the labeled images with their labels (the page counts), `replace` takes `images`, `preview` gives a picture of at most 1400 pixels with the annotations. `/labels/replace` may be up to 16 MB, for the list of paths.
+- label-replace.js: pure functions `listed`, `rows` and `plan`; the list is built again only when other images are listed. labeling.js: `loadThumbnail` is shared with the explorer; `changed(place, gone)` gets the labels that no image has any more.
+- The pushed first version (8778733) passed the Ubuntu check on 22.04 and 24.04.
+
+Verified on Windows: the Python and JavaScript tests; page_check.py in the real window; and in the browser with 48 labeled demo images: click, Shift+click, arrow keys and Space, filter, checked only, preview (compared with the editor), marks kept after closing, replace in 2 images with the other 46 files unchanged byte for byte, undo; English dark and Japanese light. With 3,000 labeled images the list opened in 2.7 s and a check took 35 ms; replacing in 2,999 of them worked. Not run on Ubuntu.
+
 ## Session 2026-12-24: replace labels in all images
 
 The user asked for a tool that gives all detected parts a new ID, because some clips were detected with the wrong one.

@@ -141,7 +141,7 @@ class Handler(BaseHTTPRequestHandler):
         except ValueError:
             self.send_error(400, "Invalid request size")
             return
-        limit = 16 * 1024 * 1024 if self.path in {"/labels/save", "/labels/export-crops", "/train", "/classification/assign"} else 16384
+        limit = 16 * 1024 * 1024 if self.path in {"/labels/save", "/labels/export-crops", "/labels/replace", "/train", "/classification/assign"} else 16384
         if not 0 < length <= limit:
             self.send_error(400, "Invalid request size")
             return
@@ -287,7 +287,10 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/labels/usage":
                 body = relabel.usage(data["project"], data["folder"])
             elif self.path == "/labels/replace":
-                body = relabel.replace(data["project"], data["folder"], data["changes"], data.get("only_model") is True)
+                body = relabel.replace(data["project"], data["folder"], data["changes"], data.get("only_model") is True,
+                                       data.get("images"))
+            elif self.path == "/labels/preview":
+                body = relabel.preview(data["path"])
             elif self.path == "/labels/replace-undo":
                 body = relabel.undo(data["project"], data["id"])
             elif self.path == "/labels/images":

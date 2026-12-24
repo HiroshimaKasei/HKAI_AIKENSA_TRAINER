@@ -104,22 +104,21 @@ function editor({tasks, storage = {}, confirm = () => true, prompt = () => ""}) 
       Object.assign(image, {shapes, model: false, revision: (image.revision || 0) + 1});
       return {revision: revision(image)};
     },
-    "/labels/usage": ({folder}) => {
+    "/labels/usage": ({folder}) => ({unreadable: [], last: server.last || null, files: folders[folder].filter(image => image.shapes?.length).map(image => {
       const labels = {};
-      for (const image of folders[folder]) for (const {label} of image.shapes || []) {
-        const entry = labels[label] ||= {label, count: 0, images: 1, model: 0, model_images: 0};
-        entry.count++; if (image.model) entry.model++;
-      }
-      return {labels: Object.values(labels), images: folders[folder].filter(image => image.shapes).length, unreadable: [], last: server.last || null};
-    },
-    "/labels/replace": ({folder, changes, only_model}) => {
+      for (const {label} of image.shapes) { const counts = labels[label] ||= [0, 0]; counts[0]++; if (image.model) counts[1]++; }
+      return {path: `${folder}\\${image.name}`, name: image.name, labels};
+    })}),
+    "/labels/replace": ({folder, changes, only_model, images: chosen}) => {
       let count = 0;
+      const changed = new Set();
       server.before = JSON.stringify(folders[folder].map(image => image.shapes));
-      for (const image of folders[folder]) for (const shape of image.shapes || []) if (changes[shape.label] && (image.model || !only_model)) {
-        shape.label = changes[shape.label]; count++; image.revision = (image.revision || 0) + 1;
+      for (const image of folders[folder]) if (chosen.includes(`${folder}\\${image.name}`)) for (const shape of image.shapes || []) if (changes[shape.label] && (image.model || !only_model)) {
+        shape.label = changes[shape.label]; count++; changed.add(image); image.revision = (image.revision || 0) + 1;
       }
-      return server.last = {id: "c1", time: "2026-12-24T01:00:00+00:00", changes, count, images: count};
+      return server.last = {id: "c1", time: "2026-12-24T01:00:00+00:00", changes, count, images: changed.size};
     },
+    "/labels/preview": ({path}) => ({image: "data:preview", width: SIZE[0], height: SIZE[1], shapes: find(path).shapes}),
     "/labels/replace-undo": () => {
       JSON.parse(server.before).forEach((shapes, at) => Object.assign(folders[`${TASK}\\images`][at], {shapes, revision: 90 + at}));
       const {count, images, changes} = server.last;
@@ -576,35 +575,90 @@ test("Enter accepts the checked suggestions and a ticked box does not stop the s
   assert.equal(page.at, "p1.png", "typing a label is not a shortcut");
 });
 
-const row = (page, label) => page.$("labelReplaceRows").children.find(item => item.children[0].textContent === label);
-const pick = (page, label, value) => { const select = row(page, label).children[3]; select.value = value; select.onchange(); };
+const row = (page, label) => page.$("labelReplaceRows").children.find(item => item.querySelector("strong").textContent === label);
+const pick = (page, label, value) => { const select = row(page, label).children[2]; select.value = value; select.onchange(); };
+const counts = page => page.$("labelReplaceRows").children.map(item => item.children[0].children.map(node => node.textContent));
+const listedImages = page => page.$("labelReplaceImages").children.map(item => item.querySelector("strong").textContent);
+const checkedImages = page => page.$("labelReplaceImages").children.filter(item => item.children[0].checked).map(item => item.querySelector("strong").textContent);
+const check = (page, index, shiftKey = false) => { const input = page.$("labelReplaceImages").children[index].children[0]; input.checked = !input.checked; input.onclick({shiftKey}); };
+const checkAll = page => { const every = page.$("labelReplaceEvery"); every.checked = !every.checked; every.onclick(); };
 
-test("a wrong label is replaced in all images from its right-click menu, and can be taken back", async () => {
-  const list = images(3, i => ({shapes: [box("CLIP", 400, 200, 600, 400), ...(i ? [box("HOLE", 10, 10, 60, 60)] : [])]})), page = await opened(list);
-  page.$("labelClass").value = "CLIP";
+test("a wrong label is replaced in the checked images only, and can be taken back", async () => {
+  const list = images(4, i => ({shapes: [box("CLIP", 400, 200, 600, 400), ...(i ? [box("HOLE", 10, 10, 60, 60)] : [])]})), page = await opened(list);
   page.pointer("contextmenu", [500, 300]);
   const menu = page.$("labelMenu").children;
-  assert.equal(menu[menu.length - 1].textContent, "Replace in all images…");
+  assert.equal(menu[menu.length - 1].textContent, "Replace in several images…");
   menu[menu.length - 1].click(); await page.settle();
-  assert.equal(page.$("labelReplaceDialog").open, true);
-  assert.deepEqual(page.$("labelReplaceRows").children.map(item => item.children.slice(0, 2).map(node => node.textContent)), [["CLIP", "3 in 1 images"], ["HOLE", "2 in 1 images"]]);
-  assert.equal(page.focused, row(page, "CLIP").children[3], "the label that was clicked is ready to be changed");
+  assert.deepEqual([page.$("labelReplaceDialog").open, listedImages(page), checkedImages(page)], [true, ["p0.png", "p1.png", "p2.png", "p3.png"], ["p0.png"]]);
+  assert.deepEqual(counts(page), [["CLIP", "1 in 1 images"], ["HOLE", "not in the checked images"]]);
+  assert.equal(page.focused, row(page, "CLIP").children[2], "the label that was clicked is ready to be changed");
   assert.equal(page.$("labelReplaceStart").disabled, true);
   page.key("d"); await page.settle();
   assert.equal(page.at, "p0.png", "the editor's shortcuts wait");
   page.context.prompt = () => " GREY ";
   pick(page, "CLIP", "\u0000new");
-  assert.deepEqual([page.$("labelReplaceStart").textContent, row(page, "CLIP").children[3].value], ["Replace 3 labels", "GREY"]);
+  const rows = page.$("labelReplaceImages").children;
+  check(page, 2);
+  assert.equal(page.$("labelReplaceImages").children, rows, "checking does not build the list again");
+  assert.deepEqual([page.$("labelReplaceStart").textContent, row(page, "CLIP").children[2].value, page.$("labelReplaceChecked").textContent], ["Replace 2 labels in 2 images", "GREY", "2 checked"]);
   page.$("labelReplaceStart").click(); await page.settle();
-  assert.deepEqual(list.map(image => image.shapes[0].label), ["GREY", "GREY", "GREY"]);
-  assert.deepEqual([page.$("labelReplaceDialog").open, page.at, page.labels, page.last], [false, "p0.png", ["GREY"], "3 labels replaced in 3 images."]);
-  assert.equal(page.$("labelClass").value, "GREY", "the next box gets the new label too");
+  assert.deepEqual(list.map(image => image.shapes[0].label), ["GREY", "CLIP", "GREY", "CLIP"]);
+  assert.deepEqual([page.$("labelReplaceDialog").open, page.at, page.labels, page.last], [false, "p0.png", ["GREY"], "2 labels replaced in 2 images."]);
+  assert.equal(page.$("labelClass").value, "CLIP", "other images still use the old label");
   // The open image has the new revision: going on with it is not refused.
   page.tool("rectangle"); page.drag([50, 50], [150, 150]); await page.advance(1500);
   assert.deepEqual([list[0].shapes.length, page.$("labelState").textContent], [2, "Auto-saved"]);
   assert.equal(page.action.label, "Undo");
   page.action.run(); await page.settle();
-  assert.deepEqual([page.labels, page.last], [["CLIP"], "3 labels are back as they were."]);
+  assert.deepEqual([page.labels, page.last], [["CLIP"], "2 labels are back as they were."]);
+});
+
+test("the check marks stay while images are looked at in the editor, until they are used", async () => {
+  const page = await opened(images(5, labeled)), open = async () => { page.$("labelReplaceOpen").onclick(); await page.settle(); };
+  await open();
+  assert.deepEqual([checkedImages(page), page.$("labelReplaceStart").disabled], [[], true], "nothing is checked that the user did not check");
+  check(page, 3);
+  page.$("labelReplaceCancel").click();
+  page.key("d"); await page.settle();
+  await open();
+  assert.deepEqual([page.at, checkedImages(page)], ["p1.png", ["p3.png"]]);
+  page.$("labelReplaceCancel").click();
+  page.pointer("contextmenu", [500, 300]);
+  page.$("labelMenu").children[page.$("labelMenu").children.length - 1].click(); await page.settle();
+  assert.deepEqual(checkedImages(page), ["p1.png", "p3.png"], "the image whose label was right-clicked is added");
+  page.$("labelReplaceChecked").click();
+  assert.deepEqual([listedImages(page), page.$("labelReplaceEveryText").textContent], [["p1.png", "p3.png"], "All 2 listed images"]);
+  page.$("labelReplaceChecked").click();
+  assert.equal(listedImages(page).length, 5);
+  page.context.prompt = () => "GREY";
+  pick(page, "CLIP", "\u0000new");
+  page.$("labelReplaceStart").click(); await page.settle();
+  await open();
+  assert.deepEqual(checkedImages(page), []);
+});
+
+test("images are checked in ranges, all at once or as filtered", async () => {
+  const list = images(6, i => ({shapes: [box(i % 2 ? "HOLE" : "CLIP", 400, 200, 600, 400)]})), page = await opened([...list, ...images(1).map(image => ({...image, name: "x.png"}))]);
+  page.$("labelReplaceOpen").onclick(); await page.settle();
+  assert.equal(listedImages(page).length, 6, "images without labels are not listed");
+  check(page, 1); check(page, 4, true);
+  assert.deepEqual([checkedImages(page), page.$("labelReplaceEvery").checked, page.$("labelReplaceEvery").indeterminate], [["p1.png", "p2.png", "p3.png", "p4.png"], false, true]);
+  checkAll(page);
+  assert.deepEqual([checkedImages(page).length, page.$("labelReplaceEvery").checked], [6, true]);
+  checkAll(page);
+  assert.equal(checkedImages(page).length, 0);
+  page.$("labelReplaceFilter").value = "hole"; page.$("labelReplaceFilter").oninput();
+  assert.deepEqual([listedImages(page), page.$("labelReplaceEveryText").textContent], [["p1.png", "p3.png", "p5.png"], "All 3 listed images"]);
+  checkAll(page);
+  page.$("labelReplaceFilter").value = ""; page.$("labelReplaceFilter").oninput();
+  assert.deepEqual(checkedImages(page), ["p1.png", "p3.png", "p5.png"]);
+  // The arrow keys go through the list, and the image is shown.
+  const items = page.$("labelReplaceImages").children;
+  page.$("labelReplaceImages").onkeydown({key: "ArrowDown", target: items[1].children[0], preventDefault() {}});
+  assert.equal(page.focused, items[2].children[0]);
+  items[2].children[0].onfocus(); await page.advance(200);
+  assert.equal(page.server.calls.pop()[1].path, `${TASK}\\images\\p2.png`);
+  assert.deepEqual(page.$("labelReplacePreview").children[0].children.map(node => node.tagName), ["IMG", "I"]);
 });
 
 test("two labels can be exchanged, and unsaved work comes first", async () => {
@@ -615,6 +669,7 @@ test("two labels can be exchanged, and unsaved work comes first", async () => {
   page.$("labelReplaceCancel").click();
   list[1].shapes.push(box("HOLE", 10, 10, 60, 60));
   page.$("labelReplaceOpen").onclick(); await page.settle();
+  checkAll(page);
   pick(page, "CLIP", "HOLE"); pick(page, "HOLE", "CLIP");
   page.$("labelReplaceStart").click(); await page.settle();
   assert.deepEqual(page.server.calls.find(call => call[0] === "/labels/replace")[1].changes, {CLIP: "HOLE", HOLE: "CLIP"});
@@ -631,21 +686,35 @@ test("all labels can become one, or only those a model gave", async () => {
   page.$("autoAllReplace").onclick(); await page.settle();
   assert.equal(page.$("labelReplaceModelText").textContent, "Only model labels that are not checked yet (2)");
   page.$("labelReplaceModel").checked = true; page.$("labelReplaceModel").onchange();
+  assert.deepEqual(listedImages(page), ["p1.png", "p2.png"]);
+  checkAll(page);
   const all = page.$("labelReplaceAll").children[0];
   all.value = "HOLE"; all.onchange();
-  assert.equal(page.$("labelReplaceStart").textContent, "Replace 1 labels");  // HOLE itself stays.
+  assert.equal(page.$("labelReplaceStart").textContent, "Replace 1 labels in 1 images");  // HOLE itself stays.
   page.server.refuse = ["/labels/replace", Error("A training is reading these labels. Try again when its first epoch has started")];
   page.$("labelReplaceStart").click(); await page.settle();
   assert.deepEqual([page.$("labelReplaceDialog").open, page.$("labelReplaceStatus").textContent.includes("A training is reading"), page.$("labelReplaceStart").disabled], [true, true, false]);
   page.server.refuse = null;
   page.$("labelReplaceStart").click(); await page.settle();
   assert.deepEqual(list.map(image => image.shapes[0].label), ["CLIP", "HOLE", "HOLE"]);
-  assert.deepEqual(page.server.calls.filter(call => call[0] === "/labels/replace").pop()[1], {project: TASK, folder: `${TASK}\\images`, changes: {CLIP: "HOLE"}, only_model: true});
+  assert.deepEqual(page.server.calls.filter(call => call[0] === "/labels/replace").pop()[1],
+    {project: TASK, folder: `${TASK}\\images`, changes: {CLIP: "HOLE"}, only_model: true, images: [`${TASK}\\images\\p2.png`]});
   // The dialog also takes back the last replacement, later on.
   page.$("labelReplaceOpen").onclick(); await page.settle();
   assert.match(page.$("labelReplaceLastText").textContent, /CLIP → HOLE\. 1 labels/);
   page.$("labelReplaceUndo").click(); await page.settle();
   assert.deepEqual(list.map(image => image.shapes[0].label), ["CLIP", "HOLE", "CLIP"]);
+});
+
+test("a label that no image has any more is not used for the next box", async () => {
+  const page = await opened(images(2, labeled));
+  page.$("labelClass").value = "CLIP";
+  page.$("labelReplaceOpen").onclick(); await page.settle();
+  checkAll(page);
+  page.context.prompt = () => "GREY";
+  pick(page, "CLIP", "\u0000new");
+  page.$("labelReplaceStart").click(); await page.settle();
+  assert.equal(page.$("labelClass").value, "GREY");
 });
 
 test("all checked suggestions get another label at once", async () => {

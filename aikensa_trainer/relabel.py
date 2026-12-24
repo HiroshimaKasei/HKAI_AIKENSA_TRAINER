@@ -1,10 +1,14 @@
-"""Replace labels in every image of a folder at once, and take the last replacement back."""
+"""Replace labels in many images of a folder at once, and take the last replacement back."""
 
+import base64
+import io
 import json
 import os
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
+
+from PIL import Image
 
 from aikensa_trainer import labeling, processes
 from aikensa_trainer.training import project_root
@@ -17,12 +21,15 @@ def _storage(root):
 
 
 def _folder(root, value):
+    """The folder and its label files, each with its image."""
     folder, images = labeling.folder_images(value)
     storage = (root / ".aikensa").resolve()
     if folder == storage or storage in folder.parents:
         raise ValueError("Choose an image folder outside the workspace storage")
-    # Images that share a name also share the label file.
-    return list(dict.fromkeys(path for path in (image.with_suffix(".json") for image in images) if path.is_file()))
+    files = {}
+    for image in images:
+        files.setdefault(image.with_suffix(".json"), image)  # Images that share a name also share the label file.
+    return folder, {path: image for path, image in files.items() if path.is_file()}
 
 
 def _read(path):
@@ -63,28 +70,40 @@ def _last(root):
 
 
 def usage(project, folder):
-    """How often each label is used in a folder and its subfolders, for the choice of what to replace."""
+    """The labeled images of a folder and its subfolders with their labels, for the choice of what to replace.
+
+    labels: {label: [annotations, those that a model added and nobody has checked]}
+    """
     root = project_root(project)
-    labels, unreadable, images = {}, [], 0
-    for path in _folder(root, folder):
+    folder, sidecars = _folder(root, folder)
+    files, unreadable = [], []
+    for path, image in sidecars.items():
         data = _read(path)
         if data is None:
             unreadable.append(path.name)
             continue
-        images += 1
-        first, seen, seen_model = _from_model(data), set(), set()
+        first, labels = _from_model(data), {}
         for index, shape in enumerate(data["shapes"]):
-            label = shape["label"]
-            entry = labels.setdefault(label, {"label": label, "count": 0, "images": 0, "model": 0, "model_images": 0})
-            entry["count"] += 1
-            entry["images"] += label not in seen
-            seen.add(label)
-            if index >= first:
-                entry["model"] += 1
-                entry["model_images"] += label not in seen_model
-                seen_model.add(label)
-    return {"labels": sorted(labels.values(), key=lambda entry: entry["label"]), "images": images,
-            "unreadable": unreadable, "last": _last(root)}
+            counts = labels.setdefault(shape["label"], [0, 0])
+            counts[0] += 1
+            counts[1] += index >= first
+        if labels:
+            files.append({"path": str(image), "name": image.relative_to(folder).as_posix(), "labels": labels})
+    return {"files": files, "unreadable": unreadable, "last": _last(root)}
+
+
+def preview(value):
+    """A smaller picture of an image with its annotations, to see whether its labels are wrong."""
+    path = labeling._image_path(value)
+    with Image.open(path) as image:
+        width, height = image.size
+        image.thumbnail((1400, 1400))
+        buffer = io.BytesIO()
+        image.convert("RGB").save(buffer, format="JPEG", quality=80)
+    data = _read(path.with_suffix(".json"))
+    return {"image": "data:image/jpeg;base64," + base64.b64encode(buffer.getvalue()).decode("ascii"),
+            "width": width, "height": height,
+            "shapes": [{key: shape.get(key) for key in ("label", "shape_type", "points")} for shape in data["shapes"]] if data else []}
 
 
 def _refuse_while_used(root):
@@ -125,18 +144,23 @@ def _set_labels(path, labels):
     labeling._write_sidecar(path, data)
 
 
-def replace(project, folder, changes, only_model=False):
+def replace(project, folder, changes, only_model=False, images=None):
     """Give annotations new labels, all at the same time, so two labels can also be exchanged.
 
-    changes: {old label: new label}. only_model: only what a model labeled and nobody has checked yet. Either every
-    file is changed or none.
+    changes: {old label: new label}. only_model: only what a model labeled and nobody has checked yet. images: only
+    these images, as usage names them; None means all. Either every file is changed or none.
     """
     root = project_root(project)
     changes = _checked(changes)
+    if images is not None and (not isinstance(images, list) or not images or not all(isinstance(path, str) for path in images)):
+        raise ValueError("Choose the images whose labels to replace")
+    chosen = None if images is None else set(images)
     with labeling.SAVE_LOCK:
         _refuse_while_used(root)
         files, unreadable = [], []
-        for path in _folder(root, folder):
+        for path, image in _folder(root, folder)[1].items():
+            if chosen is not None and str(image) not in chosen:
+                continue
             data = _read(path)
             if data is None:
                 unreadable.append(path.name)

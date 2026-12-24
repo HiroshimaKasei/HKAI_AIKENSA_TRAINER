@@ -620,8 +620,8 @@ With Node.js installed, run the dependency-free navigation tests:
    to remove them, or drag one to move them together. **Apply to selected** sets
    the label and group ID of all of them (different group IDs are kept when the
    field is empty). Each of these is one step for **Undo**.
-   **A wrong label in all images:** see
-   [Replace labels in all images](#replace-labels-in-all-images).
+   **A wrong label in many images:** see
+   [Replace labels in several images](#replace-labels-in-several-images).
    **Two boxes on one object:** two rectangles that overlap by at least half are
    treated as the same object labeled twice. Their rows show ⚠ and name each
    other; the image shows ⚠ in the explorer, the filter **Two boxes on one
@@ -731,16 +731,25 @@ or example box).
   checked. The Train page reports how many labeled images still have unchecked
   model labels; training uses them either way.
 
-#### Replace labels in all images
+#### Replace labels in several images
 
-When a model gave many parts the wrong label, change them all at once instead of
+When a model gave many parts the wrong label, change them together instead of
 image by image. Choose **Replace labels…** below the list in **Annotations** (or
 below **Label all images** in **Assist**), or right-click one of the wrong
-annotations and choose **Replace in all images…**.
+annotations and choose **Replace in several images…**.
 
-- The dialog lists every label of the folder and its subfolders, with the number
-  of annotations and images. Choose beside a label what it becomes: another
-  label, or **New label…**. **Change all to…** gives every label the same new one.
+- **Check the images on the left.** Only checked images are changed. The list has
+  every labeled image of the folder and its subfolders with its labels, and
+  nothing is checked at first (after a right-click: the image you clicked in).
+  **Shift+click** checks all images in between, **All … images** checks all that
+  are listed, and the field above filters by name or label, for example
+  CLIPWHITE. The arrow keys move through the list and **Space** checks an image.
+- Point at an image to see it below with its annotations. To look closer, close
+  the dialog and open the image in the editor: the check marks are still there
+  when you come back. **… checked** shows only the checked images.
+- **Choose on the right what a label becomes:** another label, or **New label…**.
+  **Change all to…** gives every label the same new one. The numbers count the
+  checked images only.
 - Several labels can change together, so two mixed-up labels can be exchanged:
   set CLIPBROWN to CLIPWHITE and CLIPWHITE to CLIPBROWN.
 - **Only model labels that are not checked yet** leaves everything you labeled or

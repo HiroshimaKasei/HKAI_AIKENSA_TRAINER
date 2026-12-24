@@ -242,15 +242,17 @@
     for (const entry of entries) {
       if (!entry.isIntersecting) continue;
       thumbnailObserver.unobserve(entry.target);
-      const image = entry.target;
-      const path = image.dataset.path;
-      if (!thumbnails.has(path)) thumbnails.set(path, api("/labels/thumbnail", {path}));
-      thumbnails.get(path).then(result => { image.src = result.image; }).catch(error => {
-        thumbnails.delete(path);
-        image.replaceWith(Object.assign(document.createElement("span"), {className: "label-thumb-error", textContent: "!", title: error.message}));
-      });
+      loadThumbnail(entry.target);
     }
   }, {root: $("labelFiles"), rootMargin: "100px"});
+  function loadThumbnail(image) {
+    const path = image.dataset.path;
+    if (!thumbnails.has(path)) thumbnails.set(path, api("/labels/thumbnail", {path}));
+    thumbnails.get(path).then(result => { image.src = result.image; }).catch(error => {
+      thumbnails.delete(path);
+      image.replaceWith(Object.assign(document.createElement("span"), {className: "label-thumb-error", textContent: "!", title: error.message}));
+    });
+  }
   const clone = value => JSON.parse(JSON.stringify(value));
   const dirty = () => JSON.stringify(state.shapes) !== state.saved || state.draft.length > 0 || state.suggestions.length > 0;
   const locked = () => state.loading || state.saving;  // An auto-save is not included: the editor stays usable.
@@ -575,7 +577,7 @@
     const indices = [...state.selection], path = state.path;
     showLabelMenu(event, indices.map(index => state.shapes[index]), label => { if (state.path === path) relabel(indices, label); }, true);
   }
-  // everywhere: these are saved annotations, so their label can also be replaced in all images.
+  // everywhere: these are saved annotations, so their label can also be replaced in several images.
   function showLabelMenu(event, shapes, change, everywhere = false) {
     const menu = $("labelMenu"), labels = labelChoices(), used = new Set(shapes.map(shape => shape.label));
     const title = document.createElement("div");
@@ -1560,7 +1562,7 @@
 
   const replacer = labelReplacer.create({$, t, api, toast, perform, hooks: {
     place: () => ({project, folder: state.folder}),
-    name: baseName, labels: labelChoices, newLabel: newLabelName,
+    image: () => state.path, labels: labelChoices, newLabel: newLabelName, thumbnail: loadThumbnail,
     color: label => labelSelection.colorOf(label, labelChoices()),
     async ready() {
       if (applyAllRunning()) throw Error(t("labelReplaceRunning"));
@@ -1575,12 +1577,12 @@
       state.loading = true; status();
       try { return await action(); } finally { state.loading = false; status(); }
     },
-    // changes: {old: new}; all: the old labels are not used any more.
-    async changed(place, changes, all) {
+    // gone: {old: new} for labels that no image has any more. They are not offered again.
+    async changed(place, gone) {
       if (project !== place.project || !state.folder) return;
       const current = $("labelClass").value.trim();
-      if (all) for (const label of Object.keys(changes)) state.recentLabels.delete(label);
-      if (all && Object.hasOwn(changes, current)) useLabel(changes[current]);
+      for (const label of Object.keys(gone)) state.recentLabels.delete(label);
+      if (Object.hasOwn(gone, current)) useLabel(gone[current]);
       await loadFolder(state.folder);
       if (state.path) await openImage(state.path, true);
       state.folderLabels = [];

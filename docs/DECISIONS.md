@@ -255,8 +255,10 @@ Requested by the user through the AIKENSA session, after a retrained detector ca
 - **Accepting suggestions stays an explicit action,** now also with Enter. Auto-save never saves an empty annotation; it only removes a label file that it created itself during the same visit and that has not changed since.
 - **Trainings that ended with the PC or the app** are marked failed when none of this server's workers runs them and their files are older than the server and unchanged for some minutes. A worker on another PC that shares the folder, or one that outlived a killed server, keeps writing and is left alone.
 
-## Replacing labels in all images (2026-12-24)
+## Replacing labels in several images (2026-12-24)
 
+- **Only images that the user checked are changed,** as the user asked after the first version changed all of them. Nothing is checked at first, not even the open image: it could be out of sight in a long list. The exception is a right-click on an annotation, which points at that image.
+- **Check marks stay while the dialog is closed,** so that images can be looked at in the editor in between. They are cleared by a replacement and by another folder or task.
 - **One table from old to new labels,** applied at the same time, instead of a single "from/to". The same dialog then renames, merges and exchanges labels.
 - **Undo keeps a list of the changed annotations** (index, shape and old label), because two labels that became one cannot be told apart afterwards. The record is written before the first label file, so a replacement cut short by the PC can be taken back too. Undo restores only annotations that still have the same shape and the new label.
 - **All files or none:** if a file cannot be written, the ones already changed get their old labels back.

@@ -1,3 +1,5 @@
+import base64
+import io
 import json
 import tempfile
 import unittest
@@ -46,9 +48,12 @@ class RelabelTests(unittest.TestCase):
         other = self.add("c", box("BROWN"))
         self.add("unlabeled")
         before, untouched = self.read(first), other.read_bytes()
+        self.add("nothing", imageData=None)  # checked, without any object
         found = relabel.usage(str(self.task), str(self.images))
-        self.assertEqual([(row["label"], row["count"], row["images"]) for row in found["labels"]], [("BROWN", 2, 2), ("WHITE", 2, 2)])
-        self.assertEqual((found["images"], found["last"], found["unreadable"]), (3, None, []))
+        self.assertEqual([(file["name"], file["labels"]) for file in found["files"]],
+                         [("a.png", {"WHITE": [1, 0], "BROWN": [1, 0]}), ("c.png", {"BROWN": [1, 0]}), ("sub/b.png", {"WHITE": [1, 0]})])
+        self.assertEqual(found["files"][0]["path"], labeling.open_image(str(self.images / "a.png"))["path"])
+        self.assertEqual((found["last"], found["unreadable"]), (None, []))
 
         result = self.replace({"WHITE": " GREY "})
         self.assertEqual((result["count"], result["images"], result["changes"]), (2, 2, {"WHITE": "GREY"}))
@@ -76,11 +81,37 @@ class RelabelTests(unittest.TestCase):
     def test_only_what_a_model_labeled_and_nobody_checked(self):
         checked = self.add("a", box("WHITE"))
         mixed = self.add("b", box("WHITE"), box("WHITE", 20), box("BROWN", 40), **{labeling.MODEL_KEY: {"model": "m", "added": 2}})
-        row = {row["label"]: row for row in relabel.usage(str(self.task), str(self.images))["labels"]}["WHITE"]
-        self.assertEqual((row["count"], row["images"], row["model"], row["model_images"]), (3, 2, 1, 1))
+        found = relabel.usage(str(self.task), str(self.images))["files"]
+        self.assertEqual([file["labels"] for file in found], [{"WHITE": [1, 0]}, {"WHITE": [2, 1], "BROWN": [1, 1]}])
         self.assertEqual(self.replace({"WHITE": "GREY"}, only_model=True)["count"], 1)
         self.assertEqual((self.labels(checked), self.labels(mixed)), (["WHITE"], ["WHITE", "GREY", "BROWN"]))
         self.assertIn(labeling.MODEL_KEY, self.read(mixed))  # replacing is not checking
+
+    def test_only_the_chosen_images(self):
+        paths = [self.add(name, box("WHITE")) for name in ("a", "b", "sub/a")]
+        files = relabel.usage(str(self.task), str(self.images))["files"]
+        self.assertEqual([file["name"] for file in files], ["a.png", "b.png", "sub/a.png"])
+        untouched = paths[1].read_bytes()
+        result = self.replace({"WHITE": "GREY"}, images=[files[0]["path"], files[2]["path"], str(self.images / "gone.png")])
+        self.assertEqual((result["count"], result["images"]), (2, 2))
+        self.assertEqual([self.labels(path) for path in paths], [["GREY"], ["WHITE"], ["GREY"]])
+        self.assertEqual(paths[1].read_bytes(), untouched)
+        for images in ([], "a.png", [1], [files[0]["path"]], [str(self.task / "other.png")]):
+            with self.subTest(images), self.assertRaises(ValueError):
+                self.replace({"WHITE": "BLACK"}, images=images)
+        relabel.undo(str(self.task), result["id"])
+        self.assertEqual([self.labels(path) for path in paths], [["WHITE"]] * 3)
+
+    def test_the_preview_shows_a_smaller_picture_with_the_annotations(self):
+        path = self.add("a", box("WHITE"), flags={}).with_suffix(".png")
+        Image.new("RGB", (3000, 500)).save(path)
+        shown = relabel.preview(str(path))
+        self.assertEqual((shown["width"], shown["height"]), (3000, 500))
+        self.assertEqual(shown["shapes"], [{"label": "WHITE", "shape_type": "rectangle", "points": [[1, 1], [6, 6]]}])
+        with Image.open(io.BytesIO(base64.b64decode(shown["image"].split(",")[1]))) as picture:
+            self.assertEqual(picture.size, (1400, 233))
+        self.add("unlabeled")
+        self.assertEqual(relabel.preview(str(self.images / "unlabeled.png"))["shapes"], [])
 
     def test_undo_leaves_what_was_edited_since(self):
         path, removed = self.add("a", box("GREY"), box("WHITE", 20), box("WHITE", 40), box("WHITE", 60)), self.add("b", box("WHITE"))

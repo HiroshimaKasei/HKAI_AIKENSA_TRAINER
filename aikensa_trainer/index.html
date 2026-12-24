@@ -237,11 +237,14 @@ body.light .workflow-steps button.active .step-icon{--icon-bg:#d2e7ef;color:#174
 <div id="autoActions" class="label-actions label-pinned-actions"><button class="btn primary" id="autoPredict" data-i="autoPredict">Suggest labels</button><button class="btn" id="autoAccept" data-i="autoAccept">Accept suggestions</button><button class="btn danger" id="autoDiscard" data-i="autoDiscard">Discard suggestions</button></div></div></div>
 </div>
 <dialog id="labelReplaceDialog" aria-labelledby="labelReplaceTitle">
-<h2 id="labelReplaceTitle" data-i="labelReplaceTitle">Replace labels in all images</h2>
+<h2 id="labelReplaceTitle" data-i="labelReplaceTitle">Replace labels in several images</h2>
 <p class="small" id="labelReplaceHelp" role="status"></p>
 <label id="labelReplaceModelRow" class="label-replace-model hidden"><input type="checkbox" id="labelReplaceModel"><span id="labelReplaceModelText"></span></label>
-<div id="labelReplaceAll" class="label-replace-all hidden"></div>
-<ul id="labelReplaceRows" class="label-replace-rows"></ul>
+<div id="labelReplaceChoice" class="label-replace-choice hidden">
+<div class="label-replace-side"><input type="search" id="labelReplaceFilter" autocomplete="off"><div class="label-replace-head"><label><input type="checkbox" id="labelReplaceEvery"><span id="labelReplaceEveryText"></span></label><button type="button" class="btn" id="labelReplaceChecked" aria-pressed="false"></button></div><div id="labelReplaceImages" class="label-replace-images"></div></div>
+<div class="label-replace-side"><div id="labelReplaceAll" class="label-replace-all hidden"></div><ul id="labelReplaceRows" class="label-replace-rows"></ul></div>
+<div id="labelReplacePreview" class="label-replace-preview"></div>
+</div>
 <p id="labelReplaceStatus" class="small warning" role="status"></p>
 <div class="toolbar"><button type="button" class="btn primary" id="labelReplaceStart">Replace labels</button><button type="button" class="btn" id="labelReplaceCancel" data-i="cancel">Cancel</button></div>
 <div id="labelReplaceLast" class="crop-export-option label-replace-last hidden"><p class="small" id="labelReplaceLastText"></p><button type="button" class="btn" id="labelReplaceUndo" data-i="labelReplaceUndo">Undo</button></div>
